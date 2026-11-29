@@ -1,0 +1,50 @@
+name: PocketMoney
+options:
+  bundleIdPrefix: com.jm2kool
+  deploymentTarget:
+    iOS: "26.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Manual
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # filled in by the build from GitHub secrets; empty means the app asks on first launch
+    PM_SUPABASE_URL: ""
+    PM_SUPABASE_KEY: ""
+targets:
+  PocketMoney:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jm2kool.pocketmoney
+        PRODUCT_NAME: PocketMoney
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: NO
+    info:
+      path: PocketMoney-Info.plist
+      properties:
+        CFBundleDisplayName: Pocket Money
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.finance
+        UILaunchScreen:
+          UIColorName: ""
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIUserInterfaceStyle: Dark
+        NSPhotoLibraryUsageDescription: Pocket Money reads your Google Pay receipt screenshots to log payments.
+        NSMicrophoneUsageDescription: Pocket Money listens when you ask it a question out loud.
+        NSSpeechRecognitionUsageDescription: Pocket Money turns your spoken question into text.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.jm2kool.pocketmoney
+            CFBundleURLSchemes: [pocketmoney]
+        PMSupabaseURL: $(PM_SUPABASE_URL)
+        PMSupabaseKey: $(PM_SUPABASE_KEY)

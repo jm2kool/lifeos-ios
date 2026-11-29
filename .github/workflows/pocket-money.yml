@@ -1,0 +1,80 @@
+name: Build Pocket Money
+
+on:
+  push:
+    branches: [main]
+    paths: ['PocketMoney/**', '.github/workflows/pocket-money.yml', '!PocketMoney/**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pocket-money-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: PocketMoney
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use the newest Xcode
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          [ -z "$XC" ] && XC=/Applications/Xcode.app
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen >/dev/null
+          xcodegen generate
+
+      - name: Build (unsigned)
+        env:
+          PM_SUPABASE_URL: ${{ secrets.PM_SUPABASE_URL }}
+          PM_SUPABASE_KEY: ${{ secrets.PM_SUPABASE_KEY }}
+        run: |
+          xcodebuild -project PocketMoney.xcodeproj -target PocketMoney -configuration Release -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            PM_SUPABASE_URL="$PM_SUPABASE_URL" PM_SUPABASE_KEY="$PM_SUPABASE_KEY" \
+            SYMROOT="$PWD/build" build > build.log 2>&1 || {
+              echo "::group::Errors"; grep -E "error:|fatal error" build.log | sort -u | head -80; echo "::endgroup::"; exit 1; }
+          grep -c "warning:" build.log || true
+          test -d build/Release-iphoneos/PocketMoney.app
+          if [ -n "$PM_SUPABASE_URL" ]; then echo "Database address built in"; else echo "::warning::No PM_SUPABASE_URL secret, the app will ask on first launch"; fi
+
+      - name: Package .ipa
+        run: |
+          rm -rf Payload && mkdir Payload
+          cp -R build/Release-iphoneos/PocketMoney.app Payload/
+          zip -qry PocketMoney.ipa Payload
+          ls -lh PocketMoney.ipa
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pocket-money-build-log
+          path: PocketMoney/build.log
+          if-no-files-found: ignore
+
+      - name: Upload .ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: PocketMoney-ipa
+          path: PocketMoney/PocketMoney.ipa
+
+      - name: Publish to the "pocket-money-latest" release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete pocket-money-latest --yes --cleanup-tag 2>/dev/null || true
+          gh release create pocket-money-latest PocketMoney.ipa --title "Pocket Money (latest build)" \
+            --notes "Unsigned build of ${GITHUB_SHA::7}. Install it in LiveContainer." --latest=false
