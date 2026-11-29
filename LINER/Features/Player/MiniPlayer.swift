@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The mini player in the tab bar's bottom accessory, Apple Music style. Tap to open the full player; swipe left
-/// for the next song, right for the previous one (the song slides with your finger).
+/// for the next song, right for the previous one (the song slides with your finger, and a ⏭ or ⏮ shows which way
+/// it will go). A thin line along the bottom shows how far through the song you are.
 struct MiniPlayer: View {
     @Environment(PlaybackCoordinator.self) private var player
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
@@ -38,6 +39,8 @@ struct MiniPlayer: View {
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 12)
+            .overlay(alignment: .leading) { swipeHint.allowsHitTesting(false) }
+            .overlay(alignment: .bottom) { MiniProgress().padding(.horizontal, placement == .inline ? 14 : 20) }
             .contentShape(Rectangle())
             .clipped()
             .animation(.smooth(duration: 0.35), value: item.id)
@@ -53,6 +56,20 @@ struct MiniPlayer: View {
                 Spacer()
             }
             .padding(.horizontal, 14)
+        }
+    }
+
+    /// The ⏭ / ⏮ that appears at the left edge as the song slides, filling in once the swipe is far enough to count.
+    @ViewBuilder private var swipeHint: some View {
+        if abs(drag) > 6 {
+            let ready = abs(drag) > 30
+            Image(systemName: drag < 0 ? "forward.fill" : "backward.fill")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(ready ? Color.white : Palette.faint)
+                .scaleEffect(ready ? 1.15 : 0.9)
+                .padding(.horizontal, 16)
+                .animation(.smooth(duration: 0.15), value: ready)
+                .transition(.opacity)
         }
     }
 
@@ -78,5 +95,29 @@ struct MiniPlayer: View {
     /// Straight to the song before (not back to the start of this one, as the ⏮ button does after 3 s).
     private func previousSong() {
         if player.index > 0 { player.jump(to: player.index - 1) } else { player.seek(to: 0) }
+    }
+}
+
+/// The song's progress as a hairline along the bottom of the mini player, updated four times a second.
+struct MiniProgress: View {
+    @Environment(PlaybackCoordinator.self) private var player
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.25)) { _ in
+            let duration = player.duration
+            let progress = duration > 0 ? min(1, max(0, player.currentTime / duration)) : 0
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.15))
+                    Capsule().fill(Color.white.opacity(0.85))
+                        .frame(width: geo.size.width * progress)
+                }
+            }
+            .frame(height: 2)
+            .animation(.linear(duration: 0.25), value: progress)
+        }
+        .padding(.bottom, 3)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

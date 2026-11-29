@@ -10,7 +10,8 @@ enum PlayerExtras {
         if let item, let motion = MotionLookup.file(for: item) {
             LoopingVideo(url: MotionCoverFiles.url(motion))
         } else if let image, let song = item?.song, StudioStore.shared.motion(song.albumID) != .off {
-            StudioMotionView(image: image, motion: StudioStore.shared.motion(song.albumID), focus: look.focus, key: CoverArt.key(for: .library(song)))
+            StudioMotionView(image: image, motion: StudioStore.shared.motion(song.albumID), focus: look.focus, key: CoverArt.key(for: .library(song)),
+                             behind: behind)
         } else if let image, let item, MotionSettings.livingCoversOn {
             LivingCoverView(image: image, look: look, key: CoverArt.key(for: item), behind: behind)
         } else if let image, let behind {
@@ -22,11 +23,10 @@ enum PlayerExtras {
         }
     }
 
-    /// Whether the background is the cover itself (not a video), so lyrics can go behind its subject.
+    /// Whether the background is the cover itself (not a video), so lyrics can go behind its subject. Studio's
+    /// motion (Zoom, Drift, Light…) moves the cut-out with the cover, so it counts; only a video cover doesn't.
     static func showsStillCover(_ item: QueueItem) -> Bool {
-        guard MotionLookup.file(for: item) == nil else { return false }
-        if let song = item.song, StudioStore.shared.motion(song.albumID) != .off { return false }
-        return true
+        MotionLookup.file(for: item) == nil
     }
 
     @ViewBuilder static func songPassport(for item: QueueItem?) -> some View {

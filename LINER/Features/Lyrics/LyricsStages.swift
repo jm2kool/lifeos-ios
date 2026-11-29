@@ -1,12 +1,14 @@
 import SwiftUI
 
 /// Lyric video: one huge line at a time over the cover, each word landing as it's sung (the sung word glows in
-/// the cover's accent), the next line waiting small underneath.
+/// the cover's accent), the next line waiting small underneath. The words stay inside the screen, and you can pick
+/// them up and throw them: they bounce off the sides and knock into each other (`LyricWorld`), then go back.
 struct LyricVideoStage: View {
     let lyrics: Lyrics
     let colours: AlbumColours
     var face: AlbumFace?
     let clock: @MainActor () -> Double
+    @State private var world = LyricWorld()
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.1)) { _ in
@@ -22,24 +24,27 @@ struct LyricVideoStage: View {
                         if line.words.isEmpty {
                             Text("♪").font(.serif(64, weight: .bold))
                         } else {
-                            KaraokeLine(line: line, phase: .active,
-                                        style: KaraokeStyle(font: face?.font(size(line), weight: .bold) ?? .serif(size(line), weight: .bold), size: size(line),
-                                                            lit: colours.accent.mix(with: .white, by: 0.35), dim: .white, fill: false,
-                                                            textCase: face?.textCase),
-                                        clock: clock)
+                            PhysicsLyricLine(line: line,
+                                             style: KaraokeStyle(font: face?.font(size(line), weight: .bold) ?? .serif(size(line), weight: .bold), size: size(line),
+                                                                 lit: colours.accent.mix(with: .white, by: 0.35), dim: .white, fill: false,
+                                                                 textCase: face?.textCase),
+                                             world: world, clock: clock)
                         }
                     }
                     .id(line.id)
                     .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .top).combined(with: .opacity)))
                 }
                 if let echo {
-                    Text(echo.text).font(.serif(22, weight: .semibold).italic()).foregroundStyle(.white.opacity(0.75))
+                    Text(AdlibSplit.unbracketed(echo.text)).font(.serif(22, weight: .semibold).italic()).foregroundStyle(.white.opacity(0.75))
                         .transition(.opacity)
                 }
                 Text(next?.text ?? " ").font(.system(size: 15, weight: .medium)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 26).padding(.bottom, 150)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .coordinateSpace(.named(LyricWorld.space))
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .local).insetBy(dx: 8, dy: 8) } action: { world.bounds = $0 }
             .animation(.spring(response: 0.5, dampingFraction: 0.86), value: i)
             .animation(.easeInOut(duration: 0.3), value: echo?.id)
         }

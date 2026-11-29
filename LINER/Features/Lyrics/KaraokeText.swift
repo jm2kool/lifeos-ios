@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Lays words out in rows like running text, wrapping where it must. Lines can sit on the left, centre or right.
+/// Lays words out in rows like running text, wrapping where it must, and never wider than it's given. Lines can
+/// sit on the left, centre or right.
 struct WordFlow: Layout {
     var alignment: TextAlignment = .leading
     var spacing: CGFloat = 6
@@ -10,7 +11,9 @@ struct WordFlow: Layout {
         var rows: [[(Int, CGSize)]] = [[]]
         var x: CGFloat = 0
         for (i, view) in subviews.enumerated() {
-            let size = view.sizeThatFits(.unspecified)
+            // A word wider than the row is offered the row's width, so it shrinks to fit instead of running off.
+            var size = view.sizeThatFits(.unspecified)
+            if width.isFinite, size.width > width { size = view.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
             let gap = i > 0 && subviews[i - 1][WordGap.self] ? spacing : 0
             if x + gap + size.width > width, !rows[rows.count - 1].isEmpty {
                 rows.append([]); x = 0
@@ -88,16 +91,65 @@ struct KaraokeLine: View {
     }
 
     private func words(at time: Double) -> some View {
-        WordFlow(alignment: style.alignment, spacing: style.size * 0.27, lineSpacing: style.size * 0.08) {
-            ForEach(Array(line.words.enumerated()), id: \.offset) { _, word in
-                let p = word.end > word.start ? min(1, max(0, (time - word.start) / (word.end - word.start))) : (time >= word.start ? 1 : 0)
-                KaraokeWord(text: word.text, progress: p, singing: time >= word.start && time < word.end,
-                            held: word.end - word.start > 0.9, background: word.isBackground, style: style)
-                    .layoutValue(key: WordGap.self, value: word.space)
-            }
+        let parts = AdlibSplit(line)
+        return VStack(alignment: style.alignment.horizontal, spacing: style.size * 0.1) {
+            if !parts.lead.isEmpty { flow(parts.lead, at: time, adlib: false) }
+            // Background vocals in (brackets) sit smaller under the line, as in Apple Music.
+            if !parts.adlibs.isEmpty { flow(parts.adlibs, at: time, adlib: true) }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(line.text)
+    }
+
+    private func flow(_ list: [Lyrics.Word], at time: Double, adlib: Bool) -> some View {
+        let size = adlib ? style.size * 0.62 : style.size
+        return WordFlow(alignment: style.alignment, spacing: size * 0.27, lineSpacing: size * 0.08) {
+            ForEach(Array(list.enumerated()), id: \.offset) { _, word in
+                KaraokeWord(text: adlib ? AdlibSplit.unbracketed(word.text) : word.text, progress: word.progress(at: time),
+                            singing: time >= word.start && time < word.end, held: word.end - word.start > 0.9,
+                            background: word.isBackground, style: style, adlib: adlib)
+                    .layoutValue(key: WordGap.self, value: word.space)
+            }
+        }
+    }
+}
+
+/// A line's words split into the lead vocal and the background vocals sung in (brackets), which are shown on their
+/// own row under it. A line that is all background vocal stays as it is.
+struct AdlibSplit {
+    let lead: [Lyrics.Word]
+    let adlibs: [Lyrics.Word]
+
+    init(_ line: Lyrics.Line) {
+        if line.isBackground || !line.words.contains(where: \.isBackground) || line.words.allSatisfy(\.isBackground) {
+            lead = line.words; adlibs = []
+        } else {
+            var lead = line.words.filter { !$0.isBackground }
+            var adlibs = line.words.filter(\.isBackground)
+            // The last word of each row ends the row, so no gap is owed after it.
+            if !lead.isEmpty { lead[lead.count - 1].space = false }
+            if !adlibs.isEmpty { adlibs[adlibs.count - 1].space = false }
+            self.lead = lead; self.adlibs = adlibs
+        }
+    }
+
+    /// "(go" → "go", "yeah)" → "yeah": the row under the line says it's a background vocal without the brackets.
+    static func unbracketed(_ text: String) -> String {
+        let trimmed = text.trimmingCharacters(in: CharacterSet(charactersIn: "()"))
+        return trimmed.isEmpty ? text : trimmed
+    }
+}
+
+extension Lyrics.Word {
+    /// How much of the word has been sung at `time`, 0 to 1.
+    func progress(at time: Double) -> Double {
+        end > start ? min(1, max(0, (time - start) / (end - start))) : (time >= start ? 1 : 0)
+    }
+}
+
+extension TextAlignment {
+    var horizontal: HorizontalAlignment {
+        switch self { case .leading: .leading; case .center: .center; case .trailing: .trailing }
     }
 }
 
@@ -109,10 +161,15 @@ struct KaraokeWord: View {
     let held: Bool
     let background: Bool
     let style: KaraokeStyle
+    /// On the row of background vocals under the line: smaller, in the line's own lettering.
+    var adlib = false
 
     var body: some View {
         let shown = style.textCase == .uppercase ? text.uppercased() : (style.textCase == .lowercase ? text.lowercased() : text)
-        let base = Text(shown).font(background ? .system(size: style.size * 0.72, weight: .semibold).italic() : style.font)
+        let font: Font = adlib ? .system(size: style.size * 0.62, weight: .semibold)
+                               : (background ? .system(size: style.size * 0.72, weight: .semibold).italic() : style.font)
+        // One line, shrinking a word that would be wider than the screen rather than letting it run off the edge.
+        let base = Text(shown).font(font).lineLimit(1).minimumScaleFactor(0.4)
         if style.fill {
             base.foregroundStyle(style.dim)
                 .overlay {

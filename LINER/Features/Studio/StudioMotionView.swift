@@ -8,12 +8,22 @@ struct StudioMotionView: View {
     let motion: StudioMotion
     var focus = CGPoint(x: 0.5, y: 0.4)
     var key = ""
+    /// The player's lyric, set between the cover and the person on it (see `LivingCoverView.Behind`).
+    var behind: LivingCoverView.Behind?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var cutout: UIImage?
 
     var body: some View {
         if motion == .off || reduceMotion || !MotionSettings.shouldAnimate {
-            FocusedFillImage(image: image, focus: focus)
+            if let behind {
+                ZStack {
+                    DroppedCover(image: image, focus: focus, top: behind.top)
+                    behind.layer
+                    DroppedCover(image: behind.cutout, focus: focus, top: behind.top).allowsHitTesting(false)
+                }
+            } else {
+                FocusedFillImage(image: image, focus: focus)
+            }
         } else {
             TimelineView(.animation(minimumInterval: 1 / 30)) { ctx in
                 let t = ctx.date.timeIntervalSinceReferenceDate
@@ -22,36 +32,65 @@ struct StudioMotionView: View {
                 }
             }
             .clipped()
-            .task(id: "\(key)-\(motion.rawValue)") {
-                if motion == .focus { cutout = await SubjectMask.cutout(image, key: key.isEmpty ? UUID().uuidString : key) }
+            .task(id: "\(key)-\(motion.rawValue)-\(behind == nil)") {
+                if motion == .focus, behind == nil { cutout = await SubjectMask.cutout(image, key: key.isEmpty ? UUID().uuidString : key) }
             }
         }
     }
 
     @ViewBuilder private func layers(_ t: Double, _ size: CGSize) -> some View {
         let wave = 0.5 - 0.5 * cos(t / 12 * 2 * .pi)
+        moved(plate(image, size), t: t, wave: wave, size: size)
+        // The player's lyric goes between the cover and the person on it, who moves with the cover.
+        if let behind { behind.layer }
+        if let top = behind?.cutout ?? (motion == .focus ? cutout : nil) {
+            if motion == .focus {
+                plate(top, size).scaleEffect(1.02 + 0.04 * wave)
+                    .shadow(color: .black.opacity(0.4), radius: 16, y: 6)
+                    .allowsHitTesting(false)
+            } else {
+                moved(plate(top, size), t: t, wave: wave, size: size).allowsHitTesting(false)
+            }
+        }
+        overlay(t, size)
+    }
+
+    /// The cover (or its cut-out), dropped from its top edge when a lyric needs room above the subject's head.
+    private func plate(_ img: UIImage, _ size: CGSize) -> some View {
+        let drop = behind.map { SubjectLayout.zoom(imageSize: $0.cutout.size, focus: focus, top: $0.top, box: size) } ?? 1
+        return FocusedFillImage(image: img, focus: focus).scaleEffect(drop, anchor: .top)
+    }
+
+    /// How the motion moves the cover. The cut-out gets the same moves, so it stays on the person.
+    @ViewBuilder private func moved(_ plate: some View, t: Double, wave: Double, size: CGSize) -> some View {
         switch motion {
         case .zoom:
-            FocusedFillImage(image: image, focus: focus).scaleEffect(1 + 0.16 * wave)
+            plate.scaleEffect(1 + 0.16 * wave)
         case .drift:
-            FocusedFillImage(image: image, focus: focus).scaleEffect(1.1)
-                .offset(x: size.width * 0.035 * sin(t / 7), y: size.height * 0.025 * cos(t / 9))
+            plate.scaleEffect(1.1).offset(x: size.width * 0.035 * sin(t / 7), y: size.height * 0.025 * cos(t / 9))
+        case .focus:
+            plate.blur(radius: 6 + 4 * wave).scaleEffect(1.06)
+        case .particles:
+            plate.scaleEffect(1.04)
+        case .film:
+            plate.saturation(0.85).contrast(1.06).brightness(0.015 * sin(t * 23))
+        case .light, .off:
+            plate
+        }
+    }
+
+    /// What goes over everything: the sweep of light, the particles, the film grain and its vignette.
+    @ViewBuilder private func overlay(_ t: Double, _ size: CGSize) -> some View {
+        switch motion {
         case .light:
-            FocusedFillImage(image: image, focus: focus)
             let sweep = (t / 6).truncatingRemainder(dividingBy: 1)
             LinearGradient(colors: [.clear, .white.opacity(0.32), .clear], startPoint: .leading, endPoint: .trailing)
                 .frame(width: size.width * 0.5)
                 .rotationEffect(.degrees(20))
                 .offset(x: size.width * (sweep * 2.4 - 1.2))
                 .blendMode(.plusLighter)
-        case .focus:
-            FocusedFillImage(image: image, focus: focus).blur(radius: 6 + 4 * wave).scaleEffect(1.06)
-            if let cutout {
-                FocusedFillImage(image: cutout, focus: focus).scaleEffect(1.02 + 0.04 * wave)
-                    .shadow(color: .black.opacity(0.4), radius: 16, y: 6)
-            }
+                .allowsHitTesting(false)
         case .particles:
-            FocusedFillImage(image: image, focus: focus).scaleEffect(1.04)
             Canvas { ctx, s in
                 for k in 0..<36 {
                     let seed = Double(k) * 12.9898
@@ -64,10 +103,8 @@ struct StudioMotionView: View {
                 }
             }
             .blendMode(.plusLighter)
+            .allowsHitTesting(false)
         case .film:
-            FocusedFillImage(image: image, focus: focus)
-                .saturation(0.85).contrast(1.06)
-                .brightness(0.015 * sin(t * 23))
             Canvas { ctx, s in
                 let frame = Int(t * 24)
                 for k in 0..<500 {
@@ -78,9 +115,11 @@ struct StudioMotionView: View {
                 }
             }
             .blendMode(.overlay)
+            .allowsHitTesting(false)
             RadialGradient(colors: [.clear, .black.opacity(0.45)], center: .center, startRadius: size.width * 0.3, endRadius: size.width * 0.85)
-        case .off:
-            FocusedFillImage(image: image, focus: focus)
+                .allowsHitTesting(false)
+        default:
+            EmptyView()
         }
     }
 }

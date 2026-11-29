@@ -188,6 +188,7 @@ struct LyricsMenu: View {
             Picker("Look", selection: Binding(get: { view.style.rawValue }, set: { view.styleRaw = $0 })) {
                 ForEach(LyricsStyle.allCases) { Label($0.label, systemImage: $0.symbol).tag($0.rawValue) }
             }
+            Toggle("Lyric graphics", systemImage: "sparkles", isOn: Binding(get: { view.graphics }, set: { view.graphics = $0 }))
             Section("Timing \(view.nudge == 0 ? "" : String(format: "%+.1f s", view.nudge))") {
                 Button("Words earlier", systemImage: "backward") { nudge(-0.1) }
                 Button("Words later", systemImage: "forward") { nudge(0.1) }
