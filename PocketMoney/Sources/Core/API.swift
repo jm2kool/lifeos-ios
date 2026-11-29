@@ -98,7 +98,7 @@ final class API {
 
     // MARK: tables
 
-    func select<T: Decodable>(_ table: String, _ query: [String: String] = [:], as: T.Type = T.self) async throws -> [T] {
+    func select<T: Decodable>(_ table: String, _ query: [String: String] = [:], as _: T.Type = T.self) async throws -> [T] {
         var q = [URLQueryItem(name: "select", value: "*")]
         for (k, v) in query.sorted(by: { $0.key < $1.key }) { q.append(URLQueryItem(name: k, value: v)) }
         let data = try await raw("rest/v1/\(table)", method: "GET", query: q)
@@ -106,7 +106,7 @@ final class API {
     }
 
     @discardableResult
-    func insert<T: Decodable>(_ table: String, _ row: [String: Any], upsertOn: String? = nil, as: T.Type = T.self) async throws -> T? {
+    func insert<T: Decodable>(_ table: String, _ row: [String: Any], upsertOn: String? = nil, as _: T.Type = T.self) async throws -> T? {
         var headers = ["Prefer": "return=representation"]
         var q: [URLQueryItem] = []
         if let upsertOn {
@@ -134,7 +134,7 @@ final class API {
                           headers: ["Prefer": "return=minimal"])
     }
 
-    func rpc<T: Decodable>(_ fn: String, _ params: [String: Any] = [:], as: T.Type = T.self) async throws -> T {
+    func rpc<T: Decodable>(_ fn: String, _ params: [String: Any] = [:], as _: T.Type = T.self) async throws -> T {
         let data = try await raw("rest/v1/rpc/\(fn)", method: "POST", json: params)
         return try API.decoder.decode(T.self, from: data)
     }

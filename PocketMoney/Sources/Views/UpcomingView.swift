@@ -174,7 +174,7 @@ struct AddBillSheet: View {
                 TextField("Name, like Spotify", text: $name)
                 TextField("Amount", text: $amount).keyboardType(.decimalPad)
                 DatePicker("Next due", selection: $next, displayedComponents: .date)
-                Picker("Repeats", selection: $rep) { ForEach(Upcoming.repeats, id: \.0) { Text($0.1).tag($0.0) } }
+                Picker("Repeats", selection: $rep) { ForEach(Upcoming.repeats.indices, id: \.self) { i in Text(Upcoming.repeats[i].1).tag(Upcoming.repeats[i].0) } }
                 Picker("Category", selection: $category) {
                     Text("None").tag(UUID?.none)
                     ForEach(store.active) { Text($0.name).tag(UUID?.some($0.id)) }

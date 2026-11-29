@@ -207,9 +207,7 @@ struct PaymentRow: View {
             .frame(width: 34, height: 34)
             VStack(alignment: .leading, spacing: 2) {
                 Text(p.title).foregroundStyle(Theme.ink).lineLimit(1)
-                Text([Day.friendly(p.paidAt) + ", " + p.paidAt.formatted(date: .omitted, time: .shortened),
-                      showCategory ? (c?.name ?? (p.isCredit ? nil : "No category")) : nil,
-                      p.note].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                Text(subtitle(c))
                     .font(.caption).foregroundStyle(Theme.faint).lineLimit(1)
             }
             Spacer()
@@ -218,5 +216,14 @@ struct PaymentRow: View {
                 .strikethrough(!p.counts)
         }
         .padding(.vertical, 2)
+    }
+
+    private func subtitle(_ c: Category?) -> String {
+        var parts: [String] = [Day.friendly(p.paidAt) + ", " + p.paidAt.formatted(date: .omitted, time: .shortened)]
+        if showCategory {
+            if let c { parts.append(c.name) } else if !p.isCredit { parts.append("No category") }
+        }
+        if let n = p.note, !n.isEmpty { parts.append(n) }
+        return parts.joined(separator: " · ")
     }
 }

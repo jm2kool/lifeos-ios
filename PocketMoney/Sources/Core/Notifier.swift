@@ -16,11 +16,14 @@ enum Notifier {
                 items.append((b.due, "Pay \(b.name) back tomorrow", "\(Money.text(b.amountPaise))\(b.reason.isEmpty ? "" : " for \(b.reason)")"))
             }
             for u in upcoming { items.append((u.next, "\(u.name) is due tomorrow", Money.text(u.amountPaise))) }
-            let soon = items.compactMap { d, t, b -> (Date, String, String)? in
-                guard let before = Day.calendar.date(byAdding: .day, value: -1, to: d),
-                      let at = Day.calendar.date(bySettingHour: 9, minute: 0, second: 0, of: before), at > .now else { return nil }
-                return (at, t, b)
-            }.sorted { $0.0 < $1.0 }.prefix(60)
+            var soon: [(Date, String, String)] = []
+            for item in items {
+                guard let before = Day.calendar.date(byAdding: .day, value: -1, to: item.0),
+                      let at = Day.calendar.date(bySettingHour: 9, minute: 0, second: 0, of: before), at > .now else { continue }
+                soon.append((at, item.1, item.2))
+            }
+            soon.sort { $0.0 < $1.0 }
+            if soon.count > 60 { soon = Array(soon.prefix(60)) }
             for (i, item) in soon.enumerated() {
                 let c = UNMutableNotificationContent()
                 c.title = item.1; c.body = item.2; c.sound = .default

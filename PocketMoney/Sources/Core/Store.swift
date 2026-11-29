@@ -159,7 +159,7 @@ final class Store {
     func save(_ p: Payment, category: UUID?, always: Bool, note: String, amount: Int64, credit: Bool, date: Date) async {
         guard let api else { return }
         await run("save it") {
-            var patch: [String: Any] = ["inbox_state": "done", "note": note.isEmpty ? NSNull() : note,
+            var patch: [String: Any] = ["inbox_state": "done", "note": note.isEmpty ? NSNull() as Any : note as Any,
                                         "amount_paise": amount, "direction": credit ? "credit" : "debit", "paid_at": Stamp.string(date)]
             if let category { patch["category_id"] = category.db; patch["category_source"] = "you" } else { patch["category_id"] = NSNull() }
             try await api.update("payments", id: p.id, patch)
@@ -293,7 +293,7 @@ final class Store {
     func markPaid(_ b: Payback, paid: Bool = true) async {
         guard let api else { return }
         await run("save it") {
-            try await api.update("paybacks", id: b.id, ["paid_at": paid ? Stamp.string(.now) : NSNull()])
+            try await api.update("paybacks", id: b.id, ["paid_at": paid ? Stamp.string(.now) as Any : NSNull() as Any])
             await refresh()
         }
     }
