@@ -68,7 +68,7 @@ struct BehindCoverStage: View {
             if let cutout {
                 SubjectLyric(lyrics: lyrics, lit: colours.isDark ? colours.primary.mix(with: .white, by: 0.3) : colours.primary,
                              face: face, imageSize: cutout.size, focus: focus, subjectTop: subjectTop ?? 0.3, clock: clock)
-                FocusedFillImage(image: cutout, focus: focus).ignoresSafeArea().allowsHitTesting(false)
+                DroppedCover(image: cutout, focus: focus, top: subjectTop ?? 0.3).ignoresSafeArea().allowsHitTesting(false)
             }
         }
     }

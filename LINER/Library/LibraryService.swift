@@ -159,13 +159,23 @@ final class LibraryService {
         var isEmpty: Bool { artists.isEmpty && albums.isEmpty && songs.isEmpty }
     }
 
+    /// Your library matching the text, best first: how well the words match (typos forgiven, as in Apple Music
+    /// search, see `SearchRanking`) and then how much you play it.
     func search(_ text: String) -> Results {
         let q = text.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return Results() }
-        func hit(_ s: String) -> Bool { s.localizedStandardContains(q) }
+        func ranked<T>(_ items: [T], limit: Int, text: (T) -> Double, plays: (T) -> Int) -> [T] {
+            items.compactMap { item -> (T, Double)? in
+                let match = text(item)
+                guard match >= 0.3 else { return nil }
+                return (item, match * 0.6 + SearchRanking.plays(plays(item)) * 0.4)
+            }
+            .sorted { $0.1 > $1.1 }.prefix(limit).map(\.0)
+        }
         return Results(
-            artists: snapshot.artists.filter { hit($0.name) }.sorted { $0.playCount > $1.playCount }.prefix(8).map { $0 },
-            albums: snapshot.albums.filter { !$0.isSingle && (hit($0.title) || hit($0.artist)) }.sorted { $0.playCount > $1.playCount }.prefix(12).map { $0 },
-            songs: snapshot.songs.filter { hit($0.title) || hit($0.artist) }.sorted { $0.playCount > $1.playCount }.prefix(30).map { $0 })
+            artists: ranked(snapshot.artists, limit: 8, text: { SearchRanking.match(q, $0.name) }, plays: \.playCount),
+            albums: ranked(snapshot.albums.filter { !$0.isSingle }, limit: 12,
+                           text: { SearchRanking.match(q, title: $0.title, artist: $0.artist) }, plays: \.playCount),
+            songs: ranked(snapshot.songs, limit: 30, text: { SearchRanking.match(q, title: $0.title, artist: $0.artist) }, plays: \.playCount))
     }
 }

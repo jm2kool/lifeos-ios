@@ -16,6 +16,8 @@ enum AppleCatalog {
         let discNumber: Int
         let genre: String
         let releaseDate: Date?
+        /// Apple's ID for the artist, for ranking search results.
+        var artistID = 0
     }
 
     struct Release: Identifiable, Hashable, Sendable {
@@ -26,6 +28,8 @@ enum AppleCatalog {
         let releaseDate: Date?
         let trackCount: Int
         let genre: String
+        /// Apple's ID for the artist, for ranking search results.
+        var artistID = 0
         var year: Int? { releaseDate.map { Calendar.current.component(.year, from: $0) } }
         /// Apple names singles and EPs "… - Single" / "… - EP".
         var isSingleOrEP: Bool { name.hasSuffix(" - Single") || name.hasSuffix(" - EP") || trackCount <= 3 }
@@ -146,14 +150,15 @@ enum AppleCatalog {
                      artwork: artwork(r), duration: Double(r["trackTimeMillis"] as? Int ?? 0) / 1000,
                      trackNumber: r["trackNumber"] as? Int ?? 0, discNumber: r["discNumber"] as? Int ?? 1,
                      genre: r["primaryGenreName"] as? String ?? "",
-                     releaseDate: date(r["releaseDate"]))
+                     releaseDate: date(r["releaseDate"]), artistID: r["artistId"] as? Int ?? 0)
     }
 
     static func release(_ r: [String: Any]) -> Release? {
         guard r["wrapperType"] as? String == "collection", let id = r["collectionId"] as? Int else { return nil }
         return Release(id: id, name: r["collectionName"] as? String ?? "", artist: r["artistName"] as? String ?? "",
                        artwork: artwork(r), releaseDate: date(r["releaseDate"]),
-                       trackCount: r["trackCount"] as? Int ?? 0, genre: r["primaryGenreName"] as? String ?? "")
+                       trackCount: r["trackCount"] as? Int ?? 0, genre: r["primaryGenreName"] as? String ?? "",
+                       artistID: r["artistId"] as? Int ?? 0)
     }
 }
 

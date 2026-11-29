@@ -142,7 +142,10 @@ struct LyricsView: View {
         case .behind:
             ZStack {
                 colours.background
-                if let img = art.image { FocusedFillImage(image: img, focus: art.look.focus) }
+                if let img = art.image {
+                    DroppedCover(image: img, focus: art.look.focus,
+                                 top: player.current.flatMap { SubjectMask.top(for: CoverArt.key(for: $0)) } ?? 0.3)
+                }
                 colours.background.opacity(0.25)
             }
             .ignoresSafeArea()

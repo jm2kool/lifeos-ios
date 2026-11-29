@@ -23,7 +23,7 @@ struct SubjectLyric: View {
     var body: some View {
         GeometryReader { geo in
             let box = geo.size
-            let head = headY(in: box)
+            let head = SubjectLayout.head(imageSize: imageSize, focus: focus, top: subjectTop, box: box, minTop: minTop)
             TimelineView(.periodic(from: .now, by: 0.1)) { _ in
                 let i = lyrics.activeIndex(at: clock() + 0.1)
                 ZStack(alignment: .top) {
@@ -57,14 +57,6 @@ struct SubjectLyric: View {
         .accessibilityHint("Double-tap to open the lyrics")
     }
 
-    /// Where the top of the subject lands on screen, placing the cover just as `FocusedFillImage` does.
-    private func headY(in box: CGSize) -> CGFloat {
-        let s = max(box.width / max(imageSize.width, 1), box.height / max(imageSize.height, 1))
-        let h = imageSize.height * s
-        let y = min(0, max(box.height - h, box.height * 0.42 - focus.y * h))
-        return y + subjectTop * h
-    }
-
     /// Short lines are set bigger, and long ones shrink until they fit on two lines.
     private func size(_ line: Lyrics.Line, width: CGFloat) -> CGFloat {
         var s: CGFloat = switch line.text.count { case ..<12: 104; case ..<22: 86; case ..<36: 68; default: 54 }
@@ -76,6 +68,49 @@ struct SubjectLyric: View {
     /// A rough count of the lines the words wrap onto (compressed lowercase is about a third of an em wide).
     private func lines(_ line: Lyrics.Line, size: CGFloat, width: CGFloat) -> CGFloat {
         max(1, ceil(CGFloat(line.text.count) * size * 0.36 / max(width, 1)))
+    }
+}
+
+/// Where the subject sits once the cover is dropped a little to make room for the words above their head.
+enum SubjectLayout {
+    /// The most the cover is zoomed from its top edge to push the subject down.
+    static let maxZoom: CGFloat = 1.25
+
+    /// Where the top of the subject lands on screen, placing the cover just as `FocusedFillImage` does, before any zoom.
+    static func rawHead(imageSize: CGSize, focus: CGPoint, top: CGFloat, box: CGSize) -> CGFloat {
+        let s = max(box.width / max(imageSize.width, 1), box.height / max(imageSize.height, 1))
+        let h = imageSize.height * s
+        let y = min(0, max(box.height - h, box.height * 0.42 - focus.y * h))
+        return y + top * h
+    }
+
+    /// How much to zoom the cover (and its cut-out) from the top so the head sits low enough for a line or two
+    /// above it. 1 when there's room already.
+    static func zoom(imageSize: CGSize, focus: CGPoint, top: CGFloat, box: CGSize, minTop: CGFloat = 120) -> CGFloat {
+        let head = rawHead(imageSize: imageSize, focus: focus, top: top, box: box)
+        let wanted = minTop + box.height * 0.17
+        guard head > 1 else { return maxZoom }
+        return min(maxZoom, max(1, wanted / head))
+    }
+
+    /// Where the head is once the cover has been zoomed.
+    static func head(imageSize: CGSize, focus: CGPoint, top: CGFloat, box: CGSize, minTop: CGFloat = 120) -> CGFloat {
+        rawHead(imageSize: imageSize, focus: focus, top: top, box: box) * zoom(imageSize: imageSize, focus: focus, top: top, box: box, minTop: minTop)
+    }
+}
+
+/// The cover (or its cut-out) dropped for lyrics behind the subject: zoomed from its top edge by `SubjectLayout`.
+struct DroppedCover: View {
+    let image: UIImage
+    let focus: CGPoint
+    let top: CGFloat
+
+    var body: some View {
+        GeometryReader { geo in
+            FocusedFillImage(image: image, focus: focus)
+                .scaleEffect(SubjectLayout.zoom(imageSize: image.size, focus: focus, top: top, box: geo.size), anchor: .top)
+        }
+        .clipped()
     }
 }
 

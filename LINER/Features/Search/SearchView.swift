@@ -1,7 +1,9 @@
 import SwiftData
 import SwiftUI
 
-/// The Search tab: the whole of Apple Music, or (with the switch) only your library, as you type.
+/// The Search tab: the whole of Apple Music, or (with the switch) only your library, as you type. Results come
+/// best first, the way Spotify and Apple Music order them (see `SearchRanking`); before you type it shows your
+/// recent searches and what's popular now.
 struct SearchView: View {
     enum Scope: String, CaseIterable, Identifiable {
         case appleMusic = "Apple Music", library = "Your Library"
@@ -27,10 +29,11 @@ struct SearchView: View {
                 .padding(.horizontal, 16).padding(.top, 8)
                 if scope == .appleMusic {
                     if query.isEmpty {
-                        EmptyStateView(symbol: "magnifyingglass", title: "Search Apple Music", message: "Any artist, album or song — play it, queue it or add it to your library.")
-                            .padding(16)
+                        SearchHome { query = $0 }.padding(16)
                     } else {
                         CatalogSearchResults(results: catalog, query: query, loading: searching).padding(16)
+                            // Whatever you open or play from the results is worth keeping as a recent search.
+                            .simultaneousGesture(TapGesture().onEnded { RecentSearches.add(query) })
                     }
                 } else {
                     LazyVStack(alignment: .leading, spacing: 18) {
@@ -77,7 +80,8 @@ struct SearchView: View {
             }
             .background(Palette.background)
             .navigationTitle("Search")
-            .searchable(text: $query, prompt: scope == .appleMusic ? "Apple Music" : "Your library")
+            .searchable(text: $query, prompt: scope == .appleMusic ? "Artists, songs, albums" : "Your library")
+            .onSubmit(of: .search) { RecentSearches.add(query) }
             .task(id: "\(scope.rawValue)|\(query)") {
                 guard scope == .appleMusic else { return }
                 let text = query
@@ -86,7 +90,7 @@ struct SearchView: View {
                 // Wait for a pause in typing before asking Apple.
                 try? await Task.sleep(for: .milliseconds(350))
                 guard !Task.isCancelled else { return }
-                let found = await AppleCatalog.search(text)
+                let found = await AppleCatalog.search(text, taste: AppleCatalog.Taste(library.snapshot))
                 guard !Task.isCancelled else { return }
                 catalog = found
                 searching = false

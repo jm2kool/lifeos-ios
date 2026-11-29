@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Search results from the whole Apple Music catalogue: artists open their Page, albums and singles open with
+/// Search results from the whole Apple Music catalogue, best first (see `SearchPool`), with the one you most likely
+/// meant as a big Top Result card: artists open their Page, albums and singles open with
 /// their tracklist, songs play straight away (your own copy when you have it, otherwise streamed). Hold a song
 /// for Play Next, Add to Queue or Add to Library.
 struct CatalogSearchResults: View {
@@ -21,6 +22,10 @@ struct CatalogSearchResults: View {
                     EmptyStateView(symbol: "magnifyingglass", title: "No matches",
                                    message: "Apple Music has nothing for “\(query)”, or you're offline.")
                 }
+            }
+            if let top = results.top {
+                SectionLabel("Top result")
+                TopResultCard(top: top, songs: songs, tracks: results.songs)
             }
             if !results.artists.isEmpty {
                 SectionLabel("Artists")

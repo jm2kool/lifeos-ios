@@ -14,9 +14,11 @@ struct LivingCoverView: View {
     @State private var cutout: UIImage?
     @AppStorage("livingCoverStyle") private var style = LivingCoverRenderer.Style.drift.rawValue
 
-    /// A layer to set behind the subject, with the subject already cut out.
+    /// A layer to set behind the subject, with the subject already cut out and how far down the cover it starts
+    /// (the cover is dropped a little from its top so there's room for the layer above the subject's head).
     struct Behind {
         let cutout: UIImage
+        let top: CGFloat
         let layer: AnyView
     }
 
@@ -29,20 +31,24 @@ struct LivingCoverView: View {
                 let angle = (t.truncatingRemainder(dividingBy: 8) / 8) * 2 * .pi
                 let ease = 0.5 - 0.5 * cos(angle)
                 GeometryReader { geo in
+                    let drop = behind.map { SubjectLayout.zoom(imageSize: $0.cutout.size, focus: look.focus, top: $0.top, box: geo.size) } ?? 1
                     ZStack {
                         FocusedFillImage(image: image, focus: look.focus)
+                            .scaleEffect(drop, anchor: .top)
                             .scaleEffect(1.02 + 0.05 * ease)
                             .offset(x: geo.size.width * 0.014 * sin(angle), y: geo.size.height * 0.004 * sin(2 * angle))
                         if let behind { behind.layer }
                         if let top = behind?.cutout ?? (lift ? cutout : nil) {
                             if lift {
                                 FocusedFillImage(image: top, focus: look.focus)
+                                    .scaleEffect(drop, anchor: .top)
                                     .scaleEffect(1.04 + 0.06 * ease)
                                     .offset(x: -geo.size.width * 0.012 * sin(angle), y: -geo.size.height * 0.006 * ease)
                                     .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
                                     .allowsHitTesting(false)
                             } else {
                                 FocusedFillImage(image: top, focus: look.focus)
+                                    .scaleEffect(drop, anchor: .top)
                                     .scaleEffect(1.02 + 0.05 * ease)
                                     .offset(x: geo.size.width * 0.014 * sin(angle), y: geo.size.height * 0.004 * sin(2 * angle))
                                     .allowsHitTesting(false)
@@ -56,10 +62,12 @@ struct LivingCoverView: View {
             }
         } else {
             ZStack {
-                FocusedFillImage(image: image, focus: look.focus)
                 if let behind {
+                    DroppedCover(image: image, focus: look.focus, top: behind.top)
                     behind.layer
-                    FocusedFillImage(image: behind.cutout, focus: look.focus).allowsHitTesting(false)
+                    DroppedCover(image: behind.cutout, focus: look.focus, top: behind.top).allowsHitTesting(false)
+                } else {
+                    FocusedFillImage(image: image, focus: look.focus)
                 }
             }
         }
