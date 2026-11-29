@@ -89,7 +89,7 @@ struct SearchPool {
             let score = SearchRanking.score(signals)
             let key = SearchRanking.normalise(name)
             guard score >= 0 else { continue }
-            if let have = bestArtist[key], have.1 >= score { continue }
+            if let have = bestArtist[key], have.score >= score { continue }
             bestArtist[key] = Ranked(artist: artist, score: score, text: text, popularity: artistPopularity(id))
         }
         let rankedArtists = bestArtist.values.sorted { $0.score > $1.score }
