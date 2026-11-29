@@ -37,6 +37,9 @@ struct LyricsView: View {
     @State var nudge = 0.0
     @State var listening = false
     @State var editing = false
+    /// Emoji and little animations for what the lines say (`LyricCue`), in every look; off in the lyrics' •••.
+    @AppStorage("lyricGraphics") var graphics = true
+    @State var cueStore = LyricCueStore()
 
     /// Story cards hold a few lines, like Apple Music's.
     static let maxLines = 6, maxCharacters = 220
@@ -60,6 +63,9 @@ struct LyricsView: View {
     var body: some View {
         ZStack {
             backdrop
+            if graphics, !loading, !selecting, let lyrics, lyrics.isSynced {
+                LyricGraphicsLayer(lyrics: lyrics, cues: cueStore.cues, clock: now).transition(.opacity)
+            }
             content
             chrome.opacity(controls || selecting ? 1 : 0).allowsHitTesting(controls || selecting)
         }
@@ -68,6 +74,9 @@ struct LyricsView: View {
         .statusBarHidden(!controls)
         .persistentSystemOverlays(controls ? .automatic : .hidden)
         .task(id: "\(player.current?.id ?? "")-\(LyricsEdits.shared.revision)") { await load() }
+        .task(id: "\(player.current?.id ?? "")-\(lyrics?.lines.count ?? -1)-\(graphics)") {
+            if graphics { await cueStore.load(player.current, lyrics) }
+        }
         .task(id: styleRaw) {
             guard styleRaw == LyricsStyle.behind.rawValue, cutout == nil, let img = art.image, let item = player.current else { return }
             cutout = await SubjectMask.cutout(img, key: CoverArt.key(for: item))
@@ -165,7 +174,7 @@ struct LyricsView: View {
         } else if let lyrics, lyrics.isSynced, !selecting {
             switch style {
             case .singAlong: singAlong(lyrics)
-            case .video: LyricVideoStage(lyrics: lyrics, colours: colours, face: face, clock: now)
+            case .video: LyricVideoStage(lyrics: lyrics, colours: colours, face: face, interactive: true, clock: now)
             case .behind: BehindCoverStage(lyrics: lyrics, colours: colours, face: face, cutout: cutout,
                                          subjectTop: player.current.flatMap { SubjectMask.top(for: CoverArt.key(for: $0)) }, focus: art.look.focus, clock: now)
             }

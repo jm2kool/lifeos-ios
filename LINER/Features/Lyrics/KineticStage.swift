@@ -4,33 +4,43 @@ import SwiftUI
 /// screen. Each line gets its own scene (drifting, stacked, scattered word by word, on its side, one huge word at
 /// a time, or typed out) somewhere new on the screen, and the last line blurs away as the next lands. Behind them,
 /// fine graphics on the "glass" — a dot grid, rings, a sweeping rule, crosshairs — pulse with each sung word.
+/// Every line stays inside the screen. When `interactive`, you can drag a line (or a scattered word) and throw it:
+/// it bounces off the sides of the phone and knocks into the other lyrics, then drifts back (see `LyricWorld`).
 struct LyricVideoStage: View {
     let lyrics: Lyrics
     let colours: AlbumColours
     var face: AlbumFace?
+    var interactive = false
     let clock: @MainActor () -> Double
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var world = LyricWorld()
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 60)) { _ in
+        TimelineView(.animation(minimumInterval: 1 / 60)) { ctx in
             let t = clock()
             let shown = visible(at: t)
             let lead = shown.last { $0.exit == nil && !lyrics.lines[$0.index].isBackground }
             let leadPlan = lead.map { KineticPlan.make(lyrics.lines, $0.index, reduceMotion: reduceMotion) }
             GeometryReader { geo in
+                // Clear of the edges, and of the status bar and home bar on the full-screen lyrics.
+                let screen = CGRect(origin: .zero, size: geo.size)
+                    .inset(by: interactive ? UIEdgeInsets(top: 56, left: 16, bottom: 34, right: 16) : UIEdgeInsets(top: 8, left: 14, bottom: 8, right: 14))
+                let _ = interactive ? world.step(ctx.date, in: screen, lines: Set(shown.map(\.index))) : ()
                 ZStack {
                     KineticGraphics(time: t, accent: lit, anchor: leadPlan?.anchor, lineStart: lead.map { lyrics.lines[$0.index].time },
                                     lastWord: lead.flatMap { lastWordStart(lyrics.lines[$0.index], before: t) }, seed: lyrics.lines.count,
                                     still: reduceMotion)
                     ForEach(shown) { s in
                         KineticLine(line: lyrics.lines[s.index], plan: KineticPlan.make(lyrics.lines, s.index, reduceMotion: reduceMotion),
-                                    time: t, box: geo.size, lit: lit, face: face, exit: s.exit)
+                                    time: t, box: geo.size, lit: lit, face: face, exit: s.exit, bounds: screen,
+                                    world: interactive ? world : nil, key: s.index)
                     }
                 }
+                .coordinateSpace(.named(LyricWorld.space))
             }
             .ignoresSafeArea()
         }
-        .allowsHitTesting(false)
+        .allowsHitTesting(interactive)
     }
 
     private var lit: Color { colours.accent.mix(with: .white, by: 0.3) }

@@ -141,6 +141,9 @@ final class ArtistPhotos {
 
     func reset(_ name: String) async {
         await ArtistImageStore.shared.setOwn(nil, for: name)
-        versions[MediaKey.normalise(name), default: 0] += 1
+        bump(name)
     }
+
+    /// Tells views showing the artist's photo that it changed (after a photo is set some other way, like a video's first frame).
+    func bump(_ name: String) { versions[MediaKey.normalise(name), default: 0] += 1 }
 }

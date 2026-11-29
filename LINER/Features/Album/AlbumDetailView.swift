@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftData
 import SwiftUI
 
@@ -19,6 +20,9 @@ struct AlbumDetailView: View {
     @State private var scrolled = 0.0
     @State private var coverColor = Color.white
     @State private var djMix = false
+    /// A video picked straight from the ••• menu as the album's motion cover.
+    @State private var choosingVideo = false
+    @State private var videoItem: PhotosPickerItem?
     /// The page's colour and the tracklist's colours, picked from the cover on show (like the old Music app).
     @State private var picked: AlbumColours?
     @AppStorage(AlbumPalette.settingKey) private var colouredTracklists = true
@@ -106,9 +110,9 @@ struct AlbumDetailView: View {
                                        font: .serif(30 * titleScale), fontSize: 30 * titleScale, coverColor: coverColor, skipPlaced: true)
                     }
                     if let artist = library.snapshot.artist(named: album.artist) {
-                        NavigationLink(value: artist) { Text(album.artist).linerLabel(size: 12 * titleScale) }.buttonStyle(.plain)
+                        NavigationLink(value: artist) { ArtistNameLine(name: album.artist, size: 12 * titleScale, coverColor: coverColor) }.buttonStyle(.plain)
                     } else {
-                        Text(album.artist).linerLabel(size: 12 * titleScale)
+                        ArtistNameLine(name: album.artist, size: 12 * titleScale, coverColor: coverColor)
                     }
                     actions(list).padding(.top, 10).environment(\.albumColours, tint)
                     Text(facts).linerLabel(size: 10 * titleScale).padding(.top, 8)
@@ -165,8 +169,19 @@ struct AlbumDetailView: View {
                 Menu {
                     AlbumActionsMenu(album: album)
                     Button(MixStore.shared.hasMix(lookKey) ? "Edit DJ Mix" : "DJ Mix", systemImage: "dial.medium") { djMix = true }
+                    Button("Choose Video Cover…", systemImage: "play.rectangle") { choosingVideo = true }
                     Button("Download in Music", systemImage: "arrow.down.circle") { openInMusic() }
                 } label: { Label("More", systemImage: "ellipsis") }
+            }
+        }
+        .photosPicker(isPresented: $choosingVideo, selection: $videoItem, matching: .any(of: [.videos, .images]))
+        .onChange(of: videoItem) { _, item in
+            guard let item else { return }
+            PlaybackCoordinator.shared?.notice = "Getting the video ready…"
+            Task {
+                await CoverSaver.save(item, for: CoverRequest(album: album, motion: true))
+                videoItem = nil
+                PlaybackCoordinator.shared?.notice = "Video cover set for “\(album.title)”."
             }
         }
     }

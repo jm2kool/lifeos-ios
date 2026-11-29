@@ -28,6 +28,8 @@ struct ArtistDetailView: View {
     @State private var hasPhoto = true
     @State private var choosingPhoto = false
     @State private var photoItem: PhotosPickerItem?
+    @State private var choosingVideo = false
+    @State private var videoItem: PhotosPickerItem?
 
     var body: some View {
         let albums = library.snapshot.albums(of: artist).sorted { $0.playCount > $1.playCount }
@@ -81,6 +83,16 @@ struct ArtistDetailView: View {
         // One back button of our own: the system one could show twice over the full-bleed photo after a zoom
         // transition. Swipe-back still works. Title styles live in Settings → Artist titles.
         .photosPicker(isPresented: $choosingPhoto, selection: $photoItem, matching: .images)
+        .photosPicker(isPresented: $choosingVideo, selection: $videoItem, matching: .videos)
+        .onChange(of: videoItem) { _, item in
+            guard let item else { return }
+            player.notice = "Getting the video ready…"
+            Task {
+                let ok = await ArtistVideos.shared.choose(item, for: artist.name)
+                videoItem = nil
+                player.notice = ok ? "Video set for \(artist.name)." : "Couldn't use that video."
+            }
+        }
         .onChange(of: photoItem) { _, item in
             guard let item else { return }
             Task {
@@ -102,6 +114,10 @@ struct ArtistDetailView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button("Choose Photo…", systemImage: "photo") { choosingPhoto = true }
+                    Button("Choose Video…", systemImage: "play.rectangle") { choosingVideo = true }
+                    if ArtistVideos.shared.url(for: artist.name) != nil {
+                        Button("Remove Video", systemImage: "video.slash", role: .destructive) { ArtistVideos.shared.remove(artist.name) }
+                    }
                     if ArtistPhotos.shared.hasOwn(artist.name) {
                         Button("Use Original Photo", systemImage: "arrow.uturn.backward", role: .destructive) {
                             Task { await ArtistPhotos.shared.reset(artist.name) }
@@ -137,7 +153,9 @@ struct ArtistDetailView: View {
             ArtistPortraitView(name: artist.name, fallbackAlbumID: artist.albumIDs.first, colour: true) { img in
                 Task { await photoLoaded(img) }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .artistVideo(artist.name)
+            .clipped()
             .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.68),
                                          .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
             // A little shade behind the title when the photo is bright there, so the name always reads.

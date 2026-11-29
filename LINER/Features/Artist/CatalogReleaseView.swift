@@ -34,7 +34,7 @@ struct CatalogReleaseView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     AlbumLogoTitle(lookKey: lookKey, albumID: nil, title: release.title, maxWidth: 300 * titleScale, maxHeight: 110 * titleScale,
                                    font: .serif(30 * titleScale), fontSize: 30 * titleScale, coverColor: coverColor, skipPlaced: true)
-                    Text(release.artist).linerLabel(size: 12 * titleScale)
+                    ArtistNameLine(name: release.artist, size: 12 * titleScale)
                     Text([release.isSingleOrEP ? (release.trackCount <= 3 ? "SINGLE" : "EP") : "ALBUM",
                           release.genre.uppercased(), release.year.map(String.init)].compactMap { $0 }.filter { !$0.isEmpty }
                         .joined(separator: " · "))
