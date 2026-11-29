@@ -128,6 +128,7 @@ struct SettingsView: View {
                 } header: { Text("Diagnostics") } footer: {
                     Text("The spike lab re-runs the Phase 0 checks. Test plays are made-up recaps data, marked so they can be removed.")
                 }
+                UpdateSection()
                 Section("About") {
                     HStack(spacing: 14) {
                         Image("Logo").resizable().frame(width: 52, height: 52).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))

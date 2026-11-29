@@ -77,9 +77,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG=liner-latest
+          # The version and build go in the title; Settings → Updates in the app reads them from there.
+          VER=$(grep -m1 'MARKETING_VERSION' project.yml | sed -E 's/.*"(.*)".*/\1/')
+          BUILD=$(grep -m1 'CURRENT_PROJECT_VERSION' project.yml | sed -E 's/.*"(.*)".*/\1/')
           gh release delete $TAG --yes --cleanup-tag 2>/dev/null || true
-          gh release create $TAG LINER.ipa --title "LINER. (latest build)" --target $GITHUB_SHA --prerelease \
-            --notes "Unsigned build of ${GITHUB_SHA::7} from ${GITHUB_REF_NAME}. Install with Sideloadly using your Apple ID."
+          gh release create $TAG LINER.ipa --title "LINER. $VER ($BUILD)" --target $GITHUB_SHA --prerelease \
+            --notes "Unsigned build of ${GITHUB_SHA::7} from ${GITHUB_REF_NAME}. Install with Sideloadly using your Apple ID, or download it in the app: Settings → Updates."
 
       # Simulator recordings in demo mode (made-up library and stats), for previews and the promo video.
       - continue-on-error: true
