@@ -19,6 +19,10 @@ final class UpdateChecker {
     /// The .ipa saved in LINER.'s folder in Files, once downloaded.
     private(set) var saved: URL?
 
+    /// The app source (AltStore format) CI publishes on GitHub Pages: add it under Sources in LiveContainer,
+    /// SideStore or Feather and new builds arrive as updates there.
+    static let source = "https://jm2kool.github.io/lifeos-ios/liner/source.json"
+
     private static let api = URL(string: "https://api.github.com/repos/jm2kool/lifeos-ios/releases/tags/liner-latest")!
 
     /// This app's own build number.
@@ -102,6 +106,7 @@ struct UpdateSection: View {
     @State private var moving = false
     @State private var moveFile: URL?
     @State private var movedNote: String?
+    @State private var copiedSource = false
 
     var body: some View {
         Section {
@@ -126,6 +131,15 @@ struct UpdateSection: View {
                         if case .success = result { movedNote = "Saved." }
                     }
                 if let movedNote { Text(movedNote).font(.footnote).foregroundStyle(Palette.secondary) }
+            }
+            Button {
+                UIPasteboard.general.string = UpdateChecker.source
+                copiedSource = true
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Label(copiedSource ? "Source copied" : "Copy source for LiveContainer", systemImage: copiedSource ? "checkmark" : "doc.on.doc")
+                    Text(UpdateChecker.source).font(.caption).foregroundStyle(Palette.secondary).lineLimit(1)
+                }
             }
         } header: { Text("Updates") } footer: {
             Text(footer)
@@ -170,7 +184,7 @@ struct UpdateSection: View {
         if let saved = checker.saved {
             return "Saved as \(saved.lastPathComponent) in Files → On My iPhone → LINER. Open it in your installer app, or AirDrop it to your computer for Sideloadly."
         }
-        return "Downloads the newest build from GitHub into LINER.'s folder in the Files app."
+        return "Downloads the newest build from GitHub into LINER.'s folder in the Files app. Or add the source to your installer's Sources tab and updates show up there."
     }
 
     /// `fileMover` moves the file it's given, so it gets a copy and the one in LINER.'s folder stays.

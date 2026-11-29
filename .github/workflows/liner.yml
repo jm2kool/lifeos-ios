@@ -84,6 +84,67 @@ jobs:
           gh release create $TAG LINER.ipa --title "LINER. $VER ($BUILD)" --target $GITHUB_SHA --prerelease \
             --notes "Unsigned build of ${GITHUB_SHA::7} from ${GITHUB_REF_NAME}. Install with Sideloadly using your Apple ID, or download it in the app: Settings → Updates."
 
+      # A plain link that ends in .ipa (GitHub's release link redirects, which some installers refuse), and an
+      # AltStore-style source that LiveContainer, SideStore and Feather can subscribe to for updates:
+      # https://jm2kool.github.io/lifeos-ios/liner/LINER.ipa and .../liner/source.json
+      - name: Publish to GitHub Pages
+        continue-on-error: true
+        run: |
+          VER=$(grep -m1 'MARKETING_VERSION' project.yml | sed -E 's/.*"(.*)".*/\1/')
+          BUILD=$(grep -m1 'CURRENT_PROJECT_VERSION' project.yml | sed -E 's/.*"(.*)".*/\1/')
+          PAGES="$RUNNER_TEMP/pages"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch -q origin gh-pages
+          git worktree add -q --detach "$PAGES" FETCH_HEAD
+          mkdir -p "$PAGES/liner"
+          cp LINER.ipa "$PAGES/liner/LINER.ipa"
+          cp Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png "$PAGES/liner/icon.png"
+          SIZE=$(stat -f%z LINER.ipa)
+          DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          BASE=https://jm2kool.github.io/lifeos-ios/liner
+          cat > "$PAGES/liner/source.json" <<JSON
+          {
+            "name": "LINER.",
+            "identifier": "com.jm2kool.liner.source",
+            "subtitle": "Builds of LINER. from GitHub",
+            "iconURL": "$BASE/icon.png",
+            "apps": [{
+              "name": "LINER.",
+              "bundleIdentifier": "com.jm2kool.liner",
+              "developerName": "jm2kool",
+              "subtitle": "Your notes on the music",
+              "localizedDescription": "An artwork-first Apple Music companion. Build ${GITHUB_SHA::7}.",
+              "iconURL": "$BASE/icon.png",
+              "tintColor": "#C8102E",
+              "version": "$VER",
+              "versionDate": "$DATE",
+              "downloadURL": "$BASE/LINER.ipa",
+              "size": $SIZE,
+              "versions": [{
+                "version": "$VER",
+                "buildVersion": "$BUILD",
+                "date": "$DATE",
+                "downloadURL": "$BASE/LINER.ipa",
+                "size": $SIZE,
+                "minOSVersion": "26.0"
+              }]
+            }],
+            "news": []
+          }
+          JSON
+          cd "$PAGES"
+          git add liner
+          git diff --cached --quiet && exit 0
+          # Keep one LINER. commit on top of gh-pages instead of a new 5 MB commit per build.
+          PREV=$(git rev-parse HEAD)
+          if [ "$(git log -1 --format=%s)" = "LINER. latest build" ]; then
+            git commit -q --amend -m "LINER. latest build"
+          else
+            git commit -q -m "LINER. latest build"
+          fi
+          git push -q --force-with-lease=gh-pages:$PREV origin HEAD:gh-pages
+
       # Simulator recordings in demo mode (made-up library and stats), for previews and the promo video.
       - continue-on-error: true
         name: Build for the simulator
