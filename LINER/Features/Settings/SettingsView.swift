@@ -60,7 +60,7 @@ struct SettingsView: View {
                         ForEach(PlayerLyricsStyle.allCases) { Text($0.label).tag($0.rawValue) }
                     }
                 } header: { Text("Listening") } footer: {
-                    Text("With Vinyl Mode on, Home becomes your record crate and the Library shows albums as a crate. Lyrics behind the cover need a cover with a clear subject and synced lyrics; otherwise the player shows the small lines.")
+                    Text("With Vinyl Mode on, Home becomes your record crate and the Library shows albums as a crate. Lyrics behind the cover need synced lyrics and room above the person on the cover; when the subject fills the cover (or there isn't one) the lyric video plays over it instead, which the ✦ button by the volume turns off.")
                 }
                 Section("Artists") {
                     NavigationLink("Artist titles") { ArtistTitlesSettings() }

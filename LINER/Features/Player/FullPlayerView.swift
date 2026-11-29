@@ -13,6 +13,8 @@ struct FullPlayerView: View {
     @State private var showLyrics = false
     @State private var subject = PlayerSubject()
     @AppStorage(PlayerLyricsStyle.key) private var playerLyrics = PlayerLyricsStyle.behind.rawValue
+    /// The lyric video over covers whose subject is too big for words behind it (the toggle in the bottom row).
+    @AppStorage("playerLyricVideo") private var lyricVideoOn = true
     @Namespace private var lyricsZoom
 
     enum PlayerSheet: String, Identifiable { case queue, lyrics, songPassport, share, equalizer; var id: String { rawValue } }
@@ -20,6 +22,7 @@ struct FullPlayerView: View {
     var body: some View {
         ZStack {
             background
+            if bigLyrics == .video { lyricVideo.transition(.opacity) }
             if vinyl { vinylBackdrop.transition(.opacity) }
             VStack(spacing: 0) {
                 topBar
@@ -78,12 +81,42 @@ struct FullPlayerView: View {
         .animation(.easeInOut(duration: 0.6), value: art.key)
     }
 
-    /// The line being sung set big behind the person on the cover, in place of the small lines above the title,
-    /// when that's chosen, the cover (not a video) is showing, it has a clear subject and the song has synced lyrics.
-    private var behindOn: Bool {
+    /// Big lyrics on the cover, in place of the small lines above the title (when that's chosen in Settings and the
+    /// song has synced lyrics): behind the person on the cover when there's room above them, otherwise the lyric
+    /// video over the cover, unless it's switched off with the toggle in the bottom row.
+    private var bigLyrics: PlayerBigLyrics? {
         guard playerLyrics == PlayerLyricsStyle.behind.rawValue, !vinyl, let item = player.current,
-              subject.ready(for: CoverArt.key(for: item)) else { return false }
-        return PlayerExtras.showsStillCover(item)
+              subject.hasLyrics(for: CoverArt.key(for: item)) else { return nil }
+        if subject.fits(for: CoverArt.key(for: item)), PlayerExtras.showsStillCover(item) { return .behind }
+        return lyricVideoOn ? .video : nil
+    }
+
+    private var behindOn: Bool { bigLyrics == .behind }
+
+    /// Whether this song would get the lyric video, so the toggle for it shows.
+    private var lyricVideoApplies: Bool {
+        guard playerLyrics == PlayerLyricsStyle.behind.rawValue, !vinyl, let item = player.current,
+              subject.hasLyrics(for: CoverArt.key(for: item)) else { return false }
+        return !(subject.fits(for: CoverArt.key(for: item)) && PlayerExtras.showsStillCover(item))
+    }
+
+    /// The moving lyric video over the top of the cover, clear of the title and controls, on a soft shade so the
+    /// words read over any cover.
+    private var lyricVideo: some View {
+        GeometryReader { geo in
+            if let item = player.current, let lyrics = subject.lyrics {
+                ZStack(alignment: .top) {
+                    LinearGradient(colors: [.black.opacity(0.5), .black.opacity(0.3), .clear], startPoint: .top, endPoint: .bottom)
+                        .frame(height: geo.size.height * 0.68)
+                    LyricVideoStage(lyrics: lyrics, colours: subject.colours, face: LookStore.shared.face(for: item, snapshot: library.snapshot),
+                                    clock: { player.currentTime + 0.1 + LyricsNudge.offset(item.id) })
+                        .frame(height: geo.size.height * 0.58)
+                        .padding(.top, 70)
+                }
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
     }
 
     private var behindLayer: LivingCoverView.Behind? {
@@ -137,7 +170,7 @@ struct FullPlayerView: View {
 
     private func bottom(_ item: QueueItem) -> some View {
         VStack(alignment: .leading, spacing: 18) {
-            if !behindOn {
+            if bigLyrics == nil {
                 NowPlayingLyrics(item: item) { showLyrics = true }
                     .matchedTransitionSource(id: "lyrics", in: lyricsZoom)
                     .transition(.opacity)
@@ -159,13 +192,24 @@ struct FullPlayerView: View {
                 }
             }
             .animation(.liner, value: item.id)
-            .animation(.liner, value: behindOn)
+            .animation(.liner, value: bigLyrics)
             Scrubber()
             TransportControls(tint: art.look.dominant).frame(maxWidth: .infinity)
             HStack(spacing: 14) {
                 Image(systemName: "speaker.fill").font(.caption).foregroundStyle(Palette.secondary)
                 VolumeSlider().frame(height: 34)
                 RoutePicker().frame(width: 30, height: 30)
+                if lyricVideoApplies {
+                    Button {
+                        withAnimation(.liner) { lyricVideoOn.toggle() }
+                        player.notice = lyricVideoOn ? "Lyric video on the cover" : "Lyric video off"
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    } label: {
+                        Image(systemName: "sparkles").foregroundStyle(lyricVideoOn ? Color.white : Palette.secondary)
+                    }
+                    .accessibilityLabel("Lyric video on the cover")
+                    .accessibilityValue(lyricVideoOn ? "On" : "Off")
+                }
                 Button { showLyrics = true } label: { Image(systemName: "quote.bubble") }.accessibilityLabel("Lyrics")
                 Button { sheet = .queue } label: { Image(systemName: "list.bullet") }.accessibilityLabel("Queue")
             }
