@@ -1,0 +1,28 @@
+{
+  "name": "LINER.",
+  "identifier": "com.jm2kool.liner.source",
+  "subtitle": "Builds of LINER. from GitHub",
+  "iconURL": "https://jm2kool.github.io/lifeos-ios/liner/icon.png",
+  "apps": [{
+    "name": "LINER.",
+    "bundleIdentifier": "com.jm2kool.liner",
+    "developerName": "jm2kool",
+    "subtitle": "Your notes on the music",
+    "localizedDescription": "An artwork-first Apple Music companion. Build 044cf89.",
+    "iconURL": "https://jm2kool.github.io/lifeos-ios/liner/icon.png",
+    "tintColor": "#C8102E",
+    "version": "1.11.0",
+    "versionDate": "2026-11-29T19:21:38Z",
+    "downloadURL": "https://jm2kool.github.io/lifeos-ios/liner/LINER.ipa",
+    "size": 5735700,
+    "versions": [{
+      "version": "1.11.0",
+      "buildVersion": "32",
+      "date": "2026-11-29T19:21:38Z",
+      "downloadURL": "https://jm2kool.github.io/lifeos-ios/liner/LINER.ipa",
+      "size": 5735700,
+      "minOSVersion": "26.0"
+    }]
+  }],
+  "news": []
+}
