@@ -14,7 +14,7 @@ enum SubjectMask {
     @concurrent
     static func cutout(_ image: UIImage, key: String) async -> UIImage? {
         if let hit = lock.withLock({ cache[key] }) { return hit }
-        guard let cg = image.cgImage else { return nil }
+        guard let cg = image.cgImage ?? drawn(image) else { return nil }
         let request = VNGenerateForegroundInstanceMaskRequest()
         let handler = VNImageRequestHandler(cgImage: cg)
         guard (try? handler.perform([request])) != nil, let obs = request.results?.first,
@@ -26,6 +26,14 @@ enum SubjectMask {
         let top = topEdge(of: out)
         lock.withLock { cache[key] = result; tops[key] = top }
         return result
+    }
+
+    /// A cover held some other way (Core Image, say) drawn into a bitmap Vision can read.
+    private static func drawn(_ image: UIImage) -> CGImage? {
+        guard image.size.width > 0, image.size.height > 0 else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = image.scale
+        return UIGraphicsImageRenderer(size: image.size, format: format).image { _ in image.draw(at: .zero) }.cgImage
     }
 
     /// How far down the cover the subject starts (0 is the top, 1 the bottom), once its cut-out has been made.

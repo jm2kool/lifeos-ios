@@ -31,24 +31,26 @@ struct LivingCoverView: View {
                 let angle = (t.truncatingRemainder(dividingBy: 8) / 8) * 2 * .pi
                 let ease = 0.5 - 0.5 * cos(angle)
                 GeometryReader { geo in
-                    let drop = behind.map { SubjectLayout.zoom(imageSize: $0.cutout.size, focus: look.focus, top: $0.top, box: geo.size) } ?? 1
+                    let drop = behind.map { SubjectLayout(imageSize: $0.cutout.size, focus: look.focus, top: $0.top, box: geo.size) }
+                        ?? SubjectLayout.none
                     ZStack {
+                        if drop.shift > 0 { DropFill(image: image, focus: look.focus) }
                         FocusedFillImage(image: image, focus: look.focus)
-                            .scaleEffect(drop, anchor: .top)
+                            .dropped(drop)
                             .scaleEffect(1.02 + 0.05 * ease)
                             .offset(x: geo.size.width * 0.014 * sin(angle), y: geo.size.height * 0.004 * sin(2 * angle))
                         if let behind { behind.layer }
                         if let top = behind?.cutout ?? (lift ? cutout : nil) {
                             if lift {
                                 FocusedFillImage(image: top, focus: look.focus)
-                                    .scaleEffect(drop, anchor: .top)
+                                    .dropped(drop)
                                     .scaleEffect(1.04 + 0.06 * ease)
                                     .offset(x: -geo.size.width * 0.012 * sin(angle), y: -geo.size.height * 0.006 * ease)
                                     .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
                                     .allowsHitTesting(false)
                             } else {
                                 FocusedFillImage(image: top, focus: look.focus)
-                                    .scaleEffect(drop, anchor: .top)
+                                    .dropped(drop)
                                     .scaleEffect(1.02 + 0.05 * ease)
                                     .offset(x: geo.size.width * 0.014 * sin(angle), y: geo.size.height * 0.004 * sin(2 * angle))
                                     .allowsHitTesting(false)
@@ -63,7 +65,7 @@ struct LivingCoverView: View {
         } else {
             ZStack {
                 if let behind {
-                    DroppedCover(image: image, focus: look.focus, top: behind.top)
+                    DroppedCover(image: image, focus: look.focus, top: behind.top, fill: true)
                     behind.layer
                     DroppedCover(image: behind.cutout, focus: look.focus, top: behind.top).allowsHitTesting(false)
                 } else {

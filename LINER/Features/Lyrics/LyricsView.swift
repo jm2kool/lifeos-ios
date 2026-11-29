@@ -144,7 +144,7 @@ struct LyricsView: View {
                 colours.background
                 if let img = art.image {
                     DroppedCover(image: img, focus: art.look.focus,
-                                 top: player.current.flatMap { SubjectMask.top(for: CoverArt.key(for: $0)) } ?? 0.3)
+                                 top: player.current.flatMap { SubjectMask.top(for: CoverArt.key(for: $0)) } ?? 0.3, fill: true)
                 }
                 colours.background.opacity(0.25)
             }

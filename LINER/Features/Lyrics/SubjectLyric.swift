@@ -23,7 +23,7 @@ struct SubjectLyric: View {
     var body: some View {
         GeometryReader { geo in
             let box = geo.size
-            let head = SubjectLayout.head(imageSize: imageSize, focus: focus, top: subjectTop, box: box, minTop: minTop)
+            let head = SubjectLayout(imageSize: imageSize, focus: focus, top: subjectTop, box: box, minTop: minTop).head
             TimelineView(.periodic(from: .now, by: 0.1)) { _ in
                 let i = lyrics.activeIndex(at: clock() + 0.1)
                 ZStack(alignment: .top) {
@@ -71,44 +71,82 @@ struct SubjectLyric: View {
     }
 }
 
-/// Where the subject sits once the cover is dropped a little to make room for the words above their head.
-enum SubjectLayout {
-    /// The most the cover is zoomed from its top edge to push the subject down.
-    static let maxZoom: CGFloat = 1.25
+/// Where the subject sits once the cover is dropped to make room for the words above their head: zoomed a
+/// little from its top edge, and for close-ups (a face filling the cover) slid down too, the gap above filled with
+/// a blur of the cover.
+struct SubjectLayout {
+    let zoom: CGFloat
+    /// How far the cover slides down, in points.
+    let shift: CGFloat
+    /// Where the top of the subject lands on screen.
+    let head: CGFloat
 
-    /// Where the top of the subject lands on screen, placing the cover just as `FocusedFillImage` does, before any zoom.
-    static func rawHead(imageSize: CGSize, focus: CGPoint, top: CGFloat, box: CGSize) -> CGFloat {
+    /// No drop at all.
+    static let none = SubjectLayout(zoom: 1, shift: 0, head: 0)
+
+    private init(zoom: CGFloat, shift: CGFloat, head: CGFloat) { self.zoom = zoom; self.shift = shift; self.head = head }
+
+    /// The most the cover is zoomed from its top edge, and the most it slides down (a share of the screen).
+    static let maxZoom: CGFloat = 1.2, maxShift: CGFloat = 0.32
+
+    init(imageSize: CGSize, focus: CGPoint, top: CGFloat, box: CGSize, minTop: CGFloat = 120) {
+        // Placed just as `FocusedFillImage` places it.
         let s = max(box.width / max(imageSize.width, 1), box.height / max(imageSize.height, 1))
         let h = imageSize.height * s
-        let y = min(0, max(box.height - h, box.height * 0.42 - focus.y * h))
-        return y + top * h
-    }
-
-    /// How much to zoom the cover (and its cut-out) from the top so the head sits low enough for a line or two
-    /// above it. 1 when there's room already.
-    static func zoom(imageSize: CGSize, focus: CGPoint, top: CGFloat, box: CGSize, minTop: CGFloat = 120) -> CGFloat {
-        let head = rawHead(imageSize: imageSize, focus: focus, top: top, box: box)
+        let raw = max(0, min(0, max(box.height - h, box.height * 0.42 - focus.y * h)) + top * h)
         let wanted = minTop + box.height * 0.17
-        guard head > 1 else { return maxZoom }
-        return min(maxZoom, max(1, wanted / head))
-    }
-
-    /// Where the head is once the cover has been zoomed.
-    static func head(imageSize: CGSize, focus: CGPoint, top: CGFloat, box: CGSize, minTop: CGFloat = 120) -> CGFloat {
-        rawHead(imageSize: imageSize, focus: focus, top: top, box: box) * zoom(imageSize: imageSize, focus: focus, top: top, box: box, minTop: minTop)
+        let z = raw > 1 ? min(Self.maxZoom, max(1, wanted / raw)) : Self.maxZoom
+        let down = min(box.height * Self.maxShift, max(0, wanted - raw * z))
+        zoom = z
+        shift = down
+        head = raw * z + down
     }
 }
 
-/// The cover (or its cut-out) dropped for lyrics behind the subject: zoomed from its top edge by `SubjectLayout`.
+extension View {
+    /// The cover (or its cut-out) dropped as the layout says, its top edge fading into what's behind once it slides.
+    func dropped(_ layout: SubjectLayout) -> some View {
+        scaleEffect(layout.zoom, anchor: .top)
+            .offset(y: layout.shift)
+            .mask(alignment: .top) {
+                if layout.shift > 0 {
+                    VStack(spacing: 0) {
+                        Color.clear.frame(height: layout.shift)
+                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 90)
+                        Color.black
+                    }
+                } else {
+                    Color.black
+                }
+            }
+    }
+}
+
+/// What shows in the gap above a cover that has slid down: the cover blurred right out.
+struct DropFill: View {
+    let image: UIImage
+    let focus: CGPoint
+
+    var body: some View {
+        FocusedFillImage(image: image, focus: focus).scaleEffect(1.4, anchor: .top).blur(radius: 40).clipped()
+    }
+}
+
+/// The cover (or its cut-out) dropped for lyrics behind the subject, by `SubjectLayout`. `fill` draws the blur
+/// for any gap above it (for the cover, not the cut-out).
 struct DroppedCover: View {
     let image: UIImage
     let focus: CGPoint
     let top: CGFloat
+    var fill = false
 
     var body: some View {
         GeometryReader { geo in
-            FocusedFillImage(image: image, focus: focus)
-                .scaleEffect(SubjectLayout.zoom(imageSize: image.size, focus: focus, top: top, box: geo.size), anchor: .top)
+            let layout = SubjectLayout(imageSize: image.size, focus: focus, top: top, box: geo.size)
+            ZStack {
+                if fill, layout.shift > 0 { DropFill(image: image, focus: focus) }
+                FocusedFillImage(image: image, focus: focus).dropped(layout)
+            }
         }
         .clipped()
     }
