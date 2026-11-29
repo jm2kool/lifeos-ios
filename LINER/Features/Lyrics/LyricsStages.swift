@@ -1,56 +1,5 @@
 import SwiftUI
 
-/// Lyric video: one huge line at a time over the cover, each word landing as it's sung (the sung word glows in
-/// the cover's accent), the next line waiting small underneath.
-struct LyricVideoStage: View {
-    let lyrics: Lyrics
-    let colours: AlbumColours
-    var face: AlbumFace?
-    let clock: @MainActor () -> Double
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.1)) { _ in
-            let t = clock()
-            let i = lyrics.activeIndex(at: t + 0.1)
-            let next = lyrics.lines[((i ?? -1) + 1)...].first { !$0.isBackground }
-            let echo = lyrics.lines.first { $0.isBackground && t >= $0.time - 0.1 && t < $0.end + 0.4 }
-            VStack(alignment: .leading, spacing: 14) {
-                Spacer()
-                if let i {
-                    let line = lyrics.lines[i]
-                    Group {
-                        if line.words.isEmpty {
-                            Text("♪").font(.serif(64, weight: .bold))
-                        } else {
-                            KaraokeLine(line: line, phase: .active,
-                                        style: KaraokeStyle(font: face?.font(size(line), weight: .bold) ?? .serif(size(line), weight: .bold), size: size(line),
-                                                            lit: colours.accent.mix(with: .white, by: 0.35), dim: .white, fill: false,
-                                                            textCase: face?.textCase),
-                                        clock: clock)
-                        }
-                    }
-                    .id(line.id)
-                    .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .top).combined(with: .opacity)))
-                }
-                if let echo {
-                    Text(echo.text).font(.serif(22, weight: .semibold).italic()).foregroundStyle(.white.opacity(0.75))
-                        .transition(.opacity)
-                }
-                Text(next?.text ?? " ").font(.system(size: 15, weight: .medium)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 26).padding(.bottom, 150)
-            .animation(.spring(response: 0.5, dampingFraction: 0.86), value: i)
-            .animation(.easeInOut(duration: 0.3), value: echo?.id)
-        }
-    }
-
-    /// Short lines are set bigger.
-    private func size(_ line: Lyrics.Line) -> CGFloat {
-        switch line.text.count { case ..<14: 58; case ..<26: 48; case ..<40: 40; default: 34 }
-    }
-}
-
 /// Behind the cover: the line in big lowercase letters resting on the head of the person on the cover (Vision
 /// lifts them out, as for Living Covers), so only the bottom of the words tucks behind them, filling with colour
 /// as it's sung.

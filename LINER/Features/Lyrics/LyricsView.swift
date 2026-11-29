@@ -126,17 +126,21 @@ struct LyricsView: View {
         case .singAlong:
             LyricsBackdrop(colours: colours, playing: player.isPlaying)
         case .video:
+            // Dark glass: the cover far behind, blurred and moving slowly, so words read wherever they land.
             ZStack {
-                colours.background
+                Color.black
                 if let img = art.image {
                     TimelineView(.animation(minimumInterval: 1 / 30)) { ctx in
                         let t = ctx.date.timeIntervalSinceReferenceDate
-                        FocusedFillImage(image: img, focus: art.look.focus).scaleEffect(1.08 + 0.06 * sin(t / 9))
+                        FocusedFillImage(image: img, focus: art.look.focus)
+                            .scaleEffect(1.25 + 0.08 * sin(t / 9))
+                            .offset(x: 18 * sin(t / 13), y: 14 * cos(t / 11))
+                            .blur(radius: 26)
+                            .opacity(0.55)
                     }
                 }
-                LinearGradient(stops: [.init(color: .black.opacity(0.25), location: 0), .init(color: .clear, location: 0.3),
-                                       .init(color: colours.background.opacity(0.55), location: 0.62), .init(color: .black.opacity(0.88), location: 1)],
-                               startPoint: .top, endPoint: .bottom)
+                RadialGradient(colors: [colours.accent.opacity(0.18), .clear], center: .center, startRadius: 0, endRadius: 420)
+                Color.black.opacity(0.35)
             }
             .ignoresSafeArea()
         case .behind:
