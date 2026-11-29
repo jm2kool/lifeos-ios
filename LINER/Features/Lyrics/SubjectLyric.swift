@@ -87,15 +87,17 @@ struct SubjectLayout {
     private init(zoom: CGFloat, shift: CGFloat, head: CGFloat) { self.zoom = zoom; self.shift = shift; self.head = head }
 
     /// The most the cover is zoomed from its top edge, and the most it slides down (a share of the screen).
-    static let maxZoom: CGFloat = 1.2, maxShift: CGFloat = 0.32
+    static let maxZoom: CGFloat = 1.2, maxShift: CGFloat = 0.38
 
     init(imageSize: CGSize, focus: CGPoint, top: CGFloat, box: CGSize, minTop: CGFloat = 120) {
         // Placed just as `FocusedFillImage` places it.
         let s = max(box.width / max(imageSize.width, 1), box.height / max(imageSize.height, 1))
         let h = imageSize.height * s
         let raw = max(0, min(0, max(box.height - h, box.height * 0.42 - focus.y * h)) + top * h)
-        let wanted = minTop + box.height * 0.17
-        let z = raw > 1 ? min(Self.maxZoom, max(1, wanted / raw)) : Self.maxZoom
+        // Room for about two lines of words above the head.
+        let wanted = minTop + box.height * 0.2
+        // Zooming only helps when there's some cover above the subject; one that starts at the very top slides instead.
+        let z = raw > 1 ? min(Self.maxZoom, max(1, wanted / raw)) : 1
         let down = min(box.height * Self.maxShift, max(0, wanted - raw * z))
         zoom = z
         shift = down
@@ -122,13 +124,28 @@ extension View {
     }
 }
 
-/// What shows in the gap above a cover that has slid down: the cover blurred right out.
+/// What shows in the gap above a cover that has slid down: the cover carried on upwards in its own colours (deep at
+/// the top, its accent where it meets the cover), with a faint blur of the art over it so it doesn't look flat.
 struct DropFill: View {
     let image: UIImage
     let focus: CGPoint
+    var colours: [Color] = []
 
     var body: some View {
-        FocusedFillImage(image: image, focus: focus).scaleEffect(1.4, anchor: .top).blur(radius: 40).clipped()
+        ZStack {
+            if colours.isEmpty {
+                FocusedFillImage(image: image, focus: focus).scaleEffect(1.4, anchor: .top).blur(radius: 40)
+            } else {
+                LinearGradient(colors: colours, startPoint: .top, endPoint: .bottom)
+                FocusedFillImage(image: image, focus: focus).scaleEffect(1.4, anchor: .top).blur(radius: 50).opacity(0.3)
+            }
+        }
+        .clipped()
+    }
+
+    /// The fill's colours from the cover's palette.
+    static func colours(_ c: AlbumColours) -> [Color] {
+        [c.background.mix(with: .black, by: 0.35), c.background, c.swatches.first ?? c.accent]
     }
 }
 
@@ -139,12 +156,14 @@ struct DroppedCover: View {
     let focus: CGPoint
     let top: CGFloat
     var fill = false
+    /// Colours for the gap above it, from the cover's palette (a blur of the cover when there are none).
+    var colours: [Color] = []
 
     var body: some View {
         GeometryReader { geo in
             let layout = SubjectLayout(imageSize: image.size, focus: focus, top: top, box: geo.size)
             ZStack {
-                if fill, layout.shift > 0 { DropFill(image: image, focus: focus) }
+                if fill, layout.shift > 0 { DropFill(image: image, focus: focus, colours: colours) }
                 FocusedFillImage(image: image, focus: focus).dropped(layout)
             }
         }

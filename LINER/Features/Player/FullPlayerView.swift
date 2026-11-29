@@ -91,7 +91,7 @@ struct FullPlayerView: View {
         let layer = SubjectLyric(lyrics: lyrics, lit: subject.lit, face: LookStore.shared.face(for: item, snapshot: library.snapshot),
                                  imageSize: cutout.size, focus: art.look.focus, subjectTop: subject.top, maxBottom: 0.5, scale: 0.85,
                                  clock: { player.currentTime + 0.1 + LyricsNudge.offset(item.id) }, open: { showLyrics = true })
-        return LivingCoverView.Behind(cutout: cutout, top: subject.top, layer: AnyView(layer))
+        return LivingCoverView.Behind(cutout: cutout, top: subject.top, colours: DropFill.colours(subject.colours), layer: AnyView(layer))
     }
 
     /// Behind the record: the cover blurred right down, so the record stands out on its own.

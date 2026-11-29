@@ -40,6 +40,8 @@ enum SubjectMask {
     static func top(for key: String) -> CGFloat? { lock.withLock { tops[key] } }
 
     /// The first row of a small copy of the cut-out with a real run of solid pixels, so stray specks don't count.
+    /// When the "subject" is most of the cover (a tight crop of a face, say), it counts as starting at the very top,
+    /// so the cover is moved right down and the words go above it rather than vanishing behind it.
     private static func topEdge(of image: CGImage) -> CGFloat {
         let w = 48, h = max(1, Int((48 * Double(image.height) / Double(max(image.width, 1))).rounded()))
         var pixels = [UInt8](repeating: 0, count: w * h * 4)
@@ -52,6 +54,9 @@ enum SubjectMask {
         }
         guard drawn else { return 0.3 }
         let needed = max(2, w / 24)
+        var solidTotal = 0
+        for i in 0..<(w * h) where pixels[i * 4 + 3] > 128 { solidTotal += 1 }
+        if Double(solidTotal) / Double(w * h) >= 0.7 { return 0 }
         for row in 0..<h {
             var solid = 0
             for col in 0..<w where pixels[(row * w + col) * 4 + 3] > 128 { solid += 1 }

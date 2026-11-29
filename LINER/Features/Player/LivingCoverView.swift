@@ -19,6 +19,8 @@ struct LivingCoverView: View {
     struct Behind {
         let cutout: UIImage
         let top: CGFloat
+        /// Colours for the gap above the cover when it moves down.
+        var colours: [Color] = []
         let layer: AnyView
     }
 
@@ -34,7 +36,7 @@ struct LivingCoverView: View {
                     let drop = behind.map { SubjectLayout(imageSize: $0.cutout.size, focus: look.focus, top: $0.top, box: geo.size) }
                         ?? SubjectLayout.none
                     ZStack {
-                        if drop.shift > 0 { DropFill(image: image, focus: look.focus) }
+                        if drop.shift > 0 { DropFill(image: image, focus: look.focus, colours: behind?.colours ?? []) }
                         FocusedFillImage(image: image, focus: look.focus)
                             .dropped(drop)
                             .scaleEffect(1.02 + 0.05 * ease)
@@ -65,7 +67,7 @@ struct LivingCoverView: View {
         } else {
             ZStack {
                 if let behind {
-                    DroppedCover(image: image, focus: look.focus, top: behind.top, fill: true)
+                    DroppedCover(image: image, focus: look.focus, top: behind.top, fill: true, colours: behind.colours)
                     behind.layer
                     DroppedCover(image: behind.cutout, focus: look.focus, top: behind.top).allowsHitTesting(false)
                 } else {
