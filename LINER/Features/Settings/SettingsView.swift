@@ -17,6 +17,7 @@ struct SettingsView: View {
     @AppStorage("ownPlayerForFiles") private var ownPlayer = true
     @AppStorage("lyricsSource") private var lyricsSource = "lrclib"
     @AppStorage("lyricsStyle") private var lyricsStyle = LyricsStyle.singAlong.rawValue
+    @AppStorage(PlayerLyricsStyle.key) private var playerLyrics = PlayerLyricsStyle.behind.rawValue
     @AppStorage(AlbumPalette.settingKey) private var colouredTracklists = true
     @AppStorage("needleSounds") private var needleSounds = true
     @AppStorage("liveLyrics") private var liveLyrics = true
@@ -55,8 +56,11 @@ struct SettingsView: View {
                     Picker("Full-screen lyrics", selection: $lyricsStyle) {
                         ForEach(LyricsStyle.allCases) { Text($0.label).tag($0.rawValue) }
                     }
+                    Picker("Lyrics on the player", selection: $playerLyrics) {
+                        ForEach(PlayerLyricsStyle.allCases) { Text($0.label).tag($0.rawValue) }
+                    }
                 } header: { Text("Listening") } footer: {
-                    Text("With Vinyl Mode on, Home becomes your record crate and the Library shows albums as a crate.")
+                    Text("With Vinyl Mode on, Home becomes your record crate and the Library shows albums as a crate. Lyrics behind the cover need a cover with a clear subject and synced lyrics; otherwise the player shows the small lines.")
                 }
                 Section("Artists") {
                     NavigationLink("Artist titles") { ArtistTitlesSettings() }

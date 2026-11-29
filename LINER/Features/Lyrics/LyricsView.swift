@@ -14,7 +14,7 @@ enum LyricsStyle: String, CaseIterable, Identifiable {
 
 /// Full-screen lyrics (SPEC §6.6): the whole screen becomes the song. Every word fills with light as it's sung,
 /// over the cover's colours in motion (Sing-along), or one huge line at a time over the cover (Lyric video), or
-/// giant letters behind the person on the cover (Behind the cover). The controls fade away after a few seconds;
+/// big lowercase letters resting on the head of the person on the cover (Behind the cover). The controls fade away after a few seconds;
 /// touch to bring them back. Tap a line to jump there; hold it to save or share it. Lines are in the album's font
 /// when you chose one for it.
 struct LyricsView: View {
@@ -158,7 +158,8 @@ struct LyricsView: View {
             switch style {
             case .singAlong: singAlong(lyrics)
             case .video: LyricVideoStage(lyrics: lyrics, colours: colours, face: face, clock: now)
-            case .behind: BehindCoverStage(lyrics: lyrics, colours: colours, face: face, cutout: cutout, focus: art.look.focus, clock: now)
+            case .behind: BehindCoverStage(lyrics: lyrics, colours: colours, face: face, cutout: cutout,
+                                         subjectTop: player.current.flatMap { SubjectMask.top(for: CoverArt.key(for: $0)) }, focus: art.look.focus, clock: now)
             }
         } else if selecting {
             pickList

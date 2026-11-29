@@ -4,18 +4,29 @@ import SwiftUI
 @MainActor
 enum PlayerExtras {
     /// Full-screen background: your motion cover, else a Living Cover, else the still (always filling the screen).
-    @ViewBuilder static func background(item: QueueItem?, image: UIImage?, look: ArtworkLook) -> some View {
+    /// `behind` is set between the cover and its subject, on the Living Cover or the still.
+    @ViewBuilder static func background(item: QueueItem?, image: UIImage?, look: ArtworkLook,
+                                        behind: LivingCoverView.Behind? = nil) -> some View {
         if let item, let motion = MotionLookup.file(for: item) {
             LoopingVideo(url: MotionCoverFiles.url(motion))
         } else if let image, let song = item?.song, StudioStore.shared.motion(song.albumID) != .off {
             StudioMotionView(image: image, motion: StudioStore.shared.motion(song.albumID), focus: look.focus, key: CoverArt.key(for: .library(song)))
         } else if let image, let item, MotionSettings.livingCoversOn {
-            LivingCoverView(image: image, look: look, key: CoverArt.key(for: item))
+            LivingCoverView(image: image, look: look, key: CoverArt.key(for: item), behind: behind)
+        } else if let image, let behind {
+            LivingCoverView(image: image, look: look, key: item.map { CoverArt.key(for: $0) } ?? "", behind: behind, still: true)
         } else if let image {
             FocusedFillImage(image: image, focus: look.focus)
         } else {
             Color.clear
         }
+    }
+
+    /// Whether the background is the cover itself (not a video), so lyrics can go behind its subject.
+    static func showsStillCover(_ item: QueueItem) -> Bool {
+        guard MotionLookup.file(for: item) == nil else { return false }
+        if let song = item.song, StudioStore.shared.motion(song.albumID) != .off { return false }
+        return true
     }
 
     @ViewBuilder static func songPassport(for item: QueueItem?) -> some View {

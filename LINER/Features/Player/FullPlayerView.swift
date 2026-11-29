@@ -11,6 +11,8 @@ struct FullPlayerView: View {
     @State private var sheet: PlayerSheet?
     @AppStorage("playerVinyl") private var vinyl = false
     @State private var showLyrics = false
+    @State private var subject = PlayerSubject()
+    @AppStorage(PlayerLyricsStyle.key) private var playerLyrics = PlayerLyricsStyle.behind.rawValue
     @Namespace private var lyricsZoom
 
     enum PlayerSheet: String, Identifiable { case queue, lyrics, songPassport, share, equalizer; var id: String { rawValue } }
@@ -37,6 +39,10 @@ struct FullPlayerView: View {
         .background(Color.black)
         .keepsScreenAwake()
         .task(id: player.current.map { CoverArt.key(for: $0) }) { await art.load(player.current) }
+        .task(id: "\(art.key ?? "")-\(playerLyrics)-\(LyricsEdits.shared.revision)") {
+            guard playerLyrics == PlayerLyricsStyle.behind.rawValue else { return }
+            await subject.load(player.current, image: art.image)
+        }
         .task { await Demo.playerOpened(open: { if $0 == .lyrics { showLyrics = true } else { sheet = $0 } }, record: { withAnimation(.liner) { vinyl = true } }) }
         // The lyrics grow out of the line on the player into the whole screen.
         .fullScreenCover(isPresented: $showLyrics) {
@@ -56,7 +62,7 @@ struct FullPlayerView: View {
     private var background: some View {
         ZStack {
             art.look.dominant.opacity(0.6)
-            PlayerExtras.background(item: player.current, image: art.image, look: art.look)
+            PlayerExtras.background(item: player.current, image: art.image, look: art.look, behind: behindLayer)
                 .id(art.key)
                 .transition(.opacity)
             LinearGradient(stops: [
@@ -66,9 +72,26 @@ struct FullPlayerView: View {
                 .init(color: art.look.secondary.mix(with: .black, by: 0.55).opacity(0.85), location: 0.66),
                 .init(color: .black.opacity(0.96), location: 1),
             ], startPoint: .top, endPoint: .bottom)
+            .allowsHitTesting(false)
         }
         .ignoresSafeArea()
         .animation(.easeInOut(duration: 0.6), value: art.key)
+    }
+
+    /// The line being sung set big behind the person on the cover, in place of the small lines above the title,
+    /// when that's chosen, the cover (not a video) is showing, it has a clear subject and the song has synced lyrics.
+    private var behindOn: Bool {
+        guard playerLyrics == PlayerLyricsStyle.behind.rawValue, !vinyl, let item = player.current,
+              subject.ready(for: CoverArt.key(for: item)) else { return false }
+        return PlayerExtras.showsStillCover(item)
+    }
+
+    private var behindLayer: LivingCoverView.Behind? {
+        guard behindOn, let item = player.current, let cutout = subject.cutout, let lyrics = subject.lyrics else { return nil }
+        let layer = SubjectLyric(lyrics: lyrics, lit: subject.lit, face: LookStore.shared.face(for: item, snapshot: library.snapshot),
+                                 imageSize: cutout.size, focus: art.look.focus, subjectTop: subject.top, maxBottom: 0.5, scale: 0.85,
+                                 clock: { player.currentTime + 0.1 + LyricsNudge.offset(item.id) }, open: { showLyrics = true })
+        return LivingCoverView.Behind(cutout: cutout, layer: AnyView(layer))
     }
 
     /// Behind the record: the cover blurred right down, so the record stands out on its own.
@@ -114,8 +137,11 @@ struct FullPlayerView: View {
 
     private func bottom(_ item: QueueItem) -> some View {
         VStack(alignment: .leading, spacing: 18) {
-            NowPlayingLyrics(item: item) { showLyrics = true }
-                .matchedTransitionSource(id: "lyrics", in: lyricsZoom)
+            if !behindOn {
+                NowPlayingLyrics(item: item) { showLyrics = true }
+                    .matchedTransitionSource(id: "lyrics", in: lyricsZoom)
+                    .transition(.opacity)
+            }
             HStack(alignment: .bottom, spacing: 12) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(item.title).albumFace(32, fallback: .serif(32)).lineLimit(2).minimumScaleFactor(0.7)
@@ -133,6 +159,7 @@ struct FullPlayerView: View {
                 }
             }
             .animation(.liner, value: item.id)
+            .animation(.liner, value: behindOn)
             Scrubber()
             TransportControls(tint: art.look.dominant).frame(maxWidth: .infinity)
             HStack(spacing: 14) {
