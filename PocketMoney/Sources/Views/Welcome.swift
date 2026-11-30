@@ -35,10 +35,14 @@ struct ConnectView: View {
 struct SignInView: View {
     @Environment(Store.self) private var store
     @State private var email = ""
-    @State private var code = ""
+    @State private var answer = ""
     @State private var sent = false
     @State private var working = false
     @FocusState private var focus: Bool
+
+    /// The email can hold a 6 to 8 digit code or only a "Log In" link; either works here.
+    private var isLink: Bool { answer.contains("http") }
+    private var canVerify: Bool { isLink ? API.tokenHash(in: answer) != nil : answer.filter(\.isNumber).count >= 6 }
 
     var body: some View {
         ScrollView {
@@ -46,14 +50,24 @@ struct SignInView: View {
                 Spacer(minLength: 90)
                 Text("POCKET MONEY").haloLabel()
                 Text(sent ? "Check your email" : "Sign in").font(Theme.serif(40)).foregroundStyle(Theme.ink)
-                Text(sent ? "I sent a code to \(email). Type it here." : "Your payments are kept in your own database, so they're on every device you sign in on.")
+                Text(sent ? "I sent an email to \(email). Don't tap its link. Press and hold “Log In” (or “Confirm your mail”), tap Copy Link, then paste it here. If it shows a code, type the code instead."
+                          : "Your payments are kept in your own database, so they're on every device you sign in on.")
                     .foregroundStyle(Theme.soft)
-                VStack(spacing: 0) {
+                VStack(spacing: 12) {
                     if sent {
-                        TextField("Code", text: $code)
-                            .keyboardType(.numberPad).textContentType(.oneTimeCode)
-                            .font(Theme.serif(30)).tracking(6)
+                        TextField("Paste the link or type the code", text: $answer, axis: .vertical)
+                            .textContentType(.oneTimeCode)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .font(isLink ? .caption.monospaced() : Theme.serif(26))
+                            .lineLimit(1...4)
                             .focused($focus)
+                        if answer.isEmpty {
+                            Button("Paste", systemImage: "doc.on.clipboard") {
+                                if let s = UIPasteboard.general.string { answer = s.trimmingCharacters(in: .whitespacesAndNewlines) }
+                            }
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
                     } else {
                         TextField("Email", text: $email)
                             .keyboardType(.emailAddress).textContentType(.emailAddress)
@@ -63,17 +77,19 @@ struct SignInView: View {
                 }
                 .haloCard()
                 Button { Task { await go() } } label: {
-                    HStack { if working { ProgressView() }; Text(sent ? "Sign in" : "Send code") }.frame(maxWidth: .infinity)
+                    HStack { if working { ProgressView() }; Text(sent ? "Sign in" : "Send email") }.frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.glassProminent).controlSize(.large)
-                .disabled(working || (sent ? code.count < 6 : !email.contains("@")))
+                .disabled(working || (sent ? !canVerify : !email.contains("@")))
                 if sent {
                     HStack {
-                        Button("Use another email") { sent = false; code = "" }
+                        Button("Use another email") { sent = false; answer = "" }
                         Spacer()
-                        Button("Send again") { Task { sent = false; await go() } }
+                        Button("Send again") { Task { sent = false; answer = ""; await go() } }
                     }
                     .font(.subheadline).foregroundStyle(Theme.soft)
+                    Text("Emails can take a minute. Supabase only sends a few an hour, so wait a bit before sending again.")
+                        .font(.caption).foregroundStyle(Theme.faint)
                 }
             }
             .padding(24)
@@ -86,12 +102,14 @@ struct SignInView: View {
     private func go() async {
         guard let api = store.api else { return }
         working = true; defer { working = false }
+        let address = email.trimmingCharacters(in: .whitespaces).lowercased()
         do {
             if sent {
-                try await api.verify(email: email.trimmingCharacters(in: .whitespaces).lowercased(), code: code.filter(\.isNumber))
+                if isLink { try await api.verify(link: answer, email: address) }
+                else { try await api.verify(email: address, code: answer.filter(\.isNumber)) }
                 await store.signedIn()
             } else {
-                try await api.sendCode(to: email.trimmingCharacters(in: .whitespaces).lowercased())
+                try await api.sendCode(to: address)
                 withAnimation(.smooth) { sent = true }
                 focus = true
             }

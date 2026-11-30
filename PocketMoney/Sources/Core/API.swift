@@ -75,6 +75,36 @@ final class API {
         try keepToken(data, email: email)
     }
 
+    /// Signs in with the "Log In" or "Confirm" link from Supabase's standard email, pasted into the app.
+    /// The link carries a one-time token hash, so no email template change is needed.
+    func verify(link: String, email: String) async throws {
+        guard let hash = API.tokenHash(in: link) else { throw APIError(message: "That doesn't look like the sign-in link. Copy the link from the email again.") }
+        var types: [String] = []
+        for t in [API.linkType(in: link), "email", "magiclink", "signup"] { if let t, !types.contains(t) { types.append(t) } }
+        var lastError: Error?
+        // a new account gets a "confirm signup" link, a returning one a "magic link"; try what the link says first
+        for type in types {
+            do {
+                let data = try await raw("auth/v1/verify", method: "POST", json: ["token_hash": hash, "type": type], authed: false)
+                try keepToken(data, email: email)
+                return
+            } catch { lastError = error }
+        }
+        throw lastError ?? APIError(message: "That link didn't work. Ask for a new email.")
+    }
+
+    nonisolated static func linkQuery(in text: String) -> [URLQueryItem] {
+        guard let start = text.range(of: "http") else { return [] }
+        let url = String(text[start.lowerBound...]).components(separatedBy: .whitespacesAndNewlines).first ?? ""
+        return URLComponents(string: url)?.queryItems ?? []
+    }
+    nonisolated static func tokenHash(in text: String) -> String? {
+        linkQuery(in: text).first { $0.name == "token" || $0.name == "token_hash" }?.value
+    }
+    nonisolated static func linkType(in text: String) -> String? {
+        linkQuery(in: text).first { $0.name == "type" }?.value
+    }
+
     private func keepToken(_ data: Data, email: String?) throws {
         struct T: Decodable { let accessToken: String; let refreshToken: String; let expiresIn: Double?; let expiresAt: Double?; let user: U? }
         struct U: Decodable { let id: String; let email: String? }
@@ -164,7 +194,7 @@ final class API {
             var text = e?.message ?? e?.msg ?? e?.errorDescription ?? e?.error ?? "Something went wrong (\(code))."
             if text.localizedCaseInsensitiveContains("Sign-ups are closed") { text = "This Pocket Money already belongs to another email. Use the email you first signed in with." }
             if path.contains("verify") && (text.localizedCaseInsensitiveContains("expired") || text.localizedCaseInsensitiveContains("invalid")) {
-                text = "That code didn't work. Check it, or ask for a new one."
+                text = "That didn't work. It may have expired, so ask for a new email."
             }
             if code == 401, authed { keep(nil); text = "You've been signed out. Sign in again." }
             throw APIError(message: text, status: code)
