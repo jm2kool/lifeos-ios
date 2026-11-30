@@ -9,6 +9,16 @@ You need three things from **Pocket Money > Settings > Shortcut and widget** (ta
 - **Public key**, starting `sb_publishable_`
 - **Back Tap and share sheet key**, starting `pm_log_` (tap *Make a key* first)
 
+## Quickest: the ready-made file
+
+`make_shortcut.py` writes the Back Tap shortcut with your database address and public key filled in; it
+asks for your `pm_log_` key when you add it. iPhones only open signed shortcut files, so sign it once on a
+Mac that's signed in to iCloud, then AirDrop it to your iPhone:
+
+```
+shortcuts sign --mode anyone --input "Log payment unsigned.shortcut" --output "Log payment.shortcut"
+```
+
 ## 1. Back Tap: "Log payment"
 
 Make a new Shortcut in the Shortcuts app and add these actions in order.

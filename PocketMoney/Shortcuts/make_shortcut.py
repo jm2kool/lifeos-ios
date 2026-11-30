@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
 """Builds the unsigned "Log payment" Back Tap shortcut.
 
-It holds no address or key. On adding it, Shortcuts asks for one setup code
-(copied from Pocket Money > Settings), shaped  address|public key|pm_log_ key.
-CI signs the file with `shortcuts sign` so an iPhone will open it.
+    python3 make_shortcut.py https://xxxx.supabase.co sb_publishable_... "Log payment unsigned.shortcut"
+
+The database address and public key are filled in. The pm_log_ key is never written into
+the file: Shortcuts asks for it when the shortcut is added. iPhones only open signed
+shortcut files, and signing needs a Mac signed in to iCloud:
+
+    shortcuts sign --mode anyone --input "Log payment unsigned.shortcut" --output "Log payment.shortcut"
 """
 import plistlib, sys, uuid
+
+URL, PUBLIC_KEY, OUT = sys.argv[1].rstrip("/"), sys.argv[2], sys.argv[3]
 
 OBJ = "￼"
 
@@ -37,22 +43,17 @@ def dictionary(pairs):
 def action(ident, params):
     return {"WFWorkflowActionIdentifier": ident, "WFWorkflowActionParameters": params}
 
-shot, ocr, code, parts, addr, pub, key, post, msg = (uid() for _ in range(9))
+shot, ocr, addr, pub, key, post, msg = (uid() for _ in range(7))
 
-def item(u, index, name, src):
-    return action("is.workflow.actions.getitemfromlist", {
-        "UUID": u, "CustomOutputName": name, "WFItemSpecifier": "Item At Index",
-        "WFItemIndex": index, "WFInput": attach(*src)})
+def value(u, name, s):
+    return action("is.workflow.actions.text", {"UUID": u, "CustomOutputName": name, "WFTextActionText": s})
 
 actions = [
     action("is.workflow.actions.comment", {"WFCommentActionText":
         "Pocket Money: logs the Google Pay receipt on screen. Double-tap the back of your iPhone on a 'Paid to' receipt."}),
-    action("is.workflow.actions.text", {"UUID": code, "CustomOutputName": "Setup code", "WFTextActionText": ""}),
-    action("is.workflow.actions.text.split", {"UUID": parts, "CustomOutputName": "Setup parts",
-        "WFTextSeparator": "Custom", "WFTextCustomSeparator": "|", "text": attach(code, "Setup code")}),
-    item(addr, 1, "Database address", (parts, "Setup parts")),
-    item(pub, 2, "Public key", (parts, "Setup parts")),
-    item(key, 3, "Log key", (parts, "Setup parts")),
+    value(addr, "Database address", URL),
+    value(pub, "Public key", PUBLIC_KEY),
+    value(key, "Log key", ""),
     action("is.workflow.actions.takescreenshot", {"UUID": shot}),
     action("is.workflow.actions.extracttextfromimage", {"UUID": ocr,
         "WFImage": attach(shot, "Screenshot")}),
@@ -85,10 +86,10 @@ shortcut = {
     "WFWorkflowOutputContentItemClasses": [],
     "WFWorkflowHasShortcutInputVariables": False,
     "WFWorkflowImportQuestions": [{
-        "ActionIndex": 1, "Category": "Parameter", "ParameterKey": "WFTextActionText", "DefaultValue": "",
-        "Text": "Paste your setup code from Pocket Money > Settings > Shortcut and widget > Copy setup code"}],
+        "ActionIndex": 3, "Category": "Parameter", "ParameterKey": "WFTextActionText", "DefaultValue": "",
+        "Text": "Paste your Back Tap key from Pocket Money > Settings > Shortcut and widget (it starts pm_log_)"}],
     "WFWorkflowActions": actions,
 }
 
-with open(sys.argv[1] if len(sys.argv) > 1 else "Log payment unsigned.shortcut", "wb") as f:
+with open(OUT, "wb") as f:
     plistlib.dump(shortcut, f, fmt=plistlib.FMT_BINARY)
