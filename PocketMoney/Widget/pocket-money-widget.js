@@ -3,6 +3,8 @@
 // First run it inside Scriptable: it asks for three things from Pocket Money > Settings > Shortcut and widget,
 // keeps them in Scriptable's Keychain, and then works as a home screen or lock screen widget.
 // Run it again in the app any time to change them.
+// To open Pocket Money when you tap the widget: in LiveContainer, hold Pocket Money > Add to Home Screen >
+// Copy Launch URL, then hold the widget > Edit Widget and paste it into Parameter.
 
 const KEYS = { url: "pm.url", key: "pm.publickey", token: "pm.widgetkey" }
 const GOLD = new Color("#E8C886"), WARM = new Color("#F0A160"), SOFT = new Color("#FFFFFF", 0.62), FAINT = new Color("#FFFFFF", 0.38)
@@ -154,7 +156,8 @@ if (config.runsInApp) {
   else if (fam.startsWith("accessory")) w = lock(d, fam)
   else if (fam === "small") w = small(d)
   else w = medium(d)
-  w.url = "scriptable:///run/" + encodeURIComponent(Script.name()) + "?view=1"
+  // put Pocket Money's launch URL from LiveContainer in the widget's Parameter to open the app on tap
+  w.url = (args.widgetParameter || "").includes("://") ? args.widgetParameter.trim() : "scriptable:///run/" + encodeURIComponent(Script.name()) + "?view=1"
   w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000)
   Script.setWidget(w)
   Script.complete()
