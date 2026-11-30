@@ -3,7 +3,7 @@ name: Build Pocket Money
 on:
   push:
     branches: [main]
-    paths: ['PocketMoney/**', '.github/workflows/pocket-money.yml', '!PocketMoney/**.md']
+    paths: ['PocketMoney/**', '.github/workflows/pocket-money.yml', '!PocketMoney/**.md', '!PocketMoney/Shortcuts/**']
   workflow_dispatch:
 
 permissions:

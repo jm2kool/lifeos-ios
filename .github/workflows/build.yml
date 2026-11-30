@@ -3,9 +3,9 @@ name: Build IPA
 on:
   push:
     branches: [main]
-    paths-ignore: ['server/**', '**.md', 'PocketMoney/**', '.github/workflows/pocket-money.yml']
+    paths-ignore: ['server/**', '**.md', 'PocketMoney/**', '.github/workflows/pocket-money.yml', '.github/workflows/pocket-money-shortcut.yml']
   pull_request:
-    paths-ignore: ['server/**', '**.md', 'PocketMoney/**', '.github/workflows/pocket-money.yml']
+    paths-ignore: ['server/**', '**.md', 'PocketMoney/**', '.github/workflows/pocket-money.yml', '.github/workflows/pocket-money-shortcut.yml']
   workflow_dispatch:
 
 permissions:

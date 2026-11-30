@@ -1,0 +1,52 @@
+name: Sign Pocket Money Shortcut
+
+on:
+  push:
+    branches: [main]
+    paths: ['PocketMoney/Shortcuts/**', '.github/workflows/pocket-money-shortcut.yml', '!PocketMoney/**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sign:
+    runs-on: macos-26
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: PocketMoney/Shortcuts
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the shortcut
+        run: |
+          python3 make_shortcut.py unsigned.shortcut
+          plutil -lint unsigned.shortcut
+
+      - name: Sign it so an iPhone will open it
+        run: |
+          sw_vers
+          shortcuts sign --mode anyone --input unsigned.shortcut --output "Log-payment.shortcut" 2>&1 | tee sign.log
+          test -s Log-payment.shortcut
+          ls -l Log-payment.shortcut
+          head -c 4 Log-payment.shortcut | xxd
+
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pocket-money-shortcut
+          path: |
+            PocketMoney/Shortcuts/Log-payment.shortcut
+            PocketMoney/Shortcuts/sign.log
+          if-no-files-found: ignore
+
+      - name: Publish to the "pocket-money-shortcut" release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete pocket-money-shortcut --yes --cleanup-tag 2>/dev/null || true
+          gh release create pocket-money-shortcut "Log-payment.shortcut" --title "Pocket Money Back Tap shortcut" \
+            --notes "Signed Back Tap shortcut. It holds no keys: it asks for your setup code from Pocket Money when you add it." --latest=false
