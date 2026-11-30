@@ -93,6 +93,36 @@ final class API {
         throw lastError ?? APIError(message: "That link didn't work. Ask for a new email.")
     }
 
+    /// Signs in from the address Safari lands on after the email's link is opened
+    /// (http://localhost:3000/#access_token=…&refresh_token=…). The page itself never loads; the address carries the sign-in.
+    func signIn(landing: String) async throws {
+        guard let hashIndex = landing.firstIndex(of: "#") else { throw APIError(message: "That address has no sign-in in it.") }
+        var parts: [String: String] = [:]
+        for pair in landing[landing.index(after: hashIndex)...].split(separator: "&") {
+            let kv = pair.split(separator: "=", maxSplits: 1).map(String.init)
+            if kv.count == 2 { parts[kv[0]] = kv[1].removingPercentEncoding ?? kv[1] }
+        }
+        if let err = parts["error_description"] {
+            throw APIError(message: err.replacingOccurrences(of: "+", with: " ").contains("expired")
+                           ? "That link was already used or has expired. Ask for a new email." : err.replacingOccurrences(of: "+", with: " "))
+        }
+        guard let access = parts["access_token"], let refresh = parts["refresh_token"] else {
+            throw APIError(message: "That address has no sign-in in it. Copy the whole address from Safari.")
+        }
+        let exp = parts["expires_at"].flatMap(Double.init).map { Date(timeIntervalSince1970: $0) }
+            ?? Date().addingTimeInterval(parts["expires_in"].flatMap(Double.init) ?? 3600)
+        // who this is
+        var r = URLRequest(url: backend.url.appending(path: "auth/v1/user"))
+        r.setValue(backend.key, forHTTPHeaderField: "apikey")
+        r.setValue("Bearer \(access)", forHTTPHeaderField: "Authorization")
+        struct U: Decodable { let id: String; let email: String? }
+        let (data, resp) = try await http.data(for: r)
+        guard (resp as? HTTPURLResponse)?.statusCode == 200, let u = try? API.decoder.decode(U.self, from: data) else {
+            throw APIError(message: "That sign-in has expired. Ask for a new email.")
+        }
+        keep(AuthSession(accessToken: access, refreshToken: refresh, expiresAt: exp, userId: u.id, email: u.email ?? ""))
+    }
+
     nonisolated static func linkQuery(in text: String) -> [URLQueryItem] {
         guard let start = text.range(of: "http") else { return [] }
         let url = String(text[start.lowerBound...]).components(separatedBy: .whitespacesAndNewlines).first ?? ""
@@ -192,6 +222,12 @@ final class API {
             struct E: Decodable { let message: String?; let msg: String?; let errorDescription: String?; let error: String? }
             let e = try? API.decoder.decode(E.self, from: data)
             var text = e?.message ?? e?.msg ?? e?.errorDescription ?? e?.error ?? "Something went wrong (\(code))."
+            if text.localizedCaseInsensitiveContains("rate limit") {
+                text = "Supabase only sends 2 sign-in emails an hour. Use the last email you got, or try again in an hour."
+            }
+            if path.contains("verify") && text.localizedCaseInsensitiveContains("not found") {
+                text = "That link was already opened, so it can't be used here. Tap it in the email instead, then copy the address Safari lands on and paste that."
+            }
             if text.localizedCaseInsensitiveContains("Sign-ups are closed") { text = "This Pocket Money already belongs to another email. Use the email you first signed in with." }
             if path.contains("verify") && (text.localizedCaseInsensitiveContains("expired") || text.localizedCaseInsensitiveContains("invalid")) {
                 text = "That didn't work. It may have expired, so ask for a new email."

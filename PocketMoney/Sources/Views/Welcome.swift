@@ -42,7 +42,11 @@ struct SignInView: View {
 
     /// The email can hold a 6 to 8 digit code or only a "Log In" link; either works here.
     private var isLink: Bool { answer.contains("http") }
-    private var canVerify: Bool { isLink ? API.tokenHash(in: answer) != nil : answer.filter(\.isNumber).count >= 6 }
+    private var isLanding: Bool { answer.contains("access_token=") || answer.contains("error_description=") }
+    private var canVerify: Bool {
+        if isLanding { return true }
+        return isLink ? API.tokenHash(in: answer) != nil : answer.filter(\.isNumber).count >= 6
+    }
 
     var body: some View {
         ScrollView {
@@ -50,7 +54,7 @@ struct SignInView: View {
                 Spacer(minLength: 90)
                 Text("POCKET MONEY").haloLabel()
                 Text(sent ? "Check your email" : "Sign in").font(Theme.serif(40)).foregroundStyle(Theme.ink)
-                Text(sent ? "I sent an email to \(email). Don't tap its link. Press and hold “Log In” (or “Confirm your mail”), tap Copy Link, then paste it here. If it shows a code, type the code instead."
+                Text(sent ? "I sent an email to \(email). Tap its link once. Safari opens a page that won't load, and that's fine: tap Safari's address bar, copy the whole address, and paste it here. If the email shows a code, type the code instead."
                           : "Your payments are kept in your own database, so they're on every device you sign in on.")
                     .foregroundStyle(Theme.soft)
                 VStack(spacing: 12) {
@@ -81,6 +85,11 @@ struct SignInView: View {
                 }
                 .buttonStyle(.glassProminent).controlSize(.large)
                 .disabled(working || (sent ? !canVerify : !email.contains("@")))
+                if !sent {
+                    Button("I already have the email") { withAnimation(.smooth) { sent = true }; focus = true }
+                        .font(.subheadline).foregroundStyle(Theme.soft)
+                        .disabled(!email.contains("@"))
+                }
                 if sent {
                     HStack {
                         Button("Use another email") { sent = false; answer = "" }
@@ -88,7 +97,7 @@ struct SignInView: View {
                         Button("Send again") { Task { sent = false; answer = ""; await go() } }
                     }
                     .font(.subheadline).foregroundStyle(Theme.soft)
-                    Text("Emails can take a minute. Supabase only sends a few an hour, so wait a bit before sending again.")
+                    Text("Don't press and hold the link: the preview uses it up. Supabase sends only 2 emails an hour, so use the newest one you have.")
                         .font(.caption).foregroundStyle(Theme.faint)
                 }
             }
@@ -105,7 +114,8 @@ struct SignInView: View {
         let address = email.trimmingCharacters(in: .whitespaces).lowercased()
         do {
             if sent {
-                if isLink { try await api.verify(link: answer, email: address) }
+                if isLanding { try await api.signIn(landing: answer) }
+                else if isLink { try await api.verify(link: answer, email: address) }
                 else { try await api.verify(email: address, code: answer.filter(\.isNumber)) }
                 await store.signedIn()
             } else {
