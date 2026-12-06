@@ -37,16 +37,38 @@ struct Payment: Codable, Identifiable, Hashable {
     var confidence: Double
     var rawText: String?
     var paybackId: UUID?
+    /// "payment", or "topup" for money added on top of the allowance
+    var kind: String?
+    /// "gpay" or "fam", when the receipt said which app it went through
+    var paidWith: String?
 
     var isCredit: Bool { direction == "credit" }
+    var isTopUp: Bool { kind == "topup" }
+    var viaFam: Bool { paidWith == "fam" }
+    var flow: Flow { isTopUp ? .topUp : (isCredit ? .received : .paid) }
     var counts: Bool { status != "failed" }
     var title: String {
         if let p = payeeName, !p.isEmpty { return p.capitalizedPayee }
         if let u = payeeUpi, !u.isEmpty { return u }
-        return isCredit ? "Money in" : "Payment"
+        return isTopUp ? "Top up" : (isCredit ? "Money in" : "Payment")
     }
     /// What the Inbox and lists show: + for money in.
     var signed: Int64 { isCredit ? amountPaise : -amountPaise }
+}
+
+/// Which way money moved: paid out, came in, or a top up on top of the allowance.
+enum Flow: String, CaseIterable, Identifiable {
+    case paid, received, topUp
+    var id: Self { self }
+    var label: String {
+        switch self {
+        case .paid: "Paid"
+        case .received: "Received"
+        case .topUp: "Top up"
+        }
+    }
+    var isIn: Bool { self != .paid }
+    var kind: String { self == .topUp ? "topup" : "payment" }
 }
 
 struct Payback: Codable, Identifiable, Hashable {
@@ -115,6 +137,8 @@ struct Summary: Codable, Hashable {
     var balancePaise: Int64?
     var spentPaise: Int64?
     var receivedPaise: Int64?
+    var toppedUpPaise: Int64?
+    var famSpentPaise: Int64?
     var setAsidePaise: Int64?
     var safePerDayPaise: Int64?
     var todaySpentPaise: Int64?
@@ -125,6 +149,8 @@ struct Summary: Codable, Hashable {
     var days: Int { max(daysLeft ?? 1, 1) }
     var reset: Int64 { resetAmountPaise ?? 0 }
     var aside: Int64 { setAsidePaise ?? 0 }
+    var toppedUp: Int64 { toppedUpPaise ?? 0 }
+    var famSpent: Int64 { famSpentPaise ?? 0 }
     var resetDate: Date? { Day.date(nextReset) }
     var start: Date? { Day.date(cycleStart) }
     /// Tight when the daily limit is under ₹50 or today is already over it.

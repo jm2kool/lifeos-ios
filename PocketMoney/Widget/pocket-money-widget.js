@@ -67,6 +67,9 @@ async function load() {
   }
 }
 
+// the allowance plus any top ups this cycle
+const pot = d => (d.reset_amount_paise || 0) + (d.topped_up_paise || 0)
+const ofPot = d => "of " + rupees(d.reset_amount_paise) + (d.topped_up_paise > 0 ? " + " + rupees(d.topped_up_paise) : "")
 const isTight = d => d.safe_per_day_paise < 5000 || d.today_spent_paise > d.safe_per_day_paise
 const todayColor = d => d.today_spent_paise > d.safe_per_day_paise ? WARM : GOLD
 
@@ -175,7 +178,7 @@ function nextLine(stack, n, font) {
   text(row, n.name.trim() + " " + rupees(n.amount_paise) + " · " + day(n.date, "d MMM"), font, SOFT, { scale: 0.8 })
 }
 function cycleFracs(d) {
-  const spentFrac = d.reset_amount_paise > 0 ? 1 - d.balance_paise / d.reset_amount_paise : 0
+  const spentFrac = pot(d) > 0 ? 1 - d.balance_paise / pot(d) : 0
   const total = Math.max(1, Math.round((new Date(d.next_reset) - new Date(d.cycle_start)) / 86400000))
   return { spentFrac, timeFrac: 1 - d.days_left / total }
 }
@@ -212,7 +215,7 @@ function medium(d, refreshURL) {
   const left = row.addStack(); left.layoutVertically(); left.size = new Size(150, 0)
   text(left, "LEFT THIS CYCLE", label(8), FAINT)
   text(left, rupees(d.balance_paise), serif(32), WHITE, { scale: 0.5 })
-  text(left, "of " + rupees(d.reset_amount_paise) + " · " + plural(d.days_left, "day") + " left", Font.systemFont(10), SOFT, { scale: 0.8 })
+  text(left, ofPot(d) + " · " + plural(d.days_left, "day") + " left", Font.systemFont(10), SOFT, { scale: 0.8 })
   left.addSpacer(7)
   const f = cycleFracs(d)
   left.addImage(bar(150, 6, f.spentFrac, cycleColor(f), f.timeFrac)).imageSize = new Size(150, 10)
@@ -240,7 +243,7 @@ function large(d, refreshURL) {
   const hero = w.addStack(); hero.bottomAlignContent()
   text(hero, rupees(d.balance_paise), serif(42), WHITE, { scale: 0.5 })
   hero.addSpacer(6)
-  text(hero, "of " + rupees(d.reset_amount_paise), Font.systemFont(12), SOFT)
+  text(hero, ofPot(d) + (d.topped_up_paise > 0 ? " topped up" : ""), Font.systemFont(12), SOFT)
   w.addSpacer(6)
   const f = cycleFracs(d)
   w.addImage(bar(306, 7, f.spentFrac, cycleColor(f), f.timeFrac)).imageSize = new Size(306, 11)

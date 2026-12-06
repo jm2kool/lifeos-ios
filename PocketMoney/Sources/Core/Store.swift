@@ -48,6 +48,10 @@ final class Store {
         return start
     }
     var cyclePayments: [Payment] { payments.filter { $0.paidAt >= cycleBegan && $0.counts } }
+    /// Every top up, newest first, and the ones in this cycle.
+    var topUps: [Payment] { payments.filter { $0.isTopUp && $0.counts } }
+    var cycleTopUps: [Payment] { cyclePayments.filter(\.isTopUp) }
+    var famPayments: [Payment] { payments.filter { $0.viaFam && !$0.isCredit && $0.counts } }
 
     struct Slice: Identifiable { let id: UUID?; let name: String; let color: Color; let symbol: String; let paise: Int64 }
 
@@ -156,11 +160,12 @@ final class Store {
 
     // MARK: payments
 
-    func save(_ p: Payment, category: UUID?, always: Bool, note: String, amount: Int64, credit: Bool, date: Date) async {
+    func save(_ p: Payment, category: UUID?, always: Bool, note: String, amount: Int64, flow: Flow, date: Date) async {
         guard let api else { return }
         await run("save it") {
             var patch: [String: Any] = ["inbox_state": "done", "note": note.isEmpty ? NSNull() as Any : note as Any,
-                                        "amount_paise": amount, "direction": credit ? "credit" : "debit", "paid_at": Stamp.string(date)]
+                                        "amount_paise": amount, "direction": flow.isIn ? "credit" : "debit", "kind": flow.kind,
+                                        "paid_at": Stamp.string(date)]
             if let category { patch["category_id"] = category.db; patch["category_source"] = "you" } else { patch["category_id"] = NSNull() }
             try await api.update("payments", id: p.id, patch)
             if always, let category { try await addRule(for: p, category: category) }
@@ -200,16 +205,17 @@ final class Store {
         }
     }
 
-    func addManual(amount: Int64, payee: String, category: UUID?, note: String, date: Date, credit: Bool) async {
+    func addManual(amount: Int64, payee: String, category: UUID?, note: String, date: Date, flow: Flow, viaFam: Bool = false) async {
         guard let api else { return }
         await run("add it") {
-            var row: [String: Any] = ["amount_paise": amount, "direction": credit ? "credit" : "debit", "payee_name": payee,
-                                      "paid_at": Stamp.string(date), "inbox_state": "done", "source": "manual", "confidence": 1]
+            var row: [String: Any] = ["amount_paise": amount, "direction": flow.isIn ? "credit" : "debit", "kind": flow.kind,
+                                      "payee_name": payee, "paid_at": Stamp.string(date), "inbox_state": "done", "source": "manual", "confidence": 1]
+            if viaFam && flow == .paid { row["paid_with"] = "fam" }
             if !note.isEmpty { row["note"] = note }
             if let category { row["category_id"] = category.db; row["category_source"] = "you" }
             try await api.insert("payments", row, as: Payment.self)
             await refresh()
-            show("Added \(Money.text(amount))")
+            show(flow == .topUp ? "Topped up \(Money.text(amount))" : "Added \(Money.text(amount))")
         }
     }
 

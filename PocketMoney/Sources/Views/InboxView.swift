@@ -114,7 +114,7 @@ struct PaymentSheet: View {
     @State private var always = false
     @State private var note = ""
     @State private var amount = ""
-    @State private var credit = false
+    @State private var flow: Flow = .paid
     @State private var date = Date()
     @State private var showRaw = false
 
@@ -124,18 +124,20 @@ struct PaymentSheet: View {
                 VStack(alignment: .leading, spacing: 18) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(payment.title).font(Theme.serif(26)).foregroundStyle(Theme.ink)
-                        if let u = payment.payeeUpi { Text(u).font(.footnote).foregroundStyle(Theme.faint) }
+                        if let u = payment.payeeUpi { Text(u + (payment.viaFam ? " · Fam" : "")).font(.footnote).foregroundStyle(Theme.faint) }
+                        else if payment.viaFam { Text("Paid with Fam").font(.footnote).foregroundStyle(Theme.faint) }
                     }
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("₹").font(Theme.serif(28)).foregroundStyle(Theme.soft)
-                        TextField("0", text: $amount).keyboardType(.decimalPad).font(Theme.serif(46)).foregroundStyle(Theme.ink)
-                        Picker("", selection: $credit) { Text("Paid").tag(false); Text("Received").tag(true) }
-                            .pickerStyle(.segmented).frame(width: 170)
+                    VStack(spacing: 12) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("₹").font(Theme.serif(28)).foregroundStyle(Theme.soft)
+                            TextField("0", text: $amount).keyboardType(.decimalPad).font(Theme.serif(46)).foregroundStyle(Theme.ink)
+                        }
+                        Picker("", selection: $flow) { ForEach(Flow.allCases) { Text($0.label).tag($0) } }.pickerStyle(.segmented)
                     }
                     .haloCard()
                     DatePicker("When", selection: $date).haloCard(padding: 14)
 
-                    if !credit {
+                    if !flow.isIn {
                         Text("CATEGORY").haloLabel()
                         CategoryChips(selected: $category)
                         Toggle("Always for this payee", isOn: $always).haloCard(padding: 14)
@@ -166,8 +168,8 @@ struct PaymentSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         Task {
-                            await store.save(payment, category: credit ? nil : category, always: always, note: note,
-                                             amount: Money.paise(from: amount) ?? payment.amountPaise, credit: credit, date: date)
+                            await store.save(payment, category: flow.isIn ? nil : category, always: always, note: note,
+                                             amount: Money.paise(from: amount) ?? payment.amountPaise, flow: flow, date: date)
                             dismiss()
                         }
                     }
@@ -177,7 +179,7 @@ struct PaymentSheet: View {
         }
         .presentationDetents([.large])
         .onAppear {
-            category = payment.categoryId; note = payment.note ?? ""; credit = payment.isCredit; date = payment.paidAt
+            category = payment.categoryId; note = payment.note ?? ""; flow = payment.flow; date = payment.paidAt
             amount = Money.text(payment.amountPaise, exact: true).replacingOccurrences(of: "₹", with: "").replacingOccurrences(of: ",", with: "")
         }
     }
@@ -245,21 +247,29 @@ struct AddPaymentSheet: View {
     @State private var category: UUID?
     @State private var note = ""
     @State private var date = Date()
-    @State private var credit = false
+    @State private var flow: Flow
+    @State private var fam = false
     @FocusState private var focus: Bool
+
+    init(flow: Flow = .paid) { _flow = State(initialValue: flow) }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Picker("", selection: $credit) { Text("Paid").tag(false); Text("Received").tag(true) }.pickerStyle(.segmented)
+                    Picker("", selection: $flow) { ForEach(Flow.allCases) { Text($0.label).tag($0) } }.pickerStyle(.segmented)
                     HStack(alignment: .firstTextBaseline) {
                         Text("₹").font(Theme.serif(30)).foregroundStyle(Theme.soft)
                         TextField("0", text: $amount).keyboardType(.decimalPad).font(Theme.serif(54)).foregroundStyle(Theme.ink).focused($focus)
                     }
                     .haloCard()
-                    TextField(credit ? "From" : "To", text: $payee).haloCard(padding: 14)
-                    if !credit {
+                    if flow == .topUp {
+                        Text("Money on top of your monthly allowance. It adds to what's left this cycle.")
+                            .font(.footnote).foregroundStyle(Theme.soft)
+                    }
+                    TextField(placeholder, text: $payee).haloCard(padding: 14)
+                    if flow == .paid {
+                        Toggle("Paid with Fam", isOn: $fam).haloCard(padding: 14)
                         Text("CATEGORY").haloLabel()
                         CategoryChips(selected: $category)
                     }
@@ -269,15 +279,15 @@ struct AddPaymentSheet: View {
                 .padding(20)
             }
             .haloScreen()
-            .navigationTitle(credit ? "Money in" : "Add a payment")
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Add") {
                         Task {
-                            await store.addManual(amount: Money.paise(from: amount) ?? 0, payee: payee.isEmpty ? (credit ? "Money in" : "Cash") : payee,
-                                                  category: credit ? nil : category, note: note, date: date, credit: credit)
+                            await store.addManual(amount: Money.paise(from: amount) ?? 0, payee: payee.isEmpty ? fallbackName : payee,
+                                                  category: flow == .paid ? category : nil, note: note, date: date, flow: flow, viaFam: fam)
                             dismiss()
                         }
                     }
@@ -285,6 +295,28 @@ struct AddPaymentSheet: View {
                 }
             }
             .onAppear { focus = true }
+        }
+    }
+
+    private var title: String {
+        switch flow {
+        case .paid: "Add a payment"
+        case .received: "Money in"
+        case .topUp: "Top up"
+        }
+    }
+    private var placeholder: String {
+        switch flow {
+        case .paid: "To"
+        case .received: "From"
+        case .topUp: "From (Mum, Dad, birthday…)"
+        }
+    }
+    private var fallbackName: String {
+        switch flow {
+        case .paid: "Cash"
+        case .received: "Money in"
+        case .topUp: "Top up"
         }
     }
 }

@@ -4,6 +4,7 @@ import SwiftUI
 struct HomeView: View {
     @Environment(Store.self) private var store
     @State private var adding = false
+    @State private var toppingUp = false
     @State private var settings = false
     @State private var picked: Store.Slice?
 
@@ -11,7 +12,7 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 22) {
-                    if let s = store.summary { header(s); today(s) }
+                    if let s = store.summary { header(s); today(s); topUpCard(s) }
                     donut
                     categoryList
                     NavigationLink { SummaryView() } label: { cycleTile }.buttonStyle(.plain)
@@ -32,6 +33,7 @@ struct HomeView: View {
                 }
             }
             .sheet(isPresented: $adding) { AddPaymentSheet() }
+            .sheet(isPresented: $toppingUp) { AddPaymentSheet(flow: .topUp) }
             .sheet(isPresented: $settings) { SettingsView() }
             .navigationDestination(item: $picked) { slice in CategoryDetail(slice: slice) }
         }
@@ -41,7 +43,7 @@ struct HomeView: View {
         VStack(spacing: 6) {
             Text("LEFT THIS CYCLE").haloLabel().padding(.top, 8)
             Amount(paise: s.balance, size: 84, color: s.balance < 0 ? Theme.alert : Theme.ink)
-            Text("of \(Money.text(s.reset))\(s.resetDate.map { " · resets \(Day.short($0))" } ?? "")")
+            Text("of \(Money.text(s.reset))\(s.toppedUp > 0 ? " + \(Money.text(s.toppedUp)) topped up" : "")\(s.resetDate.map { " · resets \(Day.short($0))" } ?? "")")
                 .font(.subheadline).foregroundStyle(Theme.soft)
         }
         .frame(maxWidth: .infinity)
@@ -69,6 +71,45 @@ struct HomeView: View {
             Text("\(s.days) \(s.days == 1 ? "day" : "days")").font(.footnote.weight(.medium)).foregroundStyle(Theme.gold)
                 .padding(.horizontal, 10).padding(.vertical, 6)
                 .glassEffect(.regular, in: .capsule)
+        }
+        .haloCard()
+    }
+
+    /// Top ups: money added on top of the allowance, with the last few and a quick way to add one.
+    private func topUpCard(_ s: Summary) -> some View {
+        let recent = store.cycleTopUps.prefix(3)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("TOP UPS").haloLabel()
+                    Text(Money.text(s.toppedUp)).font(Theme.serif(30)).foregroundStyle(Theme.ink).contentTransition(.numericText())
+                    Text(s.famSpent > 0 ? "this cycle · \(Money.text(s.famSpent)) spent with Fam" : "added this cycle")
+                        .font(.footnote).foregroundStyle(Theme.faint)
+                }
+                Spacer()
+                Button { toppingUp = true } label: { Label("Top up", systemImage: "plus") }
+                    .buttonStyle(.glass).tint(Theme.gold)
+            }
+            if !recent.isEmpty {
+                VStack(spacing: 8) {
+                    ForEach(recent) { p in
+                        HStack {
+                            Text(p.title).foregroundStyle(Theme.ink).lineLimit(1)
+                            Text(Day.friendly(p.paidAt)).font(.caption).foregroundStyle(Theme.faint)
+                            Spacer()
+                            Text("+" + Money.text(p.amountPaise, exact: true)).font(Theme.serif(17)).foregroundStyle(Theme.good)
+                        }
+                    }
+                }
+            }
+            NavigationLink { TopUpsView() } label: {
+                HStack {
+                    Text("All top ups and Fam payments").font(.footnote).foregroundStyle(Theme.soft)
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Theme.faint)
+                }
+            }
+            .buttonStyle(.plain)
         }
         .haloCard()
     }
@@ -146,7 +187,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("This cycle").font(Theme.serif(20)).foregroundStyle(Theme.ink)
                 if let s = store.summary {
-                    Text("\(Money.text(s.spentPaise ?? 0)) out · \(Money.text(s.receivedPaise ?? 0)) in · \(Money.text(s.aside)) set aside")
+                    Text("\(Money.text(s.spentPaise ?? 0)) out · \(Money.text(s.receivedPaise ?? 0)) in · \(Money.text(s.toppedUp)) topped up · \(Money.text(s.aside)) set aside")
                         .font(.footnote).foregroundStyle(Theme.soft)
                 }
             }
@@ -201,7 +242,7 @@ struct PaymentRow: View {
         HStack(spacing: 12) {
             ZStack {
                 Circle().fill((c.map { Color(hex: $0.colorHex) } ?? Color.white.opacity(0.2)).opacity(0.18))
-                Image(systemName: p.isCredit ? "arrow.down.left" : (c?.symbol ?? "questionmark"))
+                Image(systemName: p.isTopUp ? "plus" : (p.isCredit ? "arrow.down.left" : (c?.symbol ?? "questionmark")))
                     .font(.footnote).foregroundStyle(c.map { Color(hex: $0.colorHex) } ?? Theme.soft)
             }
             .frame(width: 34, height: 34)
@@ -220,10 +261,56 @@ struct PaymentRow: View {
 
     private func subtitle(_ c: Category?) -> String {
         var parts: [String] = [Day.friendly(p.paidAt) + ", " + p.paidAt.formatted(date: .omitted, time: .shortened)]
+        if p.isTopUp { parts.append("Top up") }
+        if p.viaFam { parts.append("Fam") }
         if showCategory {
             if let c { parts.append(c.name) } else if !p.isCredit { parts.append("No category") }
         }
         if let n = p.note, !n.isEmpty { parts.append(n) }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// Every top up, and what went out through Fam.
+struct TopUpsView: View {
+    @Environment(Store.self) private var store
+    @State private var adding = false
+    @State private var open: Payment?
+
+    var body: some View {
+        List {
+            Section {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("TOPPED UP THIS CYCLE").haloLabel()
+                    Amount(paise: store.summary?.toppedUp ?? 0, size: 48)
+                    if let f = store.summary?.famSpent, f > 0 {
+                        Text("\(Money.text(f)) spent with Fam this cycle").font(.footnote).foregroundStyle(Theme.soft)
+                    }
+                }
+                .listRowBackground(Color.clear)
+            }
+            Section("Top ups") {
+                if store.topUps.isEmpty {
+                    Text("None yet. Tap + when you get money on top of your allowance.").font(.footnote).foregroundStyle(Theme.faint)
+                }
+                ForEach(store.topUps) { p in PaymentRow(p: p).contentShape(.rect).onTapGesture { open = p } }
+            }
+            .listRowBackground(Color.white.opacity(0.05))
+            if !store.famPayments.isEmpty {
+                Section("Paid with Fam") {
+                    ForEach(store.famPayments) { p in PaymentRow(p: p).contentShape(.rect).onTapGesture { open = p } }
+                }
+                .listRowBackground(Color.white.opacity(0.05))
+            }
+        }
+        .navigationTitle("Top ups")
+        .haloScreen()
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("Add a top up")
+            }
+        }
+        .sheet(isPresented: $adding) { AddPaymentSheet(flow: .topUp) }
+        .sheet(item: $open) { PaymentSheet(payment: $0) }
     }
 }

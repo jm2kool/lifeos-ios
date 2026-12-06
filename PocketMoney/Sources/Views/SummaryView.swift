@@ -11,7 +11,7 @@ struct SummaryView: View {
                 if let s = store.summary {
                     HStack(spacing: 12) {
                         stat("Spent", s.spentPaise ?? 0)
-                        stat("Came in", s.receivedPaise ?? 0)
+                        stat("Came in", (s.receivedPaise ?? 0) + s.toppedUp)
                         stat("Set aside", s.aside)
                     }
                     days
