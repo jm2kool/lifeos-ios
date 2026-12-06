@@ -7,8 +7,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.6"
-    CURRENT_PROJECT_VERSION: "10"
+    MARKETING_VERSION: "1.6.1"
+    CURRENT_PROJECT_VERSION: "11"
     DEVELOPMENT_TEAM: ""
 targets:
   Matinee:
@@ -37,6 +37,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_ENTITLEMENTS: Config/Matinee.entitlements
+        SWIFT_OBJC_BRIDGING_HEADER: Matinee/App/Matinee-Bridging-Header.h
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
         INFOPLIST_KEY_NSCameraUsageDescription: "Matinee reads cinema tickets you photograph so it can log the film and the date."
         ENABLE_PREVIEWS: YES

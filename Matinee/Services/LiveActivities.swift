@@ -5,7 +5,12 @@ import WidgetKit
 /// Keeps the "now watching" Live Activity (Lock Screen + Dynamic Island) in step with Intermission mode.
 @MainActor
 enum NowWatchingActivity {
+    /// Inside LiveContainer the Live Activity can't start, and asking can raise an exception: skip it then.
     static func sync(_ sessions: [WatchSession]) {
+        _ = MatineeTry { syncNow(sessions) }
+    }
+
+    private static func syncNow(_ sessions: [WatchSession]) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         // The running film, else the one you paused most recently (shown as "Intermission").
         let current = sessions.first(where: \.running)

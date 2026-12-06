@@ -53,6 +53,10 @@ struct Release: Identifiable, Hashable {
 enum Changelog {
     /// Newest first.
     static let releases: [Release] = [
+        Release(version: "1.6.1", date: "6 December 2026", headline: "Opens in LiveContainer", items: [
+            ChangeItem(symbol: "shippingbox.fill", title: "Runs inside LiveContainer",
+                       detail: "Matinee no longer closes as soon as it opens inside LiveContainer. If notifications don't arrive there, turn on Fix Local Notifications in Matinee's settings in LiveContainer."),
+        ]),
         Release(version: "1.6", date: "22 November 2026", headline: "Plans, and how was it?", items: [
             ChangeItem(symbol: "calendar.badge.clock", title: "Plan a watch",
                        detail: "Going to the cinema tonight, or saving a film for December? Open the log sheet and switch to Planning to watch, or tap Plan on a film's page. Pick the day, a start time if you know it, and where.",

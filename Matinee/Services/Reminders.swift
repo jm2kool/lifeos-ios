@@ -17,7 +17,7 @@ enum Reminders {
     /// Ask once, at a moment it makes sense (pinning a show, setting a reminder, turning a switch on).
     @discardableResult
     static func requestPermission() async -> Bool {
-        let c = UNUserNotificationCenter.current()
+        guard let c = SafeNotifications.center else { return false }
         let settings = await c.notificationSettings()
         switch settings.authorizationStatus {
         case .authorized, .provisional, .ephemeral: return true
@@ -28,7 +28,8 @@ enum Reminders {
 
     static var authorized: Bool {
         get async {
-            let s = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+            guard let c = SafeNotifications.center else { return false }
+            let s = await c.notificationSettings().authorizationStatus
             return s == .authorized || s == .provisional || s == .ephemeral
         }
     }
@@ -46,7 +47,7 @@ enum Reminders {
         if episodesOn { requests += await episodeRequests(library) }
         if releasesOn { requests += await releaseRequests(library) }
 
-        let center = UNUserNotificationCenter.current()
+        guard let center = SafeNotifications.center else { return }
         let pending = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix("ep-") || $0.hasPrefix("rel-") }
         center.removePendingNotificationRequests(withIdentifiers: pending)
         // iOS keeps at most 64 pending; the soonest matter most.
@@ -57,7 +58,7 @@ enum Reminders {
     /// Needs no film data, so it runs straight away whenever a plan changes.
     static func refreshPlans(_ library: Library, ask: Bool = false) async {
         if ask, library.plans.contains(where: { !$0.isOver }) { await requestPermission() }
-        let center = UNUserNotificationCenter.current()
+        guard let center = SafeNotifications.center else { return }
         let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix("plan-") }
         center.removePendingNotificationRequests(withIdentifiers: old)
         guard await authorized else { return }

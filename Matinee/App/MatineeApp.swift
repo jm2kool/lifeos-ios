@@ -13,7 +13,7 @@ struct MatineeApp: App {
     @Environment(\.scenePhase) private var phase
 
     init() {
-        UNUserNotificationCenter.current().delegate = NotificationDelegate.shared
+        SafeNotifications.setDelegate(NotificationDelegate.shared)
         // Versions before 1.3 kept TMDB answers forever in the shared cache; let that go once.
         if !UserDefaults.standard.bool(forKey: "clearedStaleCache") {
             URLCache.shared.removeAllCachedResponses()

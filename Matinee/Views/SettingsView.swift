@@ -328,7 +328,8 @@ struct NotificationSettingsSection: View {
         .onChange(of: releases) { _, _ in Task { await Reminders.refresh(library, force: true, ask: true); allowed = await Reminders.authorized } }
         .onChange(of: streaming) { _, on in if on { Task { await Reminders.requestPermission(); allowed = await Reminders.authorized } } }
         .task {
-            let s = await UNUserNotificationCenter.current().notificationSettings()
+            guard let c = SafeNotifications.center else { allowed = false; return }
+            let s = await c.notificationSettings()
             allowed = s.authorizationStatus != .denied
         }
     }

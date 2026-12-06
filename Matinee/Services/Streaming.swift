@@ -67,7 +67,7 @@ final class Availability {
             c.threadIdentifier = "streaming"
             c.userInfo = ["url": Reminders.filmURL(f).absoluteString]
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 3, repeats: false)
-            try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "stream-\(f.id)", content: c, trigger: trigger))
+            try? await SafeNotifications.center?.add(UNNotificationRequest(identifier: "stream-\(f.id)", content: c, trigger: trigger))
         }
     }
 }
