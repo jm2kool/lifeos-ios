@@ -1,0 +1,46 @@
+name: Todo
+options:
+  bundleIdPrefix: com.jm2kool
+  deploymentTarget:
+    iOS: "26.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Manual
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # filled in by the build from the same GitHub secrets as Pocket Money (same database); empty means the app asks once
+    TD_SUPABASE_URL: ""
+    TD_SUPABASE_KEY: ""
+targets:
+  Todo:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Widget
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jm2kool.todo
+        PRODUCT_NAME: Todo
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: NO
+    info:
+      path: Todo-Info.plist
+      properties:
+        CFBundleDisplayName: To-do
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.productivity
+        UILaunchScreen:
+          UIColorName: ""
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        LSApplicationQueriesSchemes: [scriptable]
+        TDSupabaseURL: $(TD_SUPABASE_URL)
+        TDSupabaseKey: $(TD_SUPABASE_KEY)

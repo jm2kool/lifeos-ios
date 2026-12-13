@@ -1,0 +1,82 @@
+name: Build To-do
+
+on:
+  push:
+    branches: [main]
+    paths: ['Todo/**', '.github/workflows/todo.yml', '!Todo/**.md', '!Todo/supabase/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: todo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: Todo
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use the newest Xcode
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          [ -z "$XC" ] && XC=/Applications/Xcode.app
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen >/dev/null
+          xcodegen generate
+
+      - name: Build (unsigned)
+        env:
+          # same database as Pocket Money
+          TD_SUPABASE_URL: ${{ secrets.PM_SUPABASE_URL }}
+          TD_SUPABASE_KEY: ${{ secrets.PM_SUPABASE_KEY }}
+        run: |
+          xcodebuild -project Todo.xcodeproj -target Todo -configuration Release -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            TD_SUPABASE_URL="$TD_SUPABASE_URL" TD_SUPABASE_KEY="$TD_SUPABASE_KEY" \
+            SYMROOT="$PWD/build" build > build.log 2>&1 || {
+              echo "::group::Errors"; grep -E "error:|fatal error" build.log | sort -u | head -80; echo "::endgroup::"; exit 1; }
+          grep -c "warning:" build.log || true
+          test -d build/Release-iphoneos/Todo.app
+          test -f build/Release-iphoneos/Todo.app/todo-widget.js
+          if [ -n "$TD_SUPABASE_URL" ]; then echo "Database address built in"; else echo "::warning::No database secret, the app will ask on first launch"; fi
+
+      - name: Package .ipa
+        run: |
+          rm -rf Payload && mkdir Payload
+          cp -R build/Release-iphoneos/Todo.app Payload/
+          zip -qry Todo.ipa Payload
+          ls -lh Todo.ipa
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: todo-build-log
+          path: Todo/build.log
+          if-no-files-found: ignore
+
+      - name: Upload .ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: Todo-ipa
+          path: Todo/Todo.ipa
+
+      - name: Publish to the "todo-latest" release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete todo-latest --yes --cleanup-tag 2>/dev/null || true
+          gh release create todo-latest Todo.ipa --title "To-do (latest build)" \
+            --notes "Unsigned build of ${GITHUB_SHA::7}. Paste the Todo.ipa link into LiveContainer." --latest=false
