@@ -13,8 +13,9 @@ list in the Pocket Money Supabase project (`public.todos`), so Claude can add an
 `.github/workflows/todo.yml` builds an unsigned `.ipa` on every push to `main` that touches `Todo/` and
 publishes it to the `todo-latest` release: https://github.com/jm2kool/lifeos-ios/releases/download/todo-latest/Todo.ipa
 
-The database address and publishable key come from the same repository secrets as Pocket Money
-(`PM_SUPABASE_URL`, `PM_SUPABASE_KEY`). The list itself needs the owner's sign-in (row-level security).
+No keys are kept in this repo or the build. On first launch the app asks for the database address and public key,
+copied from Pocket Money › Settings › Shortcut and widget (the build would use the `PM_SUPABASE_URL` and
+`PM_SUPABASE_KEY` repository secrets if they were ever added). The list itself needs the owner's sign-in.
 
 ## How it fits together
 

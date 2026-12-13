@@ -1,31 +1,61 @@
 import SwiftUI
 
-/// Only shown if the build didn't include the database address.
+/// Asked once: the build carries no keys, so the app borrows Pocket Money's database address and public key.
 struct ConnectView: View {
     @Environment(Store.self) private var store
     @State private var url = ""
     @State private var key = ""
 
+    private var urlOK: Bool { URL(string: url.trimmingCharacters(in: .whitespaces))?.scheme == "https" }
+
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("https://….supabase.co", text: $url)
-                        .textInputAutocapitalization(.never).keyboardType(.URL).autocorrectionDisabled()
-                    TextField("sb_publishable_…", text: $key)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                } footer: {
-                    Text("Use the same database address and publishable key as Pocket Money. You only do this once.")
+                    Text("Your list lives in the same database as Pocket Money. Open Pocket Money › Settings › Shortcut and widget, copy each line, and paste it here. You only do this once.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 }
-                Button("Connect") {
-                    if let u = URL(string: url.trimmingCharacters(in: .whitespaces)), u.scheme == "https" {
-                        store.connect(Backend(url: u, key: key.trimmingCharacters(in: .whitespaces)))
-                    } else { store.show("That address doesn't look right.", failed: true) }
+                Section("Database address") {
+                    HStack {
+                        TextField("https://….supabase.co", text: $url)
+                            .textInputAutocapitalization(.never).keyboardType(.URL).autocorrectionDisabled()
+                        pasteButton { url = $0 }
+                    }
                 }
-                .disabled(url.isEmpty || key.isEmpty)
+                Section("Public key") {
+                    HStack {
+                        TextField("sb_publishable_…", text: $key)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        pasteButton { key = $0 }
+                    }
+                }
+                Section {
+                    Button("Connect") {
+                        if let u = URL(string: url.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: #"/+$"#, with: "", options: .regularExpression)), urlOK {
+                            store.connect(Backend(url: u, key: key.trimmingCharacters(in: .whitespacesAndNewlines)))
+                        } else { store.show("That address doesn't look right.", failed: true) }
+                    }
+                    .disabled(!urlOK || key.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
             }
             .navigationTitle("Connect")
+            .onAppear { fillFromClipboard() }
         }
+    }
+
+    private func pasteButton(_ set: @escaping (String) -> Void) -> some View {
+        Button {
+            if let s = UIPasteboard.general.string { set(s.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        } label: { Image(systemName: "doc.on.clipboard") }
+        .buttonStyle(.borderless)
+    }
+
+    /// Puts whatever was just copied from Pocket Money into the right field.
+    private func fillFromClipboard() {
+        guard let s = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+        if s.hasPrefix("https://"), s.contains("supabase") { url = s }
+        else if s.hasPrefix("sb_publishable_") || s.hasPrefix("eyJ") { key = s }
     }
 }
 
