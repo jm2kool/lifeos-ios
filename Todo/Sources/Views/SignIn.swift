@@ -40,22 +40,16 @@ struct ConnectView: View {
                 }
             }
             .navigationTitle("Connect")
-            .onAppear { fillFromClipboard() }
         }
     }
 
+    /// The system paste button reads the clipboard without asking each time.
     private func pasteButton(_ set: @escaping (String) -> Void) -> some View {
-        Button {
-            if let s = UIPasteboard.general.string { set(s.trimmingCharacters(in: .whitespacesAndNewlines)) }
-        } label: { Image(systemName: "doc.on.clipboard") }
-        .buttonStyle(.borderless)
-    }
-
-    /// Puts whatever was just copied from Pocket Money into the right field.
-    private func fillFromClipboard() {
-        guard let s = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
-        if s.hasPrefix("https://"), s.contains("supabase") { url = s }
-        else if s.hasPrefix("sb_publishable_") || s.hasPrefix("eyJ") { key = s }
+        PasteButton(payloadType: String.self) { strings in
+            if let first = strings.first { set(first.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        }
+        .labelStyle(.iconOnly)
+        .buttonBorderShape(.capsule)
     }
 }
 
@@ -96,10 +90,9 @@ struct SignInView: View {
                             .lineLimit(1...4)
                             .focused($focus)
                         if answer.isEmpty {
-                            Button("Paste", systemImage: "doc.on.clipboard") {
-                                if let s = UIPasteboard.general.string { answer = s.trimmingCharacters(in: .whitespacesAndNewlines) }
+                            PasteButton(payloadType: String.self) { strings in
+                                if let first = strings.first { answer = first.trimmingCharacters(in: .whitespacesAndNewlines) }
                             }
-                            .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     } else {
