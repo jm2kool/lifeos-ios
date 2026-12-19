@@ -1,0 +1,48 @@
+name: Stubs
+options:
+  bundleIdPrefix: com.jm2kool
+  deploymentTarget:
+    iOS: "26.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Manual
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Stubs:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Resources/Certificates
+        buildPhase: resources
+        type: folder
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jm2kool.stubs
+        PRODUCT_NAME: Stubs
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: NO
+    info:
+      path: Stubs-Info.plist
+      properties:
+        CFBundleDisplayName: Stubs
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.lifestyle
+        UILaunchScreen:
+          UIColorName: ""
+        UIApplicationSupportsIndirectInputEvents: true
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: com.apple.pkpass
+            UTTypeConformsTo: [public.data]
+            UTTypeDescription: Wallet pass
+            UTTypeTagSpecification:
+              public.filename-extension: [pkpass]
