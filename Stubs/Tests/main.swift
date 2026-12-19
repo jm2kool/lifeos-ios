@@ -15,10 +15,10 @@ let manifest = try JSONSerialization.data(withJSONObject: ["pass.json": "abc", "
 try manifest.write(to: URL(fileURLWithPath: "\(dir)/manifest.json"))
 try signer.sign(manifest).write(to: URL(fileURLWithPath: "\(dir)/signature"))
 
-var zip = ZipWriter()
-zip.add("manifest.json", manifest)
-zip.add("pass.json", Data("{\"hello\": \"wallet\"}".utf8))
-try zip.finish().write(to: URL(fileURLWithPath: "\(dir)/test.zip"))
+var archive = ZipWriter()
+archive.add("manifest.json", manifest)
+archive.add("pass.json", Data("{\"hello\": \"wallet\"}".utf8))
+try archive.finish().write(to: URL(fileURLWithPath: "\(dir)/test.zip"))
 
 let csrKey = try CSR.makeKey()
 try CSR.request(for: csrKey, commonName: "Stubs Pass Signing", email: "test@example.com")
