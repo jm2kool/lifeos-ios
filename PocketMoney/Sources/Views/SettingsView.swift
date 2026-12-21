@@ -51,7 +51,7 @@ struct SettingsView: View {
 
                 Section {
                     keyRow(scope: "log", title: "Back Tap and share sheet key", detail: "Lets the Shortcut log payments. It can't read anything.")
-                    keyRow(scope: "read", title: "Widget key", detail: "Lets the Scriptable widget read your balance and daily limit. It can't see payments.")
+                    keyRow(scope: "read", title: "Widget key", detail: "Lets the Scriptable widget read your balance, daily limit and last few payments. It can't change anything.")
                     LabeledContent("Database address") { copyText(store.api?.backend.url.absoluteString ?? "") }
                     LabeledContent("Public key") { copyText(store.api?.backend.key ?? "") }
                 } header: { Text("Shortcut and widget") } footer: {
