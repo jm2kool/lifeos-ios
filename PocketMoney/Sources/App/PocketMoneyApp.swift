@@ -11,6 +11,7 @@ struct PocketMoneyApp: App {
                 .environment(store)
                 .preferredColorScheme(.dark)
                 .tint(Theme.gold)
+                .onOpenURL { url in store.deepLink = DeepLink(url) }
                 .onChange(of: scenePhase) { _, p in
                     if p == .active, store.phase == .ready || store.phase == .loading { Task { await store.refresh() } }
                 }

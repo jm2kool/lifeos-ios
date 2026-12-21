@@ -43,6 +43,13 @@ struct HomeView: View {
             .sheet(isPresented: $settings) { SettingsView() }
             .navigationDestination(item: $picked) { slice in CategoryDetail(slice: slice) }
             .navigationDestination(isPresented: $showTopUps) { TopUpsView() }
+            .onChange(of: store.deepLink, initial: true) { _, link in
+                switch link {
+                case .add: toppingUp = false; adding = true; store.deepLink = nil
+                case .topUp: adding = false; toppingUp = true; store.deepLink = nil
+                default: break
+                }
+            }
         }
     }
 

@@ -2,6 +2,23 @@ import SwiftUI
 
 enum Phase: Equatable { case connect, signIn, loading, onboarding, ready }
 
+/// Where a pocketmoney:// link asks to go: the widget's Log, Top up and Inbox buttons use these
+/// (inside LiveContainer they arrive through the launch URL's open-url).
+enum DeepLink: Equatable {
+    case home, add, topUp, inbox
+
+    init?(_ url: URL) {
+        guard url.scheme?.lowercased() == "pocketmoney" else { return nil }
+        let where_ = (url.host ?? url.path.replacingOccurrences(of: "/", with: "")).lowercased()
+        switch where_ {
+        case "add", "log", "pay", "payment": self = .add
+        case "topup", "top-up": self = .topUp
+        case "inbox": self = .inbox
+        default: self = .home
+        }
+    }
+}
+
 struct Toast: Equatable, Identifiable {
     let id = UUID()
     var text: String
@@ -23,6 +40,8 @@ final class Store {
     var settings: CycleSettings?
     var summary: Summary?
     var toast: Toast?
+    /// A link from the widget waiting to be acted on once the app is ready.
+    var deepLink: DeepLink?
     var busy = false
     var lastSynced: Date?
     var aiSummary: String?

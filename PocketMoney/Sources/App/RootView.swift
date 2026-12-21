@@ -30,6 +30,14 @@ struct RootView: View {
             Tab(value: AppTab.ask, role: .search) { AskView() }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+        .onChange(of: store.deepLink, initial: true) { _, link in
+            guard let link else { return }
+            switch link {
+            case .inbox: tab = .inbox; store.deepLink = nil
+            case .home: tab = .home; store.deepLink = nil
+            case .add, .topUp: tab = .home   // HomeView opens the sheet
+            }
+        }
     }
 }
 

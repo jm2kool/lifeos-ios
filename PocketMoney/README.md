@@ -9,7 +9,9 @@ Shortcut and are saved straight away.
 - `supabase/migrations/` the database: tables with row-level security, the receipt reader
   (`parse_receipt`), money maths (`summary_for`), and the functions the Shortcut and widget call.
 - `Shortcuts/README.md` how to build the Back Tap and share sheet Shortcuts.
-- `Widget/pocket-money-widget.js` the Scriptable widget (small, medium and lock screen).
+- `Widget/pocket-money-widget.js` the Scriptable widget (small, medium, large, iOS 27 extra large and lock screen).
+  Its Log, Top up and Inbox buttons open the app through `pocketmoney://add`, `pocketmoney://topup` and
+  `pocketmoney://inbox`, passed inside the LiveContainer launch URL as `open-url` (base64).
 
 ## Build
 
