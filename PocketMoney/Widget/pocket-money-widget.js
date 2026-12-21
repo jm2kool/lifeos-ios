@@ -353,10 +353,16 @@ function cycleChart(d, width, height) {
       const p = new Path(); p.addRoundedRect(new Rect(bx, plotH - h, bw, h), r, r)
       c.addPath(p); c.setFillColor(col); c.fillPath()
     }
-    const first = i === 0, every = Math.max(1, Math.ceil(n / 6))
-    if (first || isToday || (i % every === 0 && days.length - 1 - i >= every / 2)) {
-      c.setFont(Font.semiboldSystemFont(10)); c.setTextColor(isToday ? GOLD : FAINT); c.setTextAlignedCenter()
-      c.drawTextInRect(isToday ? "Today" : day(x.date, "d"), new Rect(bx - 16 + bw / 2, plotH + 2, 32, 12))
+    // day numbers every few bars, kept clear of "Today", which sits flush with the right edge
+    const every = Math.max(1, Math.ceil(n / 6)), cx = bx + bw / 2
+    c.setFont(Font.semiboldSystemFont(10))
+    if (isToday) {
+      c.setTextColor(GOLD); c.setTextAlignedRight()
+      c.drawTextInRect("Today", new Rect(width - 40, plotH + 2, 40, 12))
+    } else if (i % every === 0 && cx + 10 < width - 46) {
+      c.setTextColor(FAINT); c.setTextAlignedCenter()
+      const lx = Math.max(0, cx - 12)
+      c.drawTextInRect(day(x.date, "d"), new Rect(lx, plotH + 2, 24, 12))
     }
   })
   const ly = plotH - plotH * even / max
@@ -383,7 +389,7 @@ function button(stack, w, symbol, title, url, strong) {
 // W is the width inside the padding: about 321 points on a 6.1-inch iPhone
 function extraLarge(d, links) {
   const screenW = Device.screenSize().width
-  const W = Math.round(Math.min(screenW, 430) * 0.817)
+  const W = Math.round(Math.min(screenW, 430) * 0.82)
   const w = new ListWidget(); background(w, isTight(d)); w.setPadding(16, 16, 15, 16)
 
   // header
@@ -412,10 +418,11 @@ function extraLarge(d, links) {
   // three tiles
   w.addSpacer(8)
   const tiles = w.addStack(); tiles.spacing = 8
-  const tw = Math.floor((W - 16) / 3)
+  const tws = [Math.floor((W - 16) / 3), Math.floor((W - 16) / 3)]; tws.push(W - 16 - tws[0] - tws[1])
+  let ti = 0
   const elapsed = Math.max(1, (d.cycle_days || []).length)
   const tile = (title, value, sub, color) => {
-    const t = card(tiles, tw, 60)
+    const t = card(tiles, tws[ti++], 60)
     text(t, title, label(10), FAINT)
     text(t, value, serif(22), color, { scale: 0.5 })
     text(t, sub, Font.systemFont(11), SOFT, { scale: 0.7 })
@@ -449,10 +456,17 @@ function extraLarge(d, links) {
     r1.addSpacer()
     text(r1, signed(p), serif(20), p.direction === "credit" ? GOLD : WHITE)
     box.addSpacer(5)
+    const inner = W - 22, nameW = Math.round((inner - 30) * 0.44), dateW = Math.round((inner - 30) * 0.38)
+    const cell = (row, width, s, font, color) => {
+      const c = row.addStack(); c.size = new Size(width, 15); c.centerAlignContent()
+      text(c, s, font, color, { scale: 0.7 }); c.addSpacer()
+    }
     recent.slice(1, 3).forEach(q => {
-      const r = box.addStack(); r.centerAlignContent()
-      text(r, niceName(q.name), Font.systemFont(11), SOFT, { scale: 0.7 }); r.addSpacer(6)
-      text(r, when(q.paid_at), Font.systemFont(11), FAINT, { scale: 0.7 }); r.addSpacer()
+      const r = box.addStack(); r.centerAlignContent(); r.size = new Size(inner, 16)
+      r.addSpacer(30)
+      cell(r, nameW, niceName(q.name), Font.systemFont(11), SOFT)
+      cell(r, dateW, when(q.paid_at), Font.systemFont(11), FAINT)
+      r.addSpacer()
       text(r, signed(q), Font.mediumSystemFont(11), SOFT)
     })
   }
@@ -460,19 +474,18 @@ function extraLarge(d, links) {
   // log or top up straight from here
   w.addSpacer(8)
   const btns = w.addStack(); btns.spacing = 8
-  const bw = Math.floor((W - 16) / 3)
-  button(btns, bw, "plus", "Log", links.log, true)
-  button(btns, bw, "arrow.up.circle", "Top up", links.topup, false)
-  button(btns, bw, "tray", "Inbox", links.inbox, false)
+  button(btns, tws[0], "plus", "Log", links.log, true)
+  button(btns, tws[1], "arrow.up.circle", "Top up", links.topup, false)
+  button(btns, tws[2], "tray", "Inbox", links.inbox, false)
 
   // the cycle by day, and where it went
   w.addSpacer(8)
-  const mid = w.addStack()
+  const mid = w.addStack(); mid.size = new Size(W, 0)
   const cw = Math.round(W * 0.47), kw = W - cw - 16
   const ch = mid.addStack(); ch.layoutVertically(); ch.size = new Size(cw, 0)
   text(ch, "THIS CYCLE BY DAY", label(10), FAINT); ch.addSpacer(4)
   ch.addImage(cycleChart(d, cw, 74)).imageSize = new Size(cw, 74)
-  mid.addSpacer()
+  mid.addSpacer(16)
   const cats = mid.addStack(); cats.layoutVertically(); cats.size = new Size(kw, 0)
   text(cats, "WHERE IT WENT", label(10), FAINT); cats.addSpacer(4)
   const list = (d.categories || []).slice(0, 4)
@@ -483,8 +496,7 @@ function extraLarge(d, links) {
     text(r, c.name, Font.systemFont(11), SOFT, { scale: 0.7 }); r.addSpacer()
     text(r, rupees(c.spent_paise), Font.mediumSystemFont(11), WHITE)
     cats.addSpacer(1)
-    cats.addImage(bar(kw, 3, c.spent_paise / most, new Color(c.color || "#E8C886"))).imageSize = new Size(kw, 6)
-    cats.addSpacer(1)
+    cats.addImage(bar(kw, 3, c.spent_paise / most, new Color(c.color || "#E8C886"))).imageSize = new Size(kw, 7)
   })
 
   // a line of extra numbers
