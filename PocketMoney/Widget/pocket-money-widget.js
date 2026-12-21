@@ -353,16 +353,12 @@ function cycleChart(d, width, height) {
       const p = new Path(); p.addRoundedRect(new Rect(bx, plotH - h, bw, h), r, r)
       c.addPath(p); c.setFillColor(col); c.fillPath()
     }
-    // day numbers every few bars, kept clear of "Today", which sits flush with the right edge
-    const every = Math.max(1, Math.ceil(n / 6)), cx = bx + bw / 2
-    c.setFont(Font.semiboldSystemFont(10))
-    if (isToday) {
-      c.setTextColor(GOLD); c.setTextAlignedRight()
-      c.drawTextInRect("Today", new Rect(width - 40, plotH + 2, 40, 12))
-    } else if (i % every === 0 && cx + 10 < width - 46) {
-      c.setTextColor(FAINT); c.setTextAlignedCenter()
-      const lx = Math.max(0, cx - 12)
-      c.drawTextInRect(day(x.date, "d"), new Rect(lx, plotH + 2, 24, 12))
+    // the date under every few bars, centred on its bar; today's in gold, with nothing crowding it
+    const every = Math.max(1, Math.ceil(n / 7)), cx = bx + bw / 2, last = days.length - 1
+    if (isToday || (i % every === 0 && last - i >= Math.max(2, every))) {
+      const half = Math.max(6, Math.min(12, cx, width - cx))
+      c.setFont(Font.semiboldSystemFont(9)); c.setTextColor(isToday ? GOLD : FAINT); c.setTextAlignedCenter()
+      c.drawTextInRect(day(x.date, "d"), new Rect(cx - half, plotH + 2, half * 2, 12))
     }
   })
   const ly = plotH - plotH * even / max
@@ -435,7 +431,7 @@ function extraLarge(d, links) {
   // last logged: where to pick up after a gap
   w.addSpacer(8)
   const recent = d.recent || []
-  const box = card(w, W, 88)
+  const box = card(w, W, 72)
   if (links.home) box.url = links.home
   const lt = box.addStack(); lt.centerAlignContent()
   text(lt, "LAST LOGGED", label(10), FAINT); lt.addSpacer()
@@ -461,7 +457,7 @@ function extraLarge(d, links) {
       const c = row.addStack(); c.size = new Size(width, 15); c.centerAlignContent()
       text(c, s, font, color, { scale: 0.7 }); c.addSpacer()
     }
-    recent.slice(1, 3).forEach(q => {
+    recent.slice(1, 2).forEach(q => {
       const r = box.addStack(); r.centerAlignContent(); r.size = new Size(inner, 16)
       r.addSpacer(30)
       cell(r, nameW, niceName(q.name), Font.systemFont(11), SOFT)
@@ -471,20 +467,13 @@ function extraLarge(d, links) {
     })
   }
 
-  // log or top up straight from here
-  w.addSpacer(8)
-  const btns = w.addStack(); btns.spacing = 8
-  button(btns, tws[0], "plus", "Log", links.log, true)
-  button(btns, tws[1], "arrow.up.circle", "Top up", links.topup, false)
-  button(btns, tws[2], "tray", "Inbox", links.inbox, false)
-
   // the cycle by day, and where it went
   w.addSpacer(8)
   const mid = w.addStack(); mid.size = new Size(W, 0)
   const cw = Math.round(W * 0.47), kw = W - cw - 16
   const ch = mid.addStack(); ch.layoutVertically(); ch.size = new Size(cw, 0)
   text(ch, "THIS CYCLE BY DAY", label(10), FAINT); ch.addSpacer(4)
-  ch.addImage(cycleChart(d, cw, 74)).imageSize = new Size(cw, 74)
+  ch.addImage(cycleChart(d, cw, 88)).imageSize = new Size(cw, 88)
   mid.addSpacer(16)
   const cats = mid.addStack(); cats.layoutVertically(); cats.size = new Size(kw, 0)
   text(cats, "WHERE IT WENT", label(10), FAINT); cats.addSpacer(4)
@@ -501,15 +490,11 @@ function extraLarge(d, links) {
 
   // a line of extra numbers
   w.addSpacer(8)
-  const total = Math.max(1, Math.round((new Date(d.next_reset) - new Date(d.cycle_start)) / 86400000))
-  const even = pot(d) / total
-  const days = d.cycle_days || []
-  const onBudget = days.filter(x => x.spent_paise <= even).length
-  const bits = [onBudget + " of " + plural(days.length, "day") + " under " + rupees(even)]
+  const bits = []
   if (d.largest) { const f2 = new DateFormatter(); f2.dateFormat = "d MMM"; bits.push("biggest " + rupees(d.largest.amount_paise) + " on " + f2.string(new Date(d.largest.paid_at))) }
   if (d.topped_up_paise > 0) bits.push(rupees(d.topped_up_paise) + " topped up")
   if (d.fam_spent_paise > 0) bits.push(rupees(d.fam_spent_paise) + " via Fam")
-  text(w, bits.join(" · "), Font.systemFont(11), SOFT, { scale: 0.7 })
+  if (bits.length) text(w, bits.join(" · "), Font.systemFont(12), SOFT, { scale: 0.7 })
 
   // upcoming
   const up = d.upcoming || []
@@ -517,6 +502,12 @@ function extraLarge(d, links) {
   if (up.length) up.slice(0, 2).forEach(n => nextLine(w, n, Font.systemFont(12)))
   else text(w, "No paybacks or bills before " + day(d.next_reset, "d MMM"), Font.systemFont(12), FAINT)
 
+  // log or top up straight from here, at the bottom
+  w.addSpacer()
+  const btns = w.addStack(); btns.spacing = 8
+  button(btns, tws[0], "plus", "Log", links.log, true)
+  button(btns, tws[1], "arrow.up.circle", "Top up", links.topup, false)
+  button(btns, tws[2], "tray", "Inbox", links.inbox, false)
   return w
 }
 
