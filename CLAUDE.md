@@ -41,3 +41,12 @@ when `Lineup/**` changes and publishes a draft release named "Lineup (latest bui
 build, the same way as Matinee's. Matinee's changelog and tour rules don't apply to it: instead, keep
 `Lineup/README.md`'s tables up to date and bump `MARKETING_VERSION` in `Lineup/project.yml`. It must keep working
 offline: no network calls, data stays on the devices and moves over WatchConnectivity.
+
+## Testing and scope
+
+- Run the tests for what you changed once, then the full suite once at the end. Don't benchmark or re-run passing tests
+  unless asked.
+- For a risky change (a database migration, sync, sign-in, signing) or a bug that's hard to reproduce, check as much as
+  you need to.
+- Do what was asked. If you notice other work worth doing, list it at the end and leave it alone.
+- When you report back, say what failed, what you assumed and what you couldn't check.
