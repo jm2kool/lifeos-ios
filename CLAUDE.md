@@ -2,9 +2,9 @@
 
 Lumen is a SwiftUI study planner for iOS 26 (see README.md), on the `lumen` branch of this repository (the other branches
 hold Matinee and LifeOS). There is no Mac in the cloud sessions: `.github/workflows/build.yml` compiles every push to
-`lumen`, publishes the `.ipa` as the draft release "Lumen (latest build)", and uploads simulator screenshots as the
-`lumen-screens` artifact. Check the "Build Lumen IPA" run after pushing and fix any compile errors it reports;
-look at the screenshots after UI changes.
+`lumen` and publishes the `.ipa` as the draft release "Lumen (latest build)". Check the "Build Lumen IPA" run after pushing
+and fix any compile errors it reports. Pushes don't take screenshots: after UI changes, start that workflow by hand on
+`lumen` with "screenshots" ticked and look at its `lumen-screens` artifact.
 
 ## Conventions
 
@@ -25,3 +25,12 @@ look at the screenshots after UI changes.
 - Logic that doesn't need UIKit/SwiftUI lives in `Lumen/Services/Core/` and is tested on Linux (`tests/core`).
 - The agent API (`supabase/functions/lumen-agent`) must keep `docs/openapi.yaml` and `docs/INSTINCT.md` in step, and
   its tests (`deno test supabase/tests/`) green.
+
+## Testing and scope
+
+- Run the tests for what you changed once, then the full suite once at the end. Don't benchmark or re-run passing tests
+  unless asked.
+- For a risky change (a database migration, sync, sign-in, signing) or a bug that's hard to reproduce, check as much as
+  you need to.
+- Do what was asked. If you notice other work worth doing, list it at the end and leave it alone.
+- When you report back, say what failed, what you assumed and what you couldn't check.
