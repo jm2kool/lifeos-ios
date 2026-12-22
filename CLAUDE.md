@@ -1,26 +1,27 @@
-# Matinee — notes for working on this repo
+# LINER. — notes for working on this branch
 
-Matinee is a SwiftUI film and TV diary for iOS 26 (see README.md). There is no Mac in the cloud sessions:
-CI (`.github/workflows/build.yml`) compiles every push to `matinee`/`main` and publishes the `.ipa`, so
-check the "Build IPA" run after pushing and fix any compile errors it reports.
+The `LINER` branch is where LINER. (the music app in `LINER/`) is developed. Its code notes:
 
-## Every change updates the changelog and the tour
+@LINER/CLAUDE.md
 
-This is a standing rule from the owner. Whenever you add or change something users can see:
+- Finished work goes on `LINER`, never only on a session branch (the owner's standing rule: side branches get missed and
+  features get lost).
+- Any `claude/**` branch that touches `LINER/` also builds and replaces the public release, so an old branch can overwrite
+  a newer build. Pull `LINER` before you start.
+- Bump `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `LINER/project.yml` for each release. Settings → Updates in the
+  app reads them from the release title.
+- After every build that passes, send the owner the direct link for LiveContainer:
+  https://jm2kool.github.io/lifeos-ios/liner/LINER.ipa
 
-1. Add an entry to `Matinee/App/Changelog.swift` → `Changelog.releases`. Put the newest release **first**.
-   Either add items to the current release (if it hasn't shipped yet) or start a new one with the next version.
-2. Bump `MARKETING_VERSION` (and `CURRENT_PROJECT_VERSION`) in `project.yml` to match the new release.
-3. Give each item a tour page: an SF Symbol, a short title, a one- or two-sentence `detail` in plain words, and an
-   `action` (`TourAction`) when there's a screen to try it on. People who update see these pages as the
-   What's New tour; Settings → What's new lists every release.
-4. If the change affects the welcome tour for new people (`Tour.welcomePages`), update that too.
-5. Mention new features in README.md's table.
+`Matinee/`, `MatineeWidgets/`, the top-level `Shared/` and `project.yml` here are an old copy of Matinee, kept for the promo
+recordings (`matinee-promo.yml`). Work on Matinee happens on the `matinee` branch, and its changelog and tour rules don't
+apply to LINER.
 
-## Conventions
+## Testing and scope
 
-- Swift 5 language mode; UI and stores are `@MainActor`. Match the surrounding comment style: short `///` doc
-  comments that say what something is for, in plain British English.
-- On-device Apple Intelligence goes through `Matinee/Services/Intelligence.swift` (and `Finder.swift`), always behind
-  `#if canImport(FoundationModels)` and `Intelligence.isAvailable`, with a non-AI fallback.
-- Optional server features (follows, activity, parties) degrade gracefully when their tables are missing.
+- Run the tests for what you changed once, then the full suite once at the end. Don't benchmark or re-run passing tests
+  unless asked.
+- For a risky change (a database migration, sync, sign-in, signing) or a bug that's hard to reproduce, check as much as
+  you need to.
+- Do what was asked. If you notice other work worth doing, list it at the end and leave it alone.
+- When you report back, say what failed, what you assumed and what you couldn't check.
