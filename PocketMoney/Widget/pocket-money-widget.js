@@ -87,7 +87,8 @@ function canvas(w, h) {
 }
 function pill(c, x, y, w, h, color) {
   if (w <= 0) return
-  const p = new Path(); p.addRoundedRect(new Rect(x, y, w, h), h / 2, h / 2)
+  const r = Math.min(w, h) / 2 // half the shorter side, so upright pills are round too, not pointed
+  const p = new Path(); p.addRoundedRect(new Rect(x, y, w, h), r, r)
   c.addPath(p); c.setFillColor(color); c.fillPath()
 }
 
@@ -113,14 +114,10 @@ function weekChart(d, width, height) {
   week.forEach((x, i) => {
     const bx = i * (bw + gap)
     pill(c, bx, 0, bw, plotH, new Color("#FFFFFF", 0.06))
-    const h = Math.max(x.spent_paise > 0 ? 4 : 0, plotH * x.spent_paise / max)
+    const h = Math.max(x.spent_paise > 0 ? Math.min(bw, plotH) : 0, plotH * x.spent_paise / max)
     const isToday = i === week.length - 1
     const col = x.spent_paise > d.safe_per_day_paise ? WARM : isToday ? GOLD : new Color("#E8C886", 0.45)
-    if (h > 0) {
-      const r = Math.min(bw / 2, 5)
-      const p = new Path(); p.addRoundedRect(new Rect(bx, plotH - h, bw, h), r, r)
-      c.addPath(p); c.setFillColor(col); c.fillPath()
-    }
+    if (h > 0) pill(c, bx, plotH - h, bw, h, col)
     c.setFont(Font.semiboldSystemFont(9)); c.setTextColor(isToday ? GOLD : FAINT); c.setTextAlignedCenter()
     c.drawTextInRect(day(x.date, "EEEEE"), new Rect(bx - 2, plotH + 2, bw + 4, 12))
   })
@@ -344,15 +341,11 @@ function cycleChart(d, width, height) {
   const gap = Math.max(2, width / n * 0.22), bw = (width - gap * (n - 1)) / n
   days.forEach((x, i) => {
     const bx = i * (bw + gap)
-    const h = Math.max(x.spent_paise > 0 ? 3 : 0, plotH * x.spent_paise / max)
+    const h = Math.max(x.spent_paise > 0 ? Math.min(bw, plotH) : 0, plotH * x.spent_paise / max)
     const isToday = i === days.length - 1
     const col = x.spent_paise > even ? WARM : isToday ? GOLD : new Color("#E8C886", 0.5)
     pill(c, bx, 0, bw, plotH, new Color("#FFFFFF", 0.05))
-    if (h > 0) {
-      const r = Math.min(bw / 2, 4)
-      const p = new Path(); p.addRoundedRect(new Rect(bx, plotH - h, bw, h), r, r)
-      c.addPath(p); c.setFillColor(col); c.fillPath()
-    }
+    if (h > 0) pill(c, bx, plotH - h, bw, h, col)
     // the date under every few bars, centred on its bar; today's in gold, with nothing crowding it
     const every = Math.max(1, Math.ceil(n / 7)), cx = bx + bw / 2, last = days.length - 1
     if (isToday || (i % every === 0 && last - i >= Math.max(2, every))) {
