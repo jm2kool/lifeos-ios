@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash",
+      "Read",
+      "Edit",
+      "Write",
+      "NotebookEdit",
+      "Glob",
+      "Grep",
+      "WebFetch",
+      "WebSearch",
+      "Agent",
+      "Monitor",
+      "Skill",
+      "mcp__claude-code-remote__*",
+      "mcp__claude-artifacts__*",
+      "mcp__Claude_Docs__*",
+      "mcp__memory__*"
+    ]
+  }
+}
