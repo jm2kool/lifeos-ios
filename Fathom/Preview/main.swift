@@ -71,7 +71,14 @@ func sheet(_ name: String) -> (Double, Double, [Recorder]) {
         if name == "point" { w.settle() }
         w.draw(b)
         return (w.size.x, w.size.y, [r])
+    // The widget's pictures, each on clear: the sub at 60 points a radius, and one per species.
+    case "sub-art": SubArt.draw(b.at(Pt(220, 180), scale: 60), 1.3); return (440, 600, [r])
+    case "sub-dim-art": SubArt.draw(b.at(Pt(220, 180), scale: 60), 1.3, .init(lamp: 0.25)); return (440, 600, [r])
     default:
+        if let s = Species.all.first(where: { $0.name.lowercased().split(whereSeparator: { !($0.isASCII && $0.isLetter) }).joined(separator: "-") == name }) {
+            SpeciesArt.draw(b.at(Pt(100, 100), scale: 50), s, 1.7)
+            return (200, 200, [r])
+        }
         fatalError("sheet?")
     }
 }

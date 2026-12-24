@@ -10,7 +10,7 @@ enum SubArt {
         /// 0 is a closed book, 1 is reading.
         var reading = 1.0
         var cone = 1.0
-        /// Small, for widgets and the Dynamic Island: no fine lines.
+        /// Small, for the launch icon and thumbnails: no fine lines.
         var simple = false
     }
 

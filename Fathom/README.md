@@ -1,0 +1,117 @@
+# Fathom
+
+A study app for iPhone. You're in a small lamplit sub over a very deep ocean: focusing sinks it (4 m a minute), and the
+blocks you put off come alive as strays that hang on to the cable and hold it up. Doing the block they live in makes them
+let go, and drops you further the more often you'd put it off.
+
+Download: https://github.com/jm2kool/lifeos-ios/releases/download/fathom-latest/Fathom.ipa
+
+## For Claude: planning with Fathom
+
+Everything is in the Supabase project `matinee` (ref `pryljjakjcswekcwxcog`), in the schema `fathom`. Use `execute_sql`.
+Changes reach the open app within a second or two, or the next time it's opened. `user_id` fills itself in.
+
+**Plan lightly.** The person using this procrastinates, and a full timetable is easy to ignore. In Lumen, the app before
+this one, 423 planned blocks led to no focus sessions.
+
+- Two to four blocks a day, 45 minutes each. Leave gaps.
+- Always take times from `free_slots`. It keeps clear of meals, the calendar and other blocks.
+- If a block slipped, don't quietly re-plan it. Its stray is waiting, and doing it late is the best-paid thing in the game.
+- Look at `session_log` before planning a week, and plan what actually happens, not what should.
+- Never add to `sessions`: only real focus counts.
+
+### Tables
+
+| Table | What it holds | You'll mostly set |
+|---|---|---|
+| `subjects` | Subjects and their colours | `name`, `color` (`#RRGGBB`) |
+| `chapters` | Chapters per subject | `subject_id`, `number`, `title`, `done_at` (null = not done) |
+| `tests` | Tests; each is a wreck on the chart | `title`, `subject_id`, `held_at`, `chapter_ids`, `done_at` |
+| `blocks` | Study blocks | `subject_id`, `chapter_id`, `test_id`, `title` (optional), `start_at`, `end_at`, `status` (`planned`, `done`, `let_go`) |
+| `block_moves` | Every move of a block, by whom, and whether it counted. Read only | |
+| `sessions` | What was really focused on, written by the app. Read only | |
+| `calendar_events` | Your copy of Google Calendar, shown as grey bands | `external_id`, `title`, `start_at`, `end_at`, `all_day` |
+| `settings` | One row: timezone, session and break length, meals, day range | |
+| `widget_keys` | A hash of the widget's key. Leave it alone | |
+
+Views to read: `agenda` (the plan, in words and local time), `session_log` (how each session went), `progress` (one line).
+
+Deleting a row only marks it (`deleted_at`), so the phone hears about it. Set `deleted_at` back to null to undo. A planned
+block over a meal is refused with an explanation.
+
+### Examples
+
+```sql
+-- How are things?
+select * from fathom.progress;
+select id, starts, subject, title, state, times_put_off from fathom.agenda
+where start_at > now() - interval '3 days' order by start_at;
+select started, subject, title, focused_minutes, times_wandered, outcome from fathom.session_log
+order by started_at desc limit 20;
+
+-- Free times in the next three days (add a third number to ask for a length other than the usual 45)
+select day, local_time, starts, fits from fathom.free_slots(current_date, current_date + 2);
+
+-- Add a block for a chapter
+insert into fathom.blocks (subject_id, chapter_id, start_at, end_at)
+select c.subject_id, c.id, '2027-01-04 10:00+05:30', '2027-01-04 10:45+05:30'
+from fathom.chapters c join fathom.subjects s on s.id = c.subject_id
+where s.name = 'Physics' and c.number = 3 and c.deleted_at is null
+returning id;
+
+-- Move one because the plan changed. This never counts against them.
+select id, start_at from fathom.move_block('<block id>', '2027-01-04 16:00+05:30');
+
+-- They asked to put it off. This counts, and the stray grows.
+select id, push_count from fathom.push_block('<block id>', '2027-01-05 10:00+05:30');
+
+-- Tick off, let go for good, or remove
+update fathom.blocks set status = 'done' where id = '<block id>';
+update fathom.blocks set status = 'let_go' where id = '<block id>';
+delete from fathom.blocks where id = '<block id>';
+
+-- A test, with what's on it
+insert into fathom.tests (subject_id, title, held_at, chapter_ids)
+select s.id, 'Physics unit test', '2027-01-15 09:30+05:30',
+       array(select id from fathom.chapters where subject_id = s.id and number between 1 and 4 and deleted_at is null)
+from fathom.subjects s where s.name = 'Physics';
+
+-- Tick off a chapter
+update fathom.chapters c set done_at = now() from fathom.subjects s
+where s.id = c.subject_id and s.name = 'Physics' and c.number = 3;
+
+-- Copy in a calendar event. Run it again with the same external_id to update it.
+insert into fathom.calendar_events (external_id, title, start_at, end_at, all_day)
+values ('<google event id>', 'Piano', '2027-01-04 17:00+05:30', '2027-01-04 18:00+05:30', false)
+on conflict (user_id, external_id) do update
+set title = excluded.title, start_at = excluded.start_at, end_at = excluded.end_at, all_day = excluded.all_day, deleted_at = null;
+
+-- One that was cancelled in Google Calendar
+delete from fathom.calendar_events where external_id = '<google event id>';
+```
+
+## The widget
+
+`Widget/fathom-widget.js` is for Scriptable, in small, medium, large, iOS 27's full page extra large, and Lock Screen
+sizes. In the app: Settings → Set up the widget. It has a key of its own that can only read what the widget draws
+(`public.fathom_widget`); making a new one switches the old one off.
+
+`node Widget/preview/render.js <folder>` draws every size in six situations without a phone, and reports text that doesn't
+fit. `Widget/preview/art.sh` redraws the pictures in `Widget/art` from the app's own art code.
+
+## Links
+
+`fathom://now`, `fathom://dive`, `fathom://dive?block=<id>`, `fathom://dip` (5 minutes), `fathom://plan`, `fathom://log`.
+Inside LiveContainer, pass them in its launch URL as `open-url=<base64>`; that's how the widget does it.
+
+## How it's built
+
+- `Core/` the rules and data, plain Swift: depth, strays, free times, dives, offline changes. Tested on Linux: `swift test`.
+- `Art/` everything drawn, in code. `Preview/` records it so it can be looked at without a Mac.
+- `App/`, `Cloud/`, `Sea/`, `Screens/` the SwiftUI app. No third-party packages and no app extensions.
+- `supabase/migrations/` the database. `supabase/tests/run.sh` runs the migrations and checks on a throwaway local Postgres.
+- `.github/workflows/fathom.yml` builds the unsigned `.ipa`, and plays through the app in a simulator, keeping pictures.
+
+The phone keeps a full copy and a list of unsent changes, so it works offline. It talks to the database through one function,
+`public.fathom_sync`, as the signed-in person, and row-level security is on for every table. Only the publishable key is in
+the app; on its own it can read nothing. Signing in is Google, with the same account as Lumen.
