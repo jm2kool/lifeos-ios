@@ -100,6 +100,7 @@ final class World {
     private var loose = 0.0, aim = 0.0, focus = 0.0, tether = 1.0, shownWords = 0.0, gap = 34.0, leaning = 0.0
     private(set) var swell = Swell()
     private var glow = Glow()
+    private var wake = Slipstream(), aura = 0.0
     private var bubbles = Bubbles()
     private var visitorCount = 0
     private var specks: [Speck] = []
@@ -301,6 +302,8 @@ final class World {
         glow.step(to: hushed ? 0 : max(charge, unbound ? (mode == .choosing ? 0.55 : mode == .diving ? 0.26 + 0.3 * long : 0) : 0), dt)
         if !calm, mode == .drifting { bubbles.trail(sub + Pt(0, -subScale * 0.4), speed: subSpeed.length, dt, &dice) }
         bubbles.step(dt, time, surface: swell.at)
+        aura += (elements - aura) * min(1, dt * 1.8)
+        wake.step(to: look[.trail], from: sub, subScale, speed: subSpeed, sinking: mode == .diving, resting: mode == .paused || mode == .adrift, dt, time, surface: swell.at, calm: calm, &dice)
 
         for (i, n) in strays.enumerated() { move(n, i, dt) }
         strays.removeAll { $0.leaving && $0.at.y < -80 }
@@ -345,6 +348,16 @@ final class World {
     }
     /// A place on the sub, wherever it's hanging.
     private func onSub(_ p: Pt) -> Pt { sub + Pt(p.x * cos(tilt) - p.y * sin(tilt), p.x * sin(tilt) + p.y * cos(tilt)) * subScale }
+    /// How strongly the elements round the sub burn. Down there it's for studying, so they keep themselves to themselves.
+    private var elements: Double {
+        switch mode {
+        case .diving: 0.5
+        case .paused, .adrift: 0.26
+        case .choosing: 0.7
+        default: 1
+        }
+    }
+
     private var lampAt: Pt { onSub(Pt(0, 1.06)) }
 
     /// Swings the lamp round to the finger, and back down when it's gone.
@@ -523,7 +536,11 @@ final class World {
         for (i, n) in strays.enumerated().reversed() { stray(b, n, i) }
         let pose = SubArt.Pose(lamp: lamp, thrust: thrust, reading: mode == .paused || mode == .adrift || mode == .arrived ? 0 : 1, cone: mode == .drifting ? 0.8 : 1, aim: aim - tilt * focus, focus: focus)
         glow.halo(b, sub, subScale, time)
+        let round = b.at(sub, scale: subScale, strength: aura), still = calm ? 2.4 : time
+        wake.draw(b, still)
+        if let k = look[.aura] { AuraArt.draw(round, k, still, front: false) }
         SubArt.draw(b.at(sub, scale: subScale, angle: tilt), time, pose, look)
+        if let k = look[.aura] { AuraArt.draw(round, k, still, front: true) }
         glow.plankton(b, size, around: sub, subScale, time, front: true)
         bubbles.draw(b)
         snow(b, near: true)
@@ -583,7 +600,7 @@ final class World {
     }
 
     private func snow(_ b: Brush, near: Bool) {
-        let deep = min(1, max(0, (shownDepth - 250) / 900))
+        let deep = min(1, max(0, (shownDepth - 250) / 900)), warm = SubDecor.lamp(look, time)
         for s in specks where (s.z > 0.82) == near {
             let p = Pt(s.x * size.x, s.y * size.y)
             guard p.y > swell.at + 16 else { continue }
@@ -591,7 +608,7 @@ final class World {
             let lit = max(max(0, 1 - d / (subScale * 4)) * lamp, min(1, beam(p) * 1.6))
             let r = 0.5 + s.z * 1.15
             let glows = s.tint < 0.12 + deep * 0.16
-            let c = glows ? RGBA(s.tint < 0.09 ? "#7CF5E0" : "#8FB8FF") : RGBA("#C9DCEB").mix(.lamp, lit * 0.8)
+            let c = glows ? RGBA(s.tint < 0.09 ? "#7CF5E0" : "#8FB8FF") : RGBA("#C9DCEB").mix(warm, lit * 0.8)
             let a = (glows ? 0.35 + 0.35 * sin(time * 1.3 + s.tint * 90) : 0.13 + s.z * 0.2) + lit * 0.5
             if rush > 0.05 {
                 b.stroke(Outline([.move(p), .line(p + Pt(0, 90 * rush * s.z))]), c.alpha(min(0.8, a)), r * 1.3, glow: true)

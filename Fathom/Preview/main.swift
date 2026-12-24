@@ -117,6 +117,26 @@ func sheet(_ name: String) -> (Double, Double, [Recorder]) {
         if name == "point" { w.settle() }
         w.draw(b)
         return (w.size.x, w.size.y, [r])
+    // Dressed up: `dress-ember-duck` is a whole sea with those on, drifting, thrown about, diving and paused. `dress-hats` is every hat in the window.
+    case "dress-hats":
+        for (i, w) in ([nil] + Ware.all.filter { $0.slot == .hat || $0.slot == .face }.map(Optional.some)).enumerated() {
+            SubArt.draw(b.at(Pt(150 + Double(i % 6) * 280, 200 + Double(i / 6) * 330), scale: 125), 1.3, .init(cone: 0), Look(w.map { [$0.key] } ?? []))
+        }
+        return (1700, 1060, [r])
+    case let n where n.hasPrefix("dress-"):
+        for i in 0..<4 {
+            let w = World()
+            w.depth = [640, 640, 1240, 1240][i]
+            w.look = Look(n.split(separator: "-").dropFirst().map(String.init))
+            w.settle()
+            if i == 1 { for k in 0..<40 { w.grab(Pt(90 + Double(k) * 5, 640 - Double(k) * 7)); w.step(1 / 60) } }
+            if i > 1 { w.mode = .diving; w.settle(); w.settle() }
+            if i == 3 { w.mode = .paused; w.settle() }
+            let before = r.ops.count
+            w.draw(b.at(Pt(Double(i) * 400, 0)))
+            FileHandle.standardError.write("\(n) \(i): \(r.ops.count - before) shapes\n".data(using: .utf8)!)
+        }
+        return (1593, 852, [r])
     // A lot to read, and a lot of strays: `crowd-310-4` is words down to 310 and four of them.
     case let n where n.hasPrefix("crowd-"):
         let w = World(), p = n.split(separator: "-").compactMap { Int($0) }
