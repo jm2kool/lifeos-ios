@@ -123,7 +123,7 @@ struct ChaptersView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(c.title.isEmpty ? "Chapter \(c.number ?? 0)" : c.title).font(.system(size: 17)).foregroundStyle(done ? Color.deep : .foam).multilineTextAlignment(.leading)
                     if let b = next { Text("\(Words.day(b.startAt)), \(Words.time(b.startAt))").font(.caption).foregroundStyle(Color.lamp) }
-                    else if done { Text(left > 0 ? "Again \(Words.again(left)), for \(Words.minutes(c.minutes))" : Voice.beenAWhile(c, at: store.now)).font(.caption).foregroundStyle(left > 0 ? Color.deep : .lamp) }
+                    else if done { Text(left > 0 ? "Again \(Words.again(left)), for \(Words.minutes(c.minutes))" : Voice.howLongAgo(c, at: store.now)).font(.caption).foregroundStyle(left > 0 ? Color.deep : .lamp) }
                     else if let n = c.number { Text("Chapter \(n)").font(.caption).foregroundStyle(Color.deep) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
@@ -136,7 +136,7 @@ struct ChaptersView: View {
                 if left > 0 {
                     Filling(full: 1 - Double(left) / Double(max(1, c.gap)), color: Color(hex: s?.color ?? "#7FD6FF")).frame(width: 44)
                 } else {
-                    Button { ship.goOver(c) } label: { Text("Once more").font(.subheadline.weight(.semibold)).foregroundStyle(Color.lamp).padding(.horizontal, 12).frame(height: 44) }
+                    Button { ship.goOver(c) } label: { Text("Once more").font(.subheadline.weight(.semibold)).foregroundStyle(Color.lamp).padding(.leading, 12).frame(height: 44).contentShape(Rectangle()) }
                         .buttonStyle(.plain).accessibilityHint("Goes over it again")
                 }
             }

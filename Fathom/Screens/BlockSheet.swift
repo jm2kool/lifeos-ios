@@ -50,7 +50,7 @@ struct BlockSheet: View {
                 Spacer()
                 Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(Color.deep)
             }
-            .padding(.horizontal, 16).frame(height: 48).contentShape(Rectangle())
+            .padding(.horizontal, 16).frame(height: 48).key(in: RoundedRectangle(cornerRadius: 18))
         }
         .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 18))
     }
@@ -73,11 +73,11 @@ struct BlockSheet: View {
                     ForEach(openings, id: \.self) { d in
                         Button { withAnimation(.snappy) { set(d) }; Feel.tick() } label: {
                             Text("\(Calendar.current.isDate(d, inSameDayAs: store.now) ? "" : Words.day(d) + " ")\(Words.time(d))").font(.subheadline.weight(.medium))
-                                .foregroundStyle(d == block.startAt ? Color.lamp : .foam).padding(.horizontal, 14).frame(height: 38)
+                                .foregroundStyle(d == block.startAt ? Color.lamp : .foam).padding(.horizontal, 14).frame(height: 38).key()
                         }
                         .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule())
                     }
-                    Button { withAnimation(.snappy) { picksTime.toggle() } } label: { Image(systemName: "clock").foregroundStyle(Color.haze).frame(width: 44, height: 38) }
+                    Button { withAnimation(.snappy) { picksTime.toggle() } } label: { Image(systemName: "clock").foregroundStyle(Color.haze).frame(width: 44, height: 38).key() }
                         .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule()).accessibilityLabel("Pick a time")
                 }
                 .padding(.horizontal, 22)
@@ -150,7 +150,7 @@ struct BlockSheet: View {
 
     private func action(_ title: String, _ symbol: String, _ color: Color, _ act: @escaping () -> Void) -> some View {
         Button(action: act) {
-            Label(title, systemImage: symbol).font(.subheadline.weight(.medium)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, minHeight: 48)
+            Label(title, systemImage: symbol).font(.subheadline.weight(.medium)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, minHeight: 48).key(in: RoundedRectangle(cornerRadius: 18))
         }
         .buttonStyle(.plain).glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 18))
     }
@@ -183,10 +183,10 @@ struct SubjectChips: View {
                     let on = chosen == s.id
                     Button { chosen = on ? nil : s.id; Feel.tick() } label: {
                         HStack(spacing: 7) {
-                            Circle().fill(Color(hex: s.color)).frame(width: 7, height: 7)
+                            Circle().fill(on ? Color.black.opacity(0.45) : Color(hex: s.color)).frame(width: 7, height: 7)
                             Text(s.name).font(.subheadline.weight(.medium)).foregroundStyle(on ? Color.black : .foam)
                         }
-                        .padding(.horizontal, 14).frame(height: 38)
+                        .padding(.horizontal, 14).frame(height: 38).key(!on)
                     }
                     .buttonStyle(.plain)
                     .glassEffect(on ? .regular.tint(Color(hex: s.color)).interactive() : .regular.interactive(), in: Capsule())
@@ -206,10 +206,18 @@ struct SheetButton: View {
 
     var body: some View {
         Button(action: act) {
-            Text(title).font(.system(size: 18, weight: .bold)).foregroundStyle(Color(hex: "#241503")).frame(maxWidth: .infinity, minHeight: 54)
+            Text(title).font(.system(size: 18, weight: .bold)).foregroundStyle(Color(hex: "#241503")).frame(maxWidth: .infinity, minHeight: 54).contentShape(Capsule())
         }
         .buttonStyle(.plain).lampGlass().opacity(on ? 1 : 0.4).padding(.horizontal, 22).padding(.bottom, 8)
         .accessibilityIdentifier("save")
+    }
+}
+
+extension View {
+    /// For anything you tap or type in on a sheet. Glass on a glass sheet can't be seen, so it gets a faint fill,
+    /// and all of it takes the tap, not just the words.
+    func key(_ filled: Bool = true, in shape: some Shape = Capsule()) -> some View {
+        background(Color.white.opacity(filled ? 0.075 : 0), in: shape).contentShape(shape)
     }
 }
 
