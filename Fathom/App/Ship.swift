@@ -33,6 +33,14 @@ final class Ship {
         var clash: Clash?
     }
     var asking: Asking?
+    /// A chapter just finished, or gone over again. Its next time is already set; this asks how hard it was.
+    struct Rating: Identifiable {
+        let id = UUID()
+        /// The chapter as it was, so the answer can be changed or taken back.
+        var before: Chapter
+        var at: Date
+    }
+    var rating: Rating?
     /// The stray you last touched, and what it said.
     private(set) var touched: Stray?
     private(set) var pointing = false
@@ -42,7 +50,11 @@ final class Ship {
     @ObservationIgnored private var forget: Task<Void, Never>?
 
     /// Choosing how deep to go, and for which subject if you picked one.
-    struct Choice: Equatable { var subject: UUID? }
+    struct Choice: Equatable {
+        var subject: UUID?
+        /// Going over something again takes as long as it needs. It starts there, and your usual length is left alone.
+        var suggested: Int?
+    }
     private(set) var choice: Choice?
     /// Where the water stands, in minutes. 0 is no limit.
     private(set) var length = 45
@@ -60,6 +72,7 @@ final class Ship {
         captain = Captain(store: s)
         courier = Courier(store: s, account: account)
         captain.planAlerts = { [weak self] in self?.planAlerts() }
+        captain.wentOver = { [weak self] in self?.finished($0) }
         captain.send = { [weak self] in await self?.courier.sync() }
         s.changed = { [weak self] in
             self?.courier.kick()
@@ -81,7 +94,9 @@ final class Ship {
         world.charge = 0
         world.drop(0.9)
         let target = subject == nil ? block ?? store.target : block
-        withAnimation(.smooth(duration: 0.7)) { captain.start(target, subject: subject, minutes: minutes) }
+        let over = subject == nil && target == nil ? store.chapter(store.again) : nil
+        let long = minutes ?? target.flatMap(store.revision) ?? over?.minutes
+        withAnimation(.smooth(duration: 0.7)) { captain.start(target, subject: subject, chapter: over, minutes: long) }
         if captain.dive?.free == true { world.unleash() }
         updateSea()
     }
@@ -90,10 +105,11 @@ final class Ship {
 
     func choose(subject: UUID? = nil) {
         guard captain.dive == nil else { return }
-        length = Length.nearest(store.settings.dialled)
+        let suggested = subject == nil ? store.goingOver : nil
+        length = suggested ?? store.settings.dialled
         world.level = length == Length.free ? nil : Length.level(length)
         world.sliding = false
-        withAnimation(.smooth(duration: 0.45)) { choice = Choice(subject: subject) }
+        withAnimation(.smooth(duration: 0.45)) { choice = Choice(subject: subject, suggested: suggested) }
         updateSea()
     }
 
@@ -116,6 +132,7 @@ final class Ship {
     func settle() {
         world.sliding = false
         world.level = length == Length.free ? nil : Length.level(length)
+        guard choice?.suggested == nil else { return }
         if length != Length.free { UserDefaults.standard.set(length, forKey: "lastLength") }
         if store.settings.dialled != length { store.update { $0.diveMinutes = length } }
     }
@@ -128,7 +145,8 @@ final class Ship {
     /// No limit, or back to the length before it.
     func toggleLimit() {
         let last = UserDefaults.standard.integer(forKey: "lastLength")
-        pick(length == Length.free ? Length.nearest(last > 0 ? last : 45) : Length.free)
+        if length != Length.free, choice?.suggested == nil { UserDefaults.standard.set(length, forKey: "lastLength") }
+        pick(length == Length.free ? choice?.suggested ?? (last > 0 ? last : 45) : Length.free)
     }
 
     private func set(_ m: Int) {
@@ -136,6 +154,54 @@ final class Ship {
         if m == Length.free { Feel.unbound() } else { Feel.tick() }
         length = m
         updateSea()
+    }
+
+    // MARK: Chapters
+
+    /// Ticked off, or gone over once more. The time to the next one starts now, then it asks how hard it was.
+    func finished(_ c: Chapter) {
+        let now = Date()
+        withAnimation(.snappy) { store.put(c.goneOver(c.effort ?? .medium, at: now)) }
+        rating = Rating(before: c, at: now)
+    }
+
+    func notDone(_ c: Chapter) {
+        withAnimation(.snappy) { store.put(c.notDone()) }
+        store.toast = .init(text: "\(c.name) isn't done any more, so it won't come back round.") { [weak self] in self?.store.put(c) }
+    }
+
+    /// Lines a chapter up to be gone over again. The Dive button does the rest.
+    func goOver(_ c: Chapter) {
+        guard captain.dive == nil || captain.dive?.phase == .resting else { return }
+        if captain.dive != nil { captain.endBreak() }
+        withAnimation(.snappy) { store.again = c.id }
+        showsSettings = false
+        rating = nil
+        place = .now
+        updateSea()
+    }
+
+    func notToday(_ c: Chapter) {
+        withAnimation(.snappy) {
+            store.again = nil
+            store.put(c.notToday(at: Date(), .current))
+        }
+        store.toast = .init(text: "\(c.name) comes back up tomorrow.") { [weak self] in self?.store.put(c) }
+    }
+
+    /// What you did with a notification about going over something again.
+    func remind(_ id: UUID, _ action: String) async {
+        store.refresh()
+        guard let c = store.chapter(id), c.doneAt != nil else { return }
+        switch action {
+        case Alerts.notToday:
+            notToday(c)
+            await courier.sync()
+        case Alerts.diveNow:
+            goOver(c)
+            dive()
+        default: goOver(c)
+        }
     }
 
     // MARK: Playing. Nice for a moment, then they send you to work.
@@ -237,8 +303,9 @@ final class Ship {
         alertsSoon = Task {
             try? await Task.sleep(for: .milliseconds(400))
             guard !Task.isCancelled else { return }
-            Alerts.plan(store.blocks.map { ($0, store.title($0)) }, diving: captain.dive?.blockId, now: Date())
+            Alerts.plan(store.blocks.map { ($0, store.title($0), store.revision($0) == nil ? nil : store.chapter($0.chapterId)) }, diving: captain.dive?.blockId, now: Date())
             Alerts.clashes(store.openClashes, now: Date())
+            Alerts.again(Revision.reminders(store.finished, blocks: store.book.blocks, schedule: store.schedule, busy: store.busy(), now: Date()), diving: captain.dive?.isUnderway == true, now: Date())
         }
     }
 

@@ -26,14 +26,18 @@ struct Dock: View {
     // MARK: Nothing going on
 
     /// At mealtimes the lamp doesn't call you to work, though diving still works.
-    private var eating: Bool { if case .meal = store.focus { store.chosen == nil } else { false } }
+    private var eating: Bool { if case .meal = store.focus { store.chosen == nil && store.again == nil } else { false } }
 
     @ViewBuilder private var idle: some View {
         // The same three buttons while you choose how deep to go, so nothing jumps.
         let choosing = ship.choice != nil
         round(choosing ? "xmark" : "calendar", choosing ? "Back" : "Plan", on: ship.place == .plan) { choosing ? ship.stopChoosing() : ship.toggle(.plan) }.glassEffectID("left", in: glass)
         if ship.place == .now {
-            DiveButton(minutes: choosing ? ship.actual : nil, lit: choosing || !eating) { choosing ? ship.go() : ship.choose() } hold: { ship.dive(subject: ship.choice?.subject, minutes: Length.free) }
+            DiveButton(minutes: choosing ? ship.actual : nil, about: store.target.map(store.title) ?? store.chapter(store.again)?.name, lit: choosing || !eating) {
+                choosing ? ship.go() : ship.choose()
+            } hold: {
+                ship.dive(subject: ship.choice?.subject, minutes: Length.free)
+            }
                 .glassEffectID("main", in: glass)
         } else {
             wide(lit: false) { ship.place = .now } label: {
@@ -59,7 +63,7 @@ struct Dock: View {
     }
 
     @ViewBuilder private var landed: some View {
-        if captain.dive?.blockId != nil {
+        if captain.dive?.blockId != nil || captain.dive?.chapterId != nil {
             wide(lit: false) { captain.finish(.more) } label: { Text("Another go").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.foam) }
                 .glassEffectID("left", in: glass)
             wide(lit: true) { captain.finish(.done) } label: { Text("Finished it").font(.system(size: 17, weight: .bold)) }

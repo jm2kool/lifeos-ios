@@ -9,7 +9,11 @@ final class Store {
     private(set) var now = Date()
     private(set) var focus = Now.open
     /// A stray you picked to do next, instead of what the plan says.
-    var chosen: UUID?
+    var chosen: UUID? { didSet { if chosen != nil { again = nil } } }
+    /// Or a finished chapter you picked to go over again.
+    var again: UUID? { didSet { if again != nil { chosen = nil } } }
+    /// Finished chapters it's time to go back over, and that the plan hasn't got.
+    private(set) var due: [Chapter] = []
     var toast: Toast?
     private(set) var clashes: [Clash] = []
     /// Clashes and answers you've already dealt with, by id.
@@ -45,7 +49,10 @@ final class Store {
     var settings: Settings { book.settings }
     var schedule: DaySchedule { DaySchedule(settings: settings) }
     /// How long a dive would be if it started now. 0 is no limit.
-    var diveMinutes: Int { schedule.diveMinutes(startingAt: now) }
+    var diveMinutes: Int { schedule.diveMinutes(startingAt: now, wanting: goingOver) }
+    /// Going over something again takes as long as it needs, whatever the dial says.
+    var goingOver: Int? { target.map(revision) ?? chapter(again)?.minutes }
+    func revision(_ b: Block) -> Int? { chapter(b.chapterId)?.doneAt == nil ? nil : max(5, Int(b.duration / 60)) }
     var subjects: [Subject] { book.subjects.filter { $0.deletedAt == nil }.sorted { ($0.sort, $0.name) < ($1.sort, $1.name) } }
     var exams: [Exam] { book.exams.filter { $0.deletedAt == nil }.sorted { $0.heldAt < $1.heldAt } }
     var blocks: [Block] { book.blocks.filter { $0.deletedAt == nil } }
@@ -54,6 +61,10 @@ final class Store {
     func chapter(_ id: UUID?) -> Chapter? { id.flatMap { i in book.chapters.first { $0.id == i } } }
     func chapters(of subject: UUID?) -> [Chapter] {
         book.chapters.filter { $0.deletedAt == nil && $0.subjectId == subject }.sorted { ($0.sort, $0.number ?? 0) < ($1.sort, $1.number ?? 0) }
+    }
+    var finished: [Chapter] {
+        let live = Set(subjects.map(\.id))
+        return book.chapters.filter { $0.deletedAt == nil && $0.doneAt != nil && live.contains($0.subjectId) }
     }
     func block(_ id: UUID?) -> Block? { id.flatMap { i in book.blocks.first { $0.id == i && $0.deletedAt == nil } } }
     func blocks(on day: Date) -> [Block] {
@@ -78,7 +89,7 @@ final class Store {
     func color(_ subject: UUID?) -> Color { Color(hex: colorHex(subject)) }
 
     /// The block the big button is for: the stray you picked, or whatever the plan says.
-    var target: Block? { block(chosen) ?? focus.block }
+    var target: Block? { block(chosen) ?? (again == nil ? focus.block : nil) }
 
     // MARK: Changing
 
@@ -144,6 +155,9 @@ final class Store {
         let found = Clash.find(inTheWay, schedule: schedule, now: date)
         if found != clashes { clashes = found }
         if let c = chosen, block(c)?.status != .planned { chosen = nil }
+        let up = Revision.due(finished, blocks: book.blocks, now: date, calendar: .current)
+        if up != due { due = up }
+        if let a = again, chapter(a)?.due(.current) == nil { again = nil }
     }
 
     private func save() {

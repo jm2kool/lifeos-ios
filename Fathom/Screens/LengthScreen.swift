@@ -62,11 +62,11 @@ struct LengthScreen: View {
 
     private var title: String {
         if let s = store.subject(ship.choice?.subject) { return s.name }
-        return store.target.map(store.title) ?? "Open water"
+        return store.target.map(store.title) ?? store.chapter(store.again)?.name ?? "Open water"
     }
 
     private var color: Color? {
-        let id = ship.choice?.subject ?? store.target?.subjectId
+        let id = ship.choice?.subject ?? store.target?.subjectId ?? store.chapter(store.again)?.subjectId
         return id == nil ? nil : store.color(id)
     }
 

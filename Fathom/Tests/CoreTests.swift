@@ -242,6 +242,72 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(now(at(10, day: 8)), .open)
     }
 
+    // MARK: going over it again
+
+    private func chapter(_ title: String = "Refraction", done: Date? = nil, _ e: Effort = .medium) -> Chapter {
+        let c = Chapter(subjectId: UUID(), number: 4, title: title)
+        return done.map { c.goneOver(e, at: $0) } ?? c
+    }
+
+    func testTheHarderItWasTheSoonerAndLongerTheNextOne() {
+        let first = Effort.allCases.map { chapter(done: at(17), $0) }
+        XCTAssertEqual(first.map(\.gap), [7, 4, 2])
+        XCTAssertEqual(first.map(\.minutes), [15, 25, 40])
+        XCTAssertEqual(first.map { $0.due(cal) }, [at(0, day: 7), at(0, day: 4), at(0, day: 2)])
+
+        func gaps(_ e: Effort...) -> [Int] {
+            var c = chapter(), out: [Int] = []
+            for (i, x) in e.enumerated() { c = c.goneOver(x, at: at(17, day: i * 100)); out.append(c.gap) }
+            return out
+        }
+        XCTAssertEqual(gaps(.medium, .medium, .medium, .medium, .medium, .medium, .medium), [4, 7, 12, 20, 35, 60, 60])
+        XCTAssertEqual(gaps(.easy, .easy, .easy, .easy), [7, 20, 60, 60])
+        XCTAssertEqual(gaps(.medium, .medium, .hard, .hard, .hard, .hard), [4, 7, 4, 2, 2, 2], "hard brings it back sooner")
+    }
+
+    func testTheTimerRunsFromTheLastTimeAndTheFirstTickStays() {
+        let c = chapter(done: at(23, 40), .medium), again = c.goneOver(.easy, at: at(16, day: 4))
+        XCTAssertEqual(c.daysLeft(at: at(0, 5, day: 1), cal), 3, "days, not hours")
+        XCTAssertEqual(c.daysLeft(at: at(9, day: 4), cal), 0)
+        XCTAssertEqual(again.doneAt, at(23, 40))
+        XCTAssertEqual(again.due(cal), at(0, day: 4 + 12))
+        XCTAssertEqual(again.daysSince(at: at(10, day: 9), cal), 5)
+        XCTAssertNil(again.notDone().due(cal))
+        XCTAssertEqual(again.notDone(), Chapter(id: c.id, subjectId: c.subjectId, number: 4, title: "Refraction"), "a clean start if it's ticked again")
+        XCTAssertNil(chapter().due(cal), "nothing to go over until it's done")
+        var elsewhere = chapter()
+        elsewhere.doneAt = at(12)
+        XCTAssertEqual(elsewhere.due(cal), at(0, day: 4), "ticked off by Claude, so it counts as medium")
+        XCTAssertEqual(elsewhere.goneOver(.medium, at: at(12, day: 4)).gap, 7)
+    }
+
+    func testWhatIsDueAndInWhatOrder() {
+        let old = chapter("Lenses", done: at(17, day: -9), .medium), newer = chapter("Machines", done: at(17, day: -5), .medium), hard = chapter("Force", done: at(17, day: -2), .hard)
+        let fresh = chapter("Spectrum", done: at(17, day: -1), .hard), open = chapter("Calorimetry")
+        let all = [fresh, newer, open, old, hard]
+        func due(_ b: [Block], day d: Int = 0) -> [String] { Revision.due(all, blocks: b, now: at(9, day: d), calendar: cal).map(\.title) }
+        XCTAssertEqual(due([]), ["Force", "Lenses", "Machines"], "hardest first, then the longest wait")
+        var b = block(18); b.chapterId = hard.id
+        XCTAssertEqual(due([b]), ["Lenses", "Machines"], "the plan has that one")
+        b.status = .done
+        XCTAssertEqual(due([b]).count, 3)
+        XCTAssertEqual(due([], day: 1).count, 4)
+        XCTAssertEqual(hard.notToday(at: at(9), cal).daysLeft(at: at(9), cal), 1)
+        XCTAssertEqual(old.notToday(at: at(9), cal).daysLeft(at: at(9), cal), 1, "however late it was")
+    }
+
+    func testRemindersComeOnceADayWhenThereIsRoom() {
+        let plan = DaySchedule(settings: Settings(), calendar: cal)
+        let a = chapter("Force", done: at(17, day: -2), .hard), b = chapter("Lenses", done: at(17, day: -2), .medium)
+        func up(_ busy: [Span] = [], now: Date, _ blocks: [Block] = []) -> [Revision.Reminder] { Revision.reminders([a, b], blocks: blocks, schedule: plan, busy: busy, now: now) }
+        let quiet = up(now: at(9))
+        XCTAssertEqual(quiet.map(\.at), [at(16), at(16, day: 1), at(16, day: 2), at(16, day: 3), at(16, day: 4)])
+        XCTAssertEqual(quiet.map { $0.chapters.map(\.title) }, [["Force"], ["Force"], ["Force", "Lenses"], ["Lenses"], ["Lenses"]], "three days each, then it stops asking")
+        XCTAssertEqual(up([Span(start: at(15), end: at(17, 20))], now: at(9)).first?.at, at(17, 30))
+        XCTAssertEqual(up([Span(start: at(15), end: at(23))], now: at(9)).first?.at, at(16, day: 1), "no room, no reminder")
+        XCTAssertEqual(up(now: at(16, 5)).first?.at, at(16, day: 1), "today's has been")
+    }
+
     // MARK: the logbook
 
     func testSightingsAreSteadyAndNewFacesComeFirst() {

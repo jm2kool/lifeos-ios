@@ -88,6 +88,9 @@ private struct Briefing: View {
             if let s = store.sea.strays.first(where: { $0.id == id }) { return Lines(label: s.name, title: store.title(b), detail: "\(Voice.stray(s)) Do it and you drop \(s.lift + Rules.plunge(pushes: s.stage)) m.", color: subject) }
             return Lines(label: when(b), title: store.title(b), detail: context(b), color: subject)
         }
+        if let c = store.chapter(store.again) {
+            return Lines(label: "Once more", title: c.name, detail: "\(Voice.beenAWhile(c, at: store.now)). \(Voice.howLong(c))", color: store.color(c.subjectId))
+        }
         switch store.focus {
         case .current(let b): return Lines(label: "Now · until \(Words.time(b.endAt))", title: store.title(b), detail: context(b), color: store.color(b.subjectId))
         case .meal(let m, _): return Lines(label: "\(m.name) · until \(Words.time(m.span.end))", title: "Eat something.", detail: "The sea keeps. Nothing's timed right now.", color: nil)
@@ -111,6 +114,10 @@ private struct Briefing: View {
         if let s = store.subject(b.subjectId), s.name != store.title(b) { bits.append(s.name) }
         if let n = store.chapter(b.chapterId)?.number, store.chapter(b.chapterId)?.title == store.title(b) { bits.append("Chapter \(n)") }
         if let t = store.exams.first(where: { $0.id == b.testId }) { bits.append("for \(t.title)") }
+        if store.revision(b) != nil, let c = store.chapter(b.chapterId) {
+            let n = c.daysSince(at: store.now, .current)
+            bits.append(n < 1 ? "going over it again" : "\(n == 1 ? "a day" : "\(n) days") since last time")
+        }
         if b.pushCount > 0 { bits.append(Words.pushes(b.pushCount)) }
         return bits.isEmpty ? nil : bits.joined(separator: " · ")
     }
@@ -125,6 +132,11 @@ private struct Below: View {
         Group {
             if let s = ship.spotted {
                 lines("Just passing", s.name, Color(hex: s.color))
+            } else if let c = store.chapter(store.again) {
+                HStack(spacing: 8) {
+                    if (c.daysLeft(at: store.now, .current) ?? 1) <= 0 { chip("Not today") { ship.notToday(c) } }
+                    chip("Something else") { withAnimation(.snappy) { store.again = nil } }
+                }
             } else if store.target == nil, !store.subjects.isEmpty {
                 SubjectPicker()
             } else if let b = next {
@@ -132,6 +144,13 @@ private struct Below: View {
             }
         }
         .transition(.opacity)
+    }
+
+    private func chip(_ name: String, _ act: @escaping () -> Void) -> some View {
+        Button { Feel.tick(); act() } label: {
+            Text(name).font(.subheadline.weight(.medium)).foregroundStyle(Color.foam).padding(.horizontal, 15).frame(height: 44).contentShape(Capsule())
+        }
+        .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule())
     }
 
     private func lines(_ label: String, _ text: String, _ color: Color) -> some View {

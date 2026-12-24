@@ -64,8 +64,9 @@ struct TestsView: View {
     }
 }
 
-/// Every chapter, by subject. Tap to tick, press the plus to plan it.
+/// Every chapter, by subject. Tap to tick, press the plus to plan it. A finished one counts down to going over it again.
 struct ChaptersView: View {
+    @Environment(Ship.self) private var ship
     @Environment(Store.self) private var store
     var plan: (UUID?, UUID?) -> Void
     var edit: (Chapter) -> Void
@@ -107,23 +108,22 @@ struct ChaptersView: View {
     }
 
     private func row(_ c: Chapter, _ s: Subject?) -> some View {
-        let done = c.doneAt != nil
+        let done = c.doneAt != nil, left = c.daysLeft(at: store.now, .current) ?? 0
         let next = store.blocks.filter { $0.chapterId == c.id && $0.status == .planned && $0.endAt > store.now }.min { $0.startAt < $1.startAt }
         return HStack(spacing: 14) {
             Button {
-                var x = c
-                x.doneAt = done ? nil : Date()
-                withAnimation(.snappy) { store.put(x) }
                 Feel.tap(done ? 0.4 : 0.9)
+                if done { ship.notDone(c) } else { ship.finished(c) }
             } label: {
                 Image(systemName: done ? "checkmark.circle.fill" : "circle").font(.system(size: 24, weight: .light)).foregroundStyle(done ? Color(hex: s?.color ?? "#7FD6FF") : .deep)
                     .contentTransition(.symbolEffect(.replace)).frame(width: 44, height: 52)
             }
-            .buttonStyle(.plain).accessibilityLabel(done ? "Done" : "Not done").padding(.leading, -10)
+            .buttonStyle(.plain).accessibilityLabel(done ? "Done" : "Not done").accessibilityIdentifier("tick-\(c.name)").padding(.leading, -10)
             Button { edit(c) } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(c.title.isEmpty ? "Chapter \(c.number ?? 0)" : c.title).font(.system(size: 17)).foregroundStyle(done ? Color.deep : .foam).multilineTextAlignment(.leading)
                     if let b = next { Text("\(Words.day(b.startAt)), \(Words.time(b.startAt))").font(.caption).foregroundStyle(Color.lamp) }
+                    else if done { Text(left > 0 ? "Again \(Words.again(left)), for \(Words.minutes(c.minutes))" : Voice.beenAWhile(c, at: store.now)).font(.caption).foregroundStyle(left > 0 ? Color.deep : .lamp) }
                     else if let n = c.number { Text("Chapter \(n)").font(.caption).foregroundStyle(Color.deep) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
@@ -132,6 +132,13 @@ struct ChaptersView: View {
             if !done, next == nil {
                 Button { plan(c.subjectId, c.id) } label: { Image(systemName: "plus").font(.system(size: 15, weight: .medium)).foregroundStyle(Color.haze).frame(width: 44, height: 44) }
                     .buttonStyle(.plain).accessibilityLabel("Plan a block for this")
+            } else if done, next == nil {
+                if left > 0 {
+                    Filling(full: 1 - Double(left) / Double(max(1, c.gap)), color: Color(hex: s?.color ?? "#7FD6FF")).frame(width: 44)
+                } else {
+                    Button { ship.goOver(c) } label: { Text("Once more").font(.subheadline.weight(.semibold)).foregroundStyle(Color.lamp).padding(.horizontal, 12).frame(height: 44) }
+                        .buttonStyle(.plain).accessibilityHint("Goes over it again")
+                }
             }
         }
         .overlay(alignment: .bottom) { Rectangle().fill(Color.white.opacity(0.06)).frame(height: 0.5).padding(.leading, 48) }

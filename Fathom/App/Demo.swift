@@ -50,6 +50,11 @@ enum Demo {
                 block(4, 2, 0, now.addingTimeInterval(12_600)), block(5, 0, 4, now.addingTimeInterval(86_400), pushes: 0), block(6, 4, 0, now.addingTimeInterval(90_000)),
                 block(7, 0, 5, now.addingTimeInterval(2 * 86_400)), block(8, 2, 1, now.addingTimeInterval(4 * 86_400), pushes: 3),
             ]
+            if env["FATHOM_AGAIN"] != nil {
+                // Finished four days ago, so it's time to go over it again.
+                b.chapters[0] = b.chapters[0].goneOver(.medium, at: now.addingTimeInterval(-4 * 86_400))
+                b.chapters[0].gapDays = 4
+            }
             b.events = [CalendarEvent(id: id(80), title: "Tuition", startAt: now.addingTimeInterval(8400), endAt: now.addingTimeInterval(11_400))]
             b.sessions = (0..<14).map { i in
                 let start = now.addingTimeInterval(Double(i - 14) * 43_000 - 20_000)

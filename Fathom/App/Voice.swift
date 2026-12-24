@@ -33,6 +33,23 @@ enum Voice {
         return "\(how.prefix(1).uppercased())\(how.dropFirst()). \(s.holding ? "Pulling you up \(s.lift) m." : "Along for the ride.")"
     }
 
+    static func name(_ e: Effort) -> String { switch e { case .easy: "Easy"; case .medium: "Medium"; case .hard: "Hard" } }
+
+    static func beenAWhile(_ c: Chapter, at now: Date) -> String {
+        let n = c.daysSince(at: now, .current)
+        return n < 1 ? "\(c.name), once more" : "It's been \(n == 1 ? "a day" : "\(n) days") since \(c.name)"
+    }
+
+    static func onceMore(_ c: Chapter) -> String { "Want to go over it again? \(howLong(c))" }
+
+    static func howLong(_ c: Chapter) -> String {
+        switch c.effort ?? .medium {
+        case .easy: "Easy last time, so \(c.minutes) min is plenty."
+        case .medium: "\(c.minutes) min should do it."
+        case .hard: "It was hard last time, so it gets \(c.minutes) min."
+        }
+    }
+
     static func pointing(_ s: Stray) -> String { "\(s.name) is pointing at something." }
 
     static func arrived(_ l: Captain.Landing) -> String {

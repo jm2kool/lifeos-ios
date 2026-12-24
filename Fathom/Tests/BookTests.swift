@@ -57,6 +57,32 @@ final class BookTests: XCTestCase {
         XCTAssertEqual(other.blocks.first?.startAt, pushed.startAt)
     }
 
+    func testHowHardAChapterWasTravelsAndCanBeTakenBack() throws {
+        let server = Server()
+        var phone = Book()
+        let c = Chapter(subjectId: UUID(), number: 4, title: "Refraction")
+        phone.put(c)
+        phone.put(c.goneOver(.hard, at: t))
+        XCTAssertEqual(sync(&phone, server), [])
+        let row = server.rows["chapters"]![c.id.uuidString.lowercased()]!
+        XCTAssertEqual(row["effort"] as? String, "hard")
+        XCTAssertEqual(row["gap_days"] as? Int, 2)
+        XCTAssertEqual(row["revise_minutes"] as? Int, 40)
+        phone.put(phone.chapters[0].notDone())
+        XCTAssertEqual(Set((phone.outbox[0]["fields"] as! [String: Any]).keys), ["done_at", "effort", "revised_at", "gap_days", "revise_minutes"])
+        XCTAssertEqual(sync(&phone, server), [])
+        XCTAssertEqual(phone.chapters, [c])
+    }
+
+    /// Chapters saved on the phone by the version before this one have none of the new columns.
+    func testChaptersSavedByAnOlderVersionStillOpen() throws {
+        let id = UUID().uuidString, subject = UUID().uuidString
+        let old: [String: Any] = ["rows": ["chapters": [["id": id, "subject_id": subject, "title": "Refraction", "sort": 0, "number": 4, "done_at": "2030-01-07T12:00:00.000Z"]]], "pending": [Any](), "cursor": 7]
+        let book = try Book(data: JSONSerialization.data(withJSONObject: old))
+        XCTAssertEqual(book.chapters.first?.title, "Refraction")
+        XCTAssertEqual(book.chapters.first?.gap, 4)
+    }
+
     func testAskingClaudeAndHearingBack() throws {
         let server = Server()
         var phone = Book()

@@ -5,6 +5,7 @@ struct DiveButton: View {
     @Environment(Ship.self) private var ship
     /// Nil until you've been asked. 0 is no limit.
     var minutes: Int?
+    var about: String?
     var lit: Bool
     var tap: () -> Void
     var hold: () -> Void
@@ -43,7 +44,7 @@ struct DiveButton: View {
             .accessibilityElement()
             .accessibilityLabel(minutes.map { $0 == 0 ? "Dive, no limit" : "Dive, \($0) minutes" } ?? "Dive")
             .accessibilityAddTraits(.isButton)
-            .accessibilityHint(minutes == nil ? "Asks how deep. Hold for no limit." : "Starts the dive")
+            .accessibilityHint((minutes == nil ? "Asks how deep" : "Starts the dive") + (about.map { ", for \($0)" } ?? ""))
             .accessibilityAction { tap() }
             .accessibilityAction(named: "Dive with no limit") { hold() }
             .accessibilityIdentifier(minutes == nil ? "dive" : "go")

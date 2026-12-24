@@ -58,7 +58,7 @@ struct DaySchedule {
 
     func nextMeal(after now: Date) -> MealSpan? { meals(on: now).first { $0.span.start > now } }
 
-    /// How long a dive would be: what you asked for, or what the dial says. 0 is no limit. One that would run into a
+    /// How long a dive would be: what you asked for, or the length you last chose. 0 is no limit. One that would run into a
     /// meal comes up in time for it. Starting during a meal is allowed: it's your lunch.
     func diveMinutes(startingAt now: Date, wanting: Int? = nil) -> Int {
         let wanted = wanting ?? settings.dialled

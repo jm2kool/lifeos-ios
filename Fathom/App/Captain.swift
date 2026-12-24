@@ -26,6 +26,8 @@ final class Captain {
 
     @ObservationIgnored let store: Store
     @ObservationIgnored var planAlerts: (() -> Void)?
+    /// A finished chapter was gone over again.
+    @ObservationIgnored var wentOver: ((Chapter) -> Void)?
     /// Sends what's waiting, so the widget hears about it even while the app is in the background.
     @ObservationIgnored var send: (() async -> Void)?
     @ObservationIgnored private var ticking: Task<Void, Never>?
@@ -49,15 +51,15 @@ final class Captain {
 
     // MARK: Going down
 
-    /// `minutes` goes over the dial for this one dive. 0 is no limit.
-    func start(_ block: Block? = nil, subject: UUID? = nil, minutes: Int? = nil) {
+    /// `minutes` is just for this one dive. 0 is no limit.
+    func start(_ block: Block? = nil, subject: UUID? = nil, chapter: Chapter? = nil, minutes: Int? = nil) {
         guard dive == nil || dive?.phase == .resting else { return }
         let date = Date()
-        let title = block.map(store.title) ?? store.subject(subject)?.name ?? "Open water"
+        let title = block.map(store.title) ?? chapter?.name ?? store.subject(subject)?.name ?? "Open water"
         let stage = block.map { Strays.stage(of: $0, at: date) } ?? 0
         landing = nil
         welcomeBack = nil
-        change(Dive(block: block, title: title, subjectId: subject, startedAt: date,
+        change(Dive(block: block, title: title, subjectId: subject ?? chapter?.subjectId, chapterId: chapter?.id, startedAt: date,
                     plannedMinutes: store.schedule.diveMinutes(startingAt: date, wanting: minutes.map { max(0, min(240, $0)) }), strayPushes: stage, fromDepth: store.sea.depth))
         Feel.dive()
         run()
@@ -121,9 +123,11 @@ final class Captain {
             }
         }
         store.chosen = nil
+        store.again = nil
         edit { $0.rest(from: date) }
         planAlerts?()
         Feel.tap()
+        if outcome == .done, let c = store.chapter(d.chapterId), c.doneAt != nil { wentOver?(c) }
     }
 
     func endBreak() {
