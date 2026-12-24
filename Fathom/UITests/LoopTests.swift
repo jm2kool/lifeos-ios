@@ -330,6 +330,27 @@ final class LoopTests: XCTestCase {
         sleep(5); snap("75-heard")
     }
 
+    /// Aboard: up the ladder to the shop and the wardrobe, and down to the aquarium.
+    func testTheDecks() {
+        for deck in ["0", "2"] {
+            let app = launch(["FATHOM_RICH": "1", "FATHOM_DECK": deck])
+            XCTAssertTrue(app.buttons["dive"].waitForExistence(timeout: 20))
+            allowAlerts()
+            sleep(2); snap("12\(deck)-outside")
+            app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            XCTAssertTrue(app.buttons["ashore"].waitForExistence(timeout: 6), "tapping the sub goes aboard")
+            sleep(4); snap("12\(deck)-climbing")
+            sleep(12); snap("12\(deck)-there")
+            app.terminate()
+        }
+        for screen in ["shop", "wardrobe"] {
+            let app = launch(["FATHOM_RICH": "1", "FATHOM_OPEN": screen])
+            sleep(4); snap("13-\(screen)")
+            app.swipeUp(); sleep(1); snap("13-\(screen)-lower")
+            app.terminate()
+        }
+    }
+
     private func slide(_ water: XCUIElement, from: Double, to: Double) {
         water.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
             .press(forDuration: 0.1, thenDragTo: water.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)), withVelocity: .slow, thenHoldForDuration: 0.2)

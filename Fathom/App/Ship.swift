@@ -10,7 +10,10 @@ final class Ship {
             for k in ["dive", "dayScale", "clashesTold"] { UserDefaults.standard.removeObject(forKey: k) }
             let store = Store(file: nil)
             Demo.fill(store)
-            return Ship(store: store)
+            let ship = Ship(store: store), open = ProcessInfo.processInfo.environment["FATHOM_OPEN"]
+            ship.showsShop = open == "shop"
+            ship.showsWardrobe = open == "wardrobe"
+            return ship
         }
         #endif
         return Ship()

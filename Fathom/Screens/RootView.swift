@@ -41,7 +41,7 @@ struct RootView: View {
         .sheet(isPresented: $ship.showsRewards) { RewardsScreen().presentationDetents([.large]).presentationDragIndicator(.visible) }
         .sheet(isPresented: $ship.showsAir) { AirSheet() }
         .sheet(isPresented: $ship.showsShop) { ShopScreen() }
-        .sheet(isPresented: $ship.showsWardrobe) { WardrobeScreen() }
+        .sheet(isPresented: $ship.showsWardrobe) { WardrobeScreen { ship.showsShop = true } }
         .fullScreenCover(isPresented: $ship.showsYear) { YearScreen() }
         .fullScreenCover(item: $ship.exploring) { WreckScreen(exam: $0) }
         .fullScreenCover(item: $ship.partying) { PartyScreen(exam: $0) }

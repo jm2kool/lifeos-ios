@@ -23,6 +23,9 @@ extension Ship {
             try? await Task.sleep(for: .seconds(long))
             guard !Task.isCancelled, let self, self.aboard, self.hatch.to == 1 else { return }
             self.within = true
+            #if DEBUG
+            if Demo.on, let d = Int(ProcessInfo.processInfo.environment["FATHOM_DECK"] ?? "") { self.cabin.climb(to: d) }
+            #endif
         }
     }
 
