@@ -229,7 +229,7 @@ struct DaysView: View {
                 Feel.tick()
                 withAnimation(.smooth(duration: 0.45)) { zoom = 0; jump() }
             } label: {
-                Label("Fit", systemImage: "arrow.down.and.line.horizontal.and.arrow.up").font(.footnote.weight(.semibold)).foregroundStyle(Color.foam).padding(.horizontal, 14).frame(height: 36)
+                Label("Fit", systemImage: "arrow.down.and.line.horizontal.and.arrow.up").font(.footnote.weight(.semibold)).foregroundStyle(Color.foam).padding(.horizontal, 14).frame(height: 36).contentShape(Capsule())
             }
             .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule())
             .padding(.trailing, 16).padding(.bottom, 12)
