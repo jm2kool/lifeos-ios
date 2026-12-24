@@ -423,7 +423,9 @@ func sheet(_ name: String) -> (Double, Double, [Recorder]) {
         if x == nil { c.size = Pt(CabinDecks.spans[d].upperBound - CabinDecks.spans[d].lowerBound, 852); wait(4) }
         if let x { c.go(to: Pt(x, 706)); wait(12) }
         if n.hasSuffix("climb") { c.climb(to: d == 1 ? 0 : 1); wait(3.6) }
-        if n.contains("on") { for g in Gadget.on(d, c.bought) where !g.built && g.move == .touch && abs(g.at.x - (x ?? g.at.x)) < 190 { c.use(g.key); wait(1.6) } }
+        // `-use-rocker` is you, on it.
+        if p.contains("use"), let k = p.last { c.use(k); wait(3) }
+        if p.contains("on") { for g in Gadget.on(d, c.bought) where !g.built && g.move == .touch && abs(g.at.x - (x ?? g.at.x)) < 190 { c.use(g.key); wait(1.6) } }
         c.draw(b)
         return (c.size.x, c.size.y, [r])
     // A break in the aquarium: `rest-nap`, or all of them side by side.

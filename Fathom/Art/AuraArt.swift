@@ -179,7 +179,7 @@ enum AuraArt {
     private static func aurora(_ b: Brush, _ t: Double, _ front: Bool) {
         // Curtains hung on a ring round the sub. The near side is short, so you can see in.
         for band in 0..<(front ? 1 : 2) {
-            let g = Double(band), rx = 1.75 + 0.4 * g, ry = 0.42 + 0.1 * g, n = front ? 12 : 18 - 4 * band, from = front ? 0 : Double.pi
+            let g = Double(band), rx = 1.75 + 0.4 * g, ry = 0.42 + 0.1 * g, n = front ? 20 : 30 - 6 * band, from = front ? 0 : Double.pi
             func foot(_ j: Int) -> Pt {
                 let a = from + .pi * Double(j) / Double(n)
                 return Pt(cos(a) * (rx + 0.1 * sin(a * 5 + t * 0.6 + g)), sin(a) * ry + 0.62 - 0.2 * g + 0.1 * sin(a * 4 - t * 0.7 + g * 2))
@@ -190,7 +190,10 @@ enum AuraArt {
                 let u = (Double(j) + 0.5) / Double(n), p = foot(j), q = foot(j + 1), up = high(j), next = high(j + 1), mid = (p + q) * 0.5
                 let k = (front ? 0.36 : 0.74) * pow(sin(.pi * u), 0.7) * (0.74 + 0.26 * sin(u * 10 - t * 1.3 + g))
                 let c = sky[band].mix(sky[band + 1], u), d = sky[2].mix(sky[3], u)
-                b.fill(.polygon([p, q, q + next, p + up]), .linear([Stop(c.alpha(0), 0), Stop(c.alpha(k * 0.6), 0.12), Stop(c.alpha(k), 0.25), Stop(d.alpha(k * 0.4), 0.58), Stop(d.alpha(0), 1)], from: mid, to: mid + (up + next) * 0.48), glow: true)
+                // The colours lie along the hem, or every strip would start at a different height.
+                let along = q - p, tall = (up + next) * 0.48, long = max(0.0001, along.x * along.x + along.y * along.y)
+                let slip = (tall.x * along.x + tall.y * along.y) / long, top = tall - along * slip
+                b.fill(.polygon([p, q, q + next, p + up]), .linear([Stop(c.alpha(0), 0), Stop(c.alpha(k * 0.6), 0.12), Stop(c.alpha(k), 0.25), Stop(d.alpha(k * 0.4), 0.58), Stop(d.alpha(0), 1)], from: mid, to: mid + top), glow: true)
             }
         }
     }
