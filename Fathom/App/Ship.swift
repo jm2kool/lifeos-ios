@@ -38,6 +38,20 @@ final class Ship {
     var debriefing: Exam?
     var showsRewards = false
     var showsAir = false
+    var showsYear = false
+    /// Inside the sub, walking about. Only while no dive or break is on.
+    var aboard = false
+    /// A test's wreck being explored.
+    var exploring: Exam?
+    /// The last test is over: this is the one it was.
+    var partying: Exam?
+    /// Someone to breathe with for a minute.
+    struct Calm: Identifiable {
+        let id = UUID()
+        var creature: CreatureView.Kind
+        var name: String
+    }
+    var calming: Calm?
     /// A chapter just gone over again. Its next time is already set; this asks how hard it was.
     struct Rating: Identifiable {
         let id = UUID()
@@ -109,6 +123,7 @@ final class Ship {
         showsSettings = false
         showsRewards = false
         showsAir = false
+        aboard = false
         touched = nil
         choice = nil
         world.charge = 0

@@ -52,6 +52,8 @@ final class World {
     var sliding = false
     /// No limit: the line lets go.
     var unbound = false
+    /// Going aboard: 0 is out in the sea, 1 is right up against the window. Drawn as the sea coming closer round the sub.
+    var boarding = 0.0
     /// The Dive button is being held, 0 to 1.
     var charge = 0.0
     /// The words on the first screen reach down to here. The line starts below them.
@@ -317,7 +319,15 @@ final class World {
         return (w[i - 1].1.mix(w[i].1, k), w[i - 1].2.mix(w[i].2, k))
     }
 
-    func draw(_ b: Brush) {
+    private func closer(_ b: Brush) -> Brush {
+        let e = max(0, min(1, boarding))
+        guard e > 0 else { return b }
+        let k = 1 + 0.4 * e + 8 * e * e, to = sub + (Pt(size.x / 2, size.y / 2) - sub) * e
+        return b.at(to - sub * k, scale: k)
+    }
+
+    func draw(_ plain: Brush) {
+        let b = closer(plain)
         let W = size.x, H = size.y
         let (top, mid) = shade()
         let sun = 0.32 + 0.68 * daylight

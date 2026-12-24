@@ -9,11 +9,26 @@ struct Sea: Equatable, Sendable {
     var lift = 0
     var strays: [Stray] = []
     var log: [Entry] = []
+    /// Strays whose blocks you did in the end. They stayed. The newest first.
+    var pets: [Pet] = []
+    /// Every kind of animal met so far, in the order you met them.
+    var met: [Species] = []
     var minutesToday = 0
     var minutesThisWeek = 0
 
     var depth: Int { max(0, reached - lift) }
     var zone: Zone { Zone.at(depth) }
+
+    /// A stray that's yours now, hat and all.
+    struct Pet: Identifiable, Equatable, Sendable {
+        var id: UUID
+        var stage: Int
+        var subjectId: UUID?
+        /// The dive that won it over.
+        var title: String
+        var since: Date
+        var name: String { Strays.name(for: id) }
+    }
 
     /// One dive in the logbook, and whoever turned up.
     struct Entry: Identifiable, Equatable, Sendable {
@@ -39,7 +54,12 @@ struct Sea: Equatable, Sendable {
                 e.sighting = s
                 e.firstSighting = seen.insert(s.name).inserted
             }
-            if d.strayPushes > 0, d.outcome == .done { e.tamed = d.blockId }
+            if e.firstSighting, let s = e.sighting { sea.met.append(s) }
+            if d.strayPushes > 0, d.outcome == .done, let id = d.blockId {
+                e.tamed = id
+                sea.pets.removeAll { $0.id == id }
+                sea.pets.insert(Pet(id: id, stage: max(1, min(3, d.strayPushes)), subjectId: d.subjectId, title: d.title, since: d.endedAt), at: 0)
+            }
             sea.log.append(e)
         }
         let last = dives.last { $0.focusedSeconds >= Rules.shakesThemOff }?.endedAt

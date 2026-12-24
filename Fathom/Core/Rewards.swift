@@ -28,6 +28,8 @@ struct Prize: SyncRow {
     /// Which one this is, counting from the very first: `Rewards.step` of focus for each.
     var mark: Int
     var title = ""
+    /// The other thing in a mystery chest, until you've picked one of the two. The one you pick becomes the title.
+    var other: String?
     var size = RewardSize.nice
     /// The dive that reached it.
     var sessionId: UUID?

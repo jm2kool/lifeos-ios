@@ -25,8 +25,9 @@ struct RootView: View {
                 }
             }
             .transition(.opacity)
+            if ship.aboard, captain.dive == nil { CabinScreen().ignoresSafeArea().zIndex(1) }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { Dock().padding(.horizontal, 16).padding(.bottom, 6) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if !ship.aboard || captain.dive != nil { Dock().padding(.horizontal, 16).padding(.bottom, 6) } }
         .overlay(alignment: .top) { ToastView() }
         .animation(calm ? .easeInOut(duration: 0.25) : .smooth(duration: 0.55), value: ship.place)
         .animation(.smooth(duration: 0.6), value: captain.dive?.phase)
@@ -35,6 +36,10 @@ struct RootView: View {
         .sheet(item: $ship.debriefing) { DebriefSheet(exam: $0) }
         .sheet(isPresented: $ship.showsRewards) { RewardsScreen().presentationDetents([.large]).presentationDragIndicator(.visible) }
         .sheet(isPresented: $ship.showsAir) { AirSheet() }
+        .fullScreenCover(isPresented: $ship.showsYear) { YearScreen() }
+        .fullScreenCover(item: $ship.exploring) { WreckScreen(exam: $0) }
+        .fullScreenCover(item: $ship.partying) { PartyScreen(exam: $0) }
+        .fullScreenCover(item: $ship.calming) { BreatheScreen(calm: $0) }
         .fullScreenCover(item: $ship.rating) { DepthScreen(rating: $0) }
         .onChange(of: captain.landing) { _, l in if let l { ship.landed(l) } }
         .onChange(of: captain.dive?.phase) { ship.updateSea() }

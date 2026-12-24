@@ -58,6 +58,8 @@ struct Exam: SyncRow {
     var doneAt: Date?
     /// When you said how it went.
     var debriefedAt: Date?
+    /// What's in the bag already, the night before. See `Settings.pack`.
+    var packed: [String]?
     var deletedAt: Date?
 
     func isOver(at now: Date) -> Bool { doneAt != nil || heldAt <= now }
@@ -169,6 +171,41 @@ struct Ask: SyncRow {
     var deletedAt: Date?
 }
 
+/// A line you wrote to yourself. A thought is parked mid-dive and waits for the landing. A bottle is written on landing and
+/// floats up the next time you dive on that subject.
+struct Note: SyncRow {
+    static let table = "notes"
+    static var shelf: WritableKeyPath<Book, [Self]> { \.notes }
+    enum Kind: String, Codable, Sendable { case thought, bottle }
+
+    var id = UUID()
+    var kind = Kind.thought
+    var text = ""
+    var subjectId: UUID?
+    /// The dive it was written on.
+    var sessionId: UUID?
+    var at = Date()
+    /// Dealt with, or read.
+    var seenAt: Date?
+    var deletedAt: Date?
+}
+
+/// Something found: a treasure in the sub, a keepsake from a test's wreck, or the party after the last test.
+struct Find: SyncRow {
+    static let table = "finds"
+    static var shelf: WritableKeyPath<Book, [Self]> { \.finds }
+    enum Kind: String, Codable, Sendable { case treasure, keepsake, party }
+
+    var id = UUID()
+    var kind = Kind.treasure
+    /// Which `Thing`. For a party, just "party".
+    var key = ""
+    /// The test whose wreck it came from, or that the party was for.
+    var testId: UUID?
+    var at = Date()
+    var deletedAt: Date?
+}
+
 struct Meal: Codable, Equatable, Sendable {
     var name: String
     var start: String   // "13:00", local time
@@ -191,6 +228,8 @@ struct Settings: SyncRow {
     var mealDays: [String: [Meal]]?
     var dayStart = "07:00"
     var dayEnd = "23:00"
+    /// What to pack for a test. Nil until you change the usual list.
+    var pack: [String]?
     /// The dive going on right now, for the widget.
     var dive: LiveDive?
     var deletedAt: Date?
