@@ -136,7 +136,10 @@ private struct Briefing: View {
         if let s = store.subject(b.subjectId), s.name != store.title(b) { bits.append(s.name) }
         if let n = store.chapter(b.chapterId)?.number, store.chapter(b.chapterId)?.title == store.title(b) { bits.append("Chapter \(n)") }
         if let t = store.exams.first(where: { $0.id == b.testId }) { bits.append("for \(t.title)") }
-        if store.revision(b) != nil { bits.append("going over it again") }
+        if store.revision(b) != nil, let c = store.chapter(b.chapterId) {
+            let n = c.daysSince(at: store.now, .current)
+            bits.append(n < 1 ? "going over it again" : "\(n == 1 ? "a day" : "\(n) days") since last time")
+        }
         if b.pushCount > 0 { bits.append(Words.pushes(b.pushCount)) }
         return bits.isEmpty ? nil : bits.joined(separator: " · ")
     }

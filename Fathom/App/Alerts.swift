@@ -33,16 +33,20 @@ enum Alerts {
     static func clearDelivered() { center.removeAllDeliveredNotifications() }
 
     /// The next two days of blocks: one when it starts, and one light nudge ten minutes in.
-    static func plan(_ blocks: [(block: Block, title: String)], diving: UUID?, now: Date) {
+    static func plan(_ blocks: [(block: Block, title: String, again: Chapter?)], diving: UUID?, now: Date) {
         Task {
             let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix("block") }
             center.removePendingNotificationRequests(withIdentifiers: old)
             guard wanted else { return }
             let soon = blocks.filter { $0.block.status == .planned && $0.block.endAt > now && $0.block.startAt < now.addingTimeInterval(2 * 86_400) && $0.block.id != diving }
                 .sorted { $0.block.startAt < $1.block.startAt }.prefix(20)
-            for (b, title) in soon {
+            for (b, title, again) in soon {
                 let stage = Strays.stage(of: b, at: b.startAt)
-                add("block-\(b.id)", title, stage > 0 ? Voice.strayTime(b, stage) : Voice.time(b), at: b.startAt, now: now, block: b)
+                if let again, stage == 0 {
+                    add("block-\(b.id)", Voice.beenAWhile(again, at: b.startAt), Voice.onceMore(again), at: b.startAt, now: now, block: b)
+                } else {
+                    add("block-\(b.id)", title, stage > 0 ? Voice.strayTime(b, stage) : Voice.time(b), at: b.startAt, now: now, block: b)
+                }
                 add("block-late-\(b.id)", title, Voice.late(b), at: b.startAt.addingTimeInterval(600), now: now, block: b)
             }
         }
@@ -81,7 +85,7 @@ enum Alerts {
             for (i, r) in list.prefix(7).enumerated() where !(diving && Calendar.current.isDate(r.at, inSameDayAs: now)) {
                 guard let c = r.chapters.first else { continue }
                 let more = r.chapters.count - 1
-                add("again-\(i)", Voice.beenAWhile(c, at: r.at), "Want to go over it again? \(Voice.howLong(c))\(more > 0 ? " \(more) more after that, if you like." : "")", at: r.at, now: now, chapter: c)
+                add("again-\(i)", Voice.beenAWhile(c, at: r.at), "\(Voice.onceMore(c))\(more > 0 ? " \(more) more after that, if you like." : "")", at: r.at, now: now, chapter: c)
             }
         }
     }

@@ -40,6 +40,8 @@ enum Voice {
         return n < 1 ? "\(c.name), once more" : "It's been \(n == 1 ? "a day" : "\(n) days") since \(c.name)"
     }
 
+    static func onceMore(_ c: Chapter) -> String { "Want to go over it again? \(howLong(c))" }
+
     static func howLong(_ c: Chapter) -> String {
         switch c.effort ?? .medium {
         case .easy: "Easy last time, so \(c.minutes) min is plenty."

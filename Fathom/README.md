@@ -27,6 +27,11 @@ Changes reach the open app within a second or two, or the next time it's opened.
    these and offered to send you a request, so don't change one nobody asked about. Do check it's no longer there after a change.
 3. Then bring the calendar up to date. Study goes in `blocks`, everything else in `calendar_events` (see the examples).
 
+4. `select * from fathom.revisions where state = 'due' and planned is null;` is finished chapters it's time to go over again, the
+   hardest first. Plan one or two a day at a time from `free_slots`, asking for its `minutes`, with `plan_revision`. It sets the
+   length, and says no if the chapter isn't due, the time is taken or the day already has two. If nothing fits, leave it: the app
+   brings it up as well.
+
 If something came from Google Calendar, change it there as well, or the next copy puts it back.
 
 ### Tables
@@ -34,7 +39,7 @@ If something came from Google Calendar, change it there as well, or the next cop
 | Table | What it holds | You'll mostly set |
 |---|---|---|
 | `subjects` | Subjects and their colours | `name`, `color` (`#RRGGBB`) |
-| `chapters` | Chapters per subject | `subject_id`, `number`, `title`, `done_at` (null = not done) |
+| `chapters` | Chapters per subject | `subject_id`, `number`, `title`, `done_at` (null = not done). The app fills in `effort`, `revised_at`, `gap_days` and `revise_minutes` when they say how hard it was |
 | `tests` | Tests; each is a wreck on the chart | `title`, `subject_id`, `held_at`, `chapter_ids`, `done_at` |
 | `blocks` | Study blocks | `subject_id`, `chapter_id`, `test_id`, `title` (optional), `start_at`, `end_at`, `status` (`planned`, `done`, `let_go`) |
 | `block_moves` | Every move of a block, by whom, and whether it counted. Read only | |
@@ -45,7 +50,8 @@ If something came from Google Calendar, change it there as well, or the next cop
 | `widget_keys` | A hash of the widget's key. Leave it alone | |
 
 Views to read: `agenda` (the plan, in words and local time), `session_log` (how each session went), `progress` (one line),
-`inbox` (requests waiting for you), `clashes` (what runs into a meal).
+`inbox` (requests waiting for you), `clashes` (what runs into a meal), `revisions` (finished chapters, how hard each was, and
+when to go over it again).
 
 Deleting a row only marks it (`deleted_at`), so the phone hears about it. Set `deleted_at` back to null to undo. A planned
 block over a meal is refused with an explanation, unless it has an `external_id`: what's in the calendar is let in and shown as a clash.
@@ -117,6 +123,11 @@ update fathom.tests set done_at = now() where id = '<test id>';
 update fathom.chapters c set done_at = now() from fathom.subjects s
 where s.id = c.subject_id and s.name = 'Physics' and c.number = 3;
 
+-- What's due to be gone over again? Find it a time, then plan it.
+select chapter_id, subject, chapter, how_hard, last_over, due, minutes from fathom.revisions where state = 'due' and planned is null;
+select day, local_time, starts from fathom.free_slots(current_date, current_date + 1, 40);
+select fathom.plan_revision('<chapter id>', '2027-01-04 17:00+05:30');
+
 -- Copy in a calendar event. Run it again with the same external_id to update it.
 insert into fathom.calendar_events (external_id, title, start_at, end_at, all_day)
 values ('<google event id>', 'Piano', '2027-01-04 17:00+05:30', '2027-01-04 18:00+05:30', false)
@@ -126,6 +137,21 @@ set title = excluded.title, start_at = excluded.start_at, end_at = excluded.end_
 -- One that was cancelled in Google Calendar
 delete from fathom.calendar_events where external_id = '<google event id>';
 ```
+
+## Going over it again
+
+Ticking a chapter off starts the time to the next revision and asks how hard it was: slide the water up, and the deeper you
+sit, the harder it was. Harder comes back sooner and gets longer. After each revision it asks again.
+
+| | The first time | After that | How long |
+|---|---|---|---|
+| Easy | in 7 days | two steps further along | 15 min |
+| Medium | in 4 days | one step further | 25 min |
+| Hard | in 2 days | one step back | 40 min |
+
+The steps are 2, 4, 7, 12, 20, 35 and 60 days (`Core/Revision.swift`). What's due shows on the first screen and under
+Chapters, and there's one notification a day at most, at a free time after 16:00, for three days. A chapter Claude has
+planned is left to its block.
 
 ## The widget
 
@@ -143,7 +169,7 @@ Inside LiveContainer, pass them in its launch URL as `open-url=<base64>`; that's
 
 ## How it's built
 
-- `Core/` the rules and data, plain Swift: depth, strays, free times, dives, offline changes. Tested on Linux: `swift test`.
+- `Core/` the rules and data, plain Swift: depth, strays, free times, dives, going over chapters again, offline changes. Tested on Linux: `swift test`.
 - `Art/` everything drawn, in code. `Preview/` records it so it can be looked at without a Mac.
 - `App/`, `Cloud/`, `Sea/`, `Screens/` the SwiftUI app. No third-party packages and no app extensions.
 - `supabase/migrations/` the database. `supabase/tests/run.sh` runs the migrations and checks on a throwaway local Postgres.
