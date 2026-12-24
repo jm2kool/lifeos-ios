@@ -30,7 +30,7 @@ create or replace function fathom.plan_revision(chapter uuid, starts timestamptz
 language plpgsql set search_path = '' as $$
 declare r record; st fathom.settings; ends timestamptz; hit text; day date;
 begin
-  select v.*, c.subject_id into r from fathom.revisions v join fathom.chapters c on c.id = v.chapter_id where v.chapter_id = plan_revision.chapter;
+  select v.*, c.subject_id, coalesce(c.revised_at, c.done_at) as since into r from fathom.revisions v join fathom.chapters c on c.id = v.chapter_id where v.chapter_id = plan_revision.chapter;
   if not found then raise exception 'No finished chapter %', chapter; end if;
   if r.planned is not null then raise exception '% is already planned for %.', r.chapter, r.planned; end if;
   if starts < now() then raise exception 'That time has gone.'; end if;
@@ -38,6 +38,11 @@ begin
   ends := starts + make_interval(mins => r.minutes);
   day := (starts at time zone st.timezone)::date;
   if day < r.due then raise exception '% isn''t due until %.', r.chapter, to_char(r.due, 'Dy DD Mon'); end if;
+  -- Taken out of the plan is a no, so it isn't put straight back.
+  if exists (select 1 from fathom.blocks b where b.chapter_id = r.chapter_id and b.created_at > r.since
+      and (b.deleted_at is not null or b.status = 'let_go') and b.updated_at > now() - interval '3 days') then
+    raise exception 'They took % out of the plan. Leave it a few days.', r.chapter;
+  end if;
   if (select count(*) from fathom.blocks b join fathom.chapters c on c.id = b.chapter_id
       where b.user_id = r.user_id and b.deleted_at is null and b.status <> 'let_go' and c.done_at < b.created_at
         and (b.start_at at time zone st.timezone)::date = day) >= 2 then
