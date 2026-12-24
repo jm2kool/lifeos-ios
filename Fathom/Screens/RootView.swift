@@ -10,7 +10,7 @@ struct RootView: View {
     var body: some View {
         @Bindable var ship = ship
         ZStack {
-            OceanView(world: ship.world, paused: phase == .background || ship.rating != nil || ship.showsYear || ship.exploring != nil || ship.partying != nil || ship.calming != nil, tips: phase == .active && ship.place == .now && ship.rating == nil && captain.dive == nil)
+            OceanView(world: ship.world, paused: covered, tips: phase == .active && ship.place == .now && ship.rating == nil && captain.dive == nil && !ship.aboard, hatch: inside ? ship.hatch : Hatch())
             Group {
                 switch captain.dive?.phase {
                 case .down, .paused, .adrift: DiveScreen()
@@ -25,12 +25,16 @@ struct RootView: View {
                 }
             }
             .transition(.opacity)
-            if ship.aboard, captain.dive == nil { CabinScreen().ignoresSafeArea().zIndex(1) }
+            // Nothing written on the water while the water comes closer.
+            .opacity(inside ? 0 : 1).allowsHitTesting(!inside).accessibilityHidden(inside)
+            HatchDoor()
+            if inside { CabinScreen().transition(.asymmetric(insertion: .identity, removal: .opacity)).zIndex(1) }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { if (!ship.aboard || captain.dive != nil) && !ship.writing { Dock().padding(.horizontal, 16).padding(.bottom, 6) } }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if !inside && !ship.writing { Dock().padding(.horizontal, 16).padding(.bottom, 6) } }
         .overlay(alignment: .top) { ToastView() }
         .animation(calm ? .easeInOut(duration: 0.25) : .smooth(duration: 0.55), value: ship.place)
         .animation(.smooth(duration: 0.6), value: captain.dive?.phase)
+        .animation(.smooth(duration: 0.35), value: inside)
         .sheet(isPresented: $ship.showsSettings) { SettingsScreen() }
         .sheet(item: $ship.asking) { AskSheet(clash: $0.clash, revise: $0.revise) }
         .sheet(item: $ship.debriefing, onDismiss: { ship.debriefed() }) { DebriefSheet(exam: $0) }
@@ -58,6 +62,15 @@ struct RootView: View {
             }
         }
     }
+
+    /// Nobody can see the sea, so it can hold still.
+    private var covered: Bool {
+        if phase == .background || ship.within || ship.showsYear { return true }
+        if ship.rating != nil || ship.calming != nil { return true }
+        return ship.exploring != nil || ship.partying != nil
+    }
+
+    private var inside: Bool { ship.aboard && captain.dive == nil }
 
     private func passage(_ edge: Edge) -> AnyTransition { calm ? .opacity : .move(edge: edge).combined(with: .opacity) }
 }

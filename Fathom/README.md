@@ -246,6 +246,9 @@ fit. `Widget/preview/art.sh` redraws the pictures in `Widget/art` from the app's
   Lengths and levels are in `Core/Length.swift`, the surface is `Art/Swell.swift`. The water that asks how hard a chapter was is `Art/Tide.swift`; up is
   deeper in both.
 - **No limit** can't be tapped. Three clamps hold the line, and Dive has to be held while they open (`DiveButton`); let go early and they shut. Links, Shortcuts and VoiceOver start it directly.
+- A tap on the sub opens it (`App/Aboard.swift`, `Hatch`): the sea closes in on the window and melts into the cabin (`Art/Cabin*.swift`, `CabinScreen`), only
+  from the first screen with no dive on. You walk about, furniture is there once you're deep enough, treasures are hidden in `CabinSpot.places`, finds stand
+  on the gallery shelves, and pets and animals float round you. A touch on one shows its card (`Core/SpeciesFacts.swift`) and a minute of breathing (`BreatheScreen`).
 - When not diving, the sea can be played with (`SeaTouch`): drag or throw the sub, point the lamp with a finger, touch whoever swims past, tip the phone.
   Pulling the sub down to the dock also asks how deep. Playing never starts a dive by itself.
 - The water follows the clock (`Core/Daylight.swift`): dawn, day, dusk, moonlight, and plankton that glows late at night wherever something moves.

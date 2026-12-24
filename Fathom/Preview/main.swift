@@ -337,6 +337,70 @@ func sheet(_ name: String) -> (Double, Double, [Recorder]) {
     // The widget's pictures, each on clear: the sub at 60 points a radius, and one per species.
     case "sub-art": SubArt.draw(b.at(Pt(220, 180), scale: 60), 1.3); return (440, 600, [r])
     case "sub-dim-art": SubArt.draw(b.at(Pt(220, 180), scale: 60), 1.3, .init(lamp: 0.25)); return (440, 600, [r])
+    // You, walking, reading, digging and holding something up.
+    case "reader":
+        var poses = (0..<6).map { ReaderArt.Pose(turn: 1, gait: Double($0) / 6, pace: 1) }
+        poses += [.init(turn: 0.3), .init(turn: 0), .init(turn: -0.85, look: Pt(-1, 0)), .init(turn: 0.45, sit: 1, read: 1), .init(turn: 1, dig: 1), .init(turn: 0.15, lift: 1, joy: 1)]
+        for (i, p) in poses.enumerated() {
+            let at = Pt(120 + Double(i % 6) * 200, 330 + Double(i / 6) * 380)
+            b.fill(.box(at.x - 95, at.y - 310, 190, 340, 10), RGBA("#3A5058"))
+            ReaderArt.draw(b.at(at, scale: 88), 1.3 + Double(i) * 0.3, p)
+        }
+        return (1240, 780, [r])
+    // Inside: `cabin-300` stands at 300, with everything in it. `-new` is the first visit, `-dig` a treasure coming out.
+    case let n where n.hasPrefix("cabin-"):
+        let c = Cabin(), p = n.split(separator: "-"), x = Double(p[1]) ?? 300
+        c.depth = n.hasSuffix("new") ? 40 : 1100
+        if n.hasSuffix("small") { c.size = Pt(375, 667) }
+        let fresh = n.hasSuffix("new")
+        if !fresh {
+            c.furnish(Thing.furniture.map(\.key))
+            c.shelve(treasures: Thing.treasures.prefix(9).map { .init(id: $0.key, key: $0.key) }, keepsakes: Thing.keepsakes.prefix(6).map { .init(id: $0.key, key: $0.key) })
+            c.hide(Thing.treasures.suffix(4).map(\.key))
+        }
+        if !fresh { c.hang([185, 50, 22, 80, 130].enumerated().compactMap { i, m in
+            Light(Session(id: UUID(uuid: (UInt8(i * 31 + 7), 2, 3, UInt8(i), 5, 6, 7, 8, 9, 1, 2, 3, 4, 5, 6, 7)), startedAt: Date(), endedAt: Date(), focusedSeconds: m * 60, plannedMinutes: 0))
+        }) }
+        let colors = ["#5CC8FF", "#FF7A9C", "#5BE3A1", "#FFB35C", "#C38BFF"]
+        var guests: [Cabin.Guest] = fresh ? [.init(id: "Moon jelly", who: .animal(Species.all[0]))] : Species.all.enumerated().filter { $0.0 % 2 == 0 }.prefix(10).map { .init(id: $0.1.name, who: .animal($0.1)) }
+        if !fresh { guests += (0..<8).map { i in
+            let id = UUID(uuid: (UInt8(i * 31 + 7), 2, 3, UInt8(i), 5, 6, 7, 8, 9, 1, 2, 3, 4, 5, 6, 7))
+            return .init(id: id.uuidString, who: .pet(StrayLook(id: id, stage: 3, color: colors[i % 5])))
+        } }
+        c.invite(guests)
+        c.settleIn()
+        if x != 300 { c.go(to: Pt(x, 700)); for _ in 0..<900 { c.step(1 / 60) } } else { for _ in 0..<300 { c.step(1 / 60) } }
+        if n.hasSuffix("dig"), let s = CabinSpot.all.filter({ c.holds($0) != nil }).min(by: { abs($0.at.x - x) < abs($1.at.x - x) }) {
+            c.look(in: s.id)
+            var left = 3000
+            while c.prize == nil, left > 0 { c.step(1 / 60); left -= 1 }
+            for _ in 0..<70 { c.step(1 / 60) }
+        }
+        if n.hasSuffix("walk") { c.go(to: Pt(x + 300, 700)); for _ in 0..<52 { c.step(1 / 60) } }
+        c.draw(b)
+        FileHandle.standardError.write("\(n): \(r.ops.count) shapes\n".data(using: .utf8)!)
+        return (c.size.x, c.size.y, [r])
+    // The hatch opening, a third at a time.
+    case let n where n.hasPrefix("hatch-"):
+        let w = World(), c = Cabin(), h = Hatch.Moment(p: (Double(n.dropFirst(6)) ?? 0) / 100, calm: false)
+        w.depth = 640; w.settle(); w.boarding = h.sea
+        c.depth = 640; c.settleIn(); c.step(1 / 60); c.inside = h.inside
+        w.draw(b)
+        c.draw(b.at(.zero, strength: h.cabin))
+        return (393, 852, [r])
+    case "breath":
+        let who: [Cabin.Who] = [.animal(Species.all[0]), .animal(Species.all[14]), .pet(StrayLook(id: UUID(uuid: (7, 2, 3, 0, 5, 6, 7, 8, 9, 1, 2, 3, 4, 5, 6, 7)), stage: 3, color: "#FF7A9C"))]
+        for (i, open) in [0, 0.5, 1].enumerated() { for (j, w) in who.enumerated() {
+            CabinBreath.draw(b.at(Pt(200 + Double(i) * 400, 200 + Double(j) * 400), scale: 170), w, open: open, 1.7 + Double(i))
+        } }
+        return (1200, 1200, [r])
+    case "cabin":
+        let c = Cabin()
+        c.size = Pt(CabinRooms.width, 852)
+        c.furnish(Thing.furniture.map(\.key))
+        c.settleIn()
+        c.draw(b)
+        return (CabinRooms.width, 852, [r])
     // The year's pages, each a few seconds in: `year-hours`, `year-stray-1` for a second, `year-0` for the whole strip.
     case let n where n.hasPrefix("year-"):
         let p = n.split(separator: "-").map(String.init), y = madeUpYear()

@@ -35,6 +35,17 @@ enum Feel {
     /// The light grew.
     static func bloom() { play([swell(0, 0.5, 0.35, 0.3)] + (0..<5).map { hit(0.45 + Double($0) * 0.09, 0.35 + Float($0) * 0.1, 0.9) }) { tap() } }
     static func ping() { play([hit(0, 0.6, 0.95), swell(0.03, 0.8, 0.25, 0.6)], fade: (0.03, 0.8)) { tap(0.5) } }
+    /// The hatch: a turn of the wheel, and it gives.
+    static func latch() { play([hit(0, 0.35, 0.7), hit(0.09, 0.4, 0.7), hit(0.2, 0.8, 0.25)]) { tap() } }
+    static func purr() { play([swell(0, 0.5, 0.35, 0.1), swell(0.65, 0.7, 0.28, 0.08)]) { tap(0.4) } }
+    static func step() { UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.16) }
+    /// Rises for as long as a breath in takes. Breathing out is silent.
+    static func breatheIn(_ long: Double) {
+        play((0..<20).map { i in
+            let q = Double(i) / 20
+            return hit(long * pow(q, 0.8), Float(0.12 + 0.45 * q), 0.12)
+        }) { tap(0.3) }
+    }
     static func arrive() { play([hit(0, 0.8, 0.2), hit(0.18, 0.5, 0.1), hit(0.5, 0.35, 0.5), hit(0.62, 0.55, 0.7)]) { UINotificationFeedbackGenerator().notificationOccurred(.success) } }
     static func drift() { play([swell(0, 0.7, 0.3, 0.1), hit(0.75, 0.6, 0.2)]) { UINotificationFeedbackGenerator().notificationOccurred(.warning) } }
 

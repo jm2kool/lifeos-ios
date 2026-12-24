@@ -6,6 +6,8 @@ struct OceanView: View {
     var paused: Bool
     /// Whether tipping the phone does anything right now.
     var tips = false
+    /// The way into the sub, if someone's in it.
+    var hatch = Hatch()
     @State private var tilt = Tilt()
     @Environment(\.accessibilityReduceMotion) private var calm
 
@@ -15,6 +17,7 @@ struct OceanView: View {
                 world.size = Pt(size.width, size.height)
                 world.calm = calm
                 world.lean = tilt.lean
+                world.boarding = hatch.at(tl.date.timeIntervalSinceReferenceDate).sea
                 world.advance(to: tl.date.timeIntervalSinceReferenceDate)
                 world.draw(Brush(CanvasPen(c)))
             }
@@ -25,7 +28,7 @@ struct OceanView: View {
     }
 }
 
-/// Touching the sea. The sub goes where you drag it and swings when you let go, the lamp points at your finger, the
+/// Touching the sea. A tap on the sub opens it, it goes where you drag it and swings when you let go, the lamp points at your finger, the
 /// strays can be thrown about, whoever is swimming past can be startled, and a tap on the water is a ping.
 struct SeaTouch: View {
     @Environment(Ship.self) private var ship
@@ -66,6 +69,7 @@ struct SeaTouch: View {
                         case .stray(let id):
                             ship.world.hold(id, at: nil)
                             if tapped { ship.touch(id) } else { Feel.tug() }
+                        case .sub where tapped && canPlay && ship.canBoard: ship.goAboard()
                         case .pet(let id) where tapped: ship.greet(id)
                         case .sub where tapped: ship.world.shake(); Feel.tug()
                         // Pulled all the way down, it wants to dive.

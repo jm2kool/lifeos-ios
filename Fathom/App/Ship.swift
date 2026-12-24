@@ -21,9 +21,10 @@ final class Ship {
     let account = Account()
     let courier: Courier
     @ObservationIgnored let world = World()
+    @ObservationIgnored let cabin = Cabin()
 
     enum Place: Equatable { case plan, now, log }
-    var place: Place = .now { didSet { if place != .now { choice = nil } } }
+    var place: Place = .now { didSet { if place != .now { choice = nil }; if aboard { aboard = false } } }
     /// The dock's side buttons: there, and back again.
     func toggle(_ p: Place) { place = place == p ? .now : p }
     var showsSettings = false
@@ -40,7 +41,11 @@ final class Ship {
     var showsAir = false
     var showsYear = false
     /// Inside the sub, walking about. Only while no dive or break is on.
-    var aboard = false
+    var aboard = false { didSet { if !aboard { within = false } } }
+    /// How far through the hatch, and whether you're right through it.
+    var hatch = Hatch()
+    var within = false
+    @ObservationIgnored var crossing: Task<Void, Never>?
     /// A test's wreck being explored.
     var exploring: Exam?
     /// The one to go to as soon as the sheet about how it went has closed.
