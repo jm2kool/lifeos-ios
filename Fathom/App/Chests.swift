@@ -26,7 +26,18 @@ extension Store {
         toast = Toast(text: "\(r.title) won't turn up any more.") { [weak self] in self?.put(mine) }
     }
 
+    /// One of the two in a mystery chest. It's the reward from then on, and the other one goes back to the sea.
+    func pick(_ p: Prize, _ title: String) {
+        var p = book.prizes.first { $0.id == p.id } ?? p
+        guard p.other != nil, p.choices.contains(title) else { return }
+        p.title = title
+        p.other = nil
+        put(p)
+    }
+
+    /// A mystery chest waits until you've picked.
     func use(_ p: Prize) {
+        guard p.other == nil else { return }
         var used = p
         used.usedAt = Date()
         put(used)

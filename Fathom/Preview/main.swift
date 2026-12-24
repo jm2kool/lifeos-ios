@@ -231,6 +231,28 @@ func sheet(_ name: String) -> (Double, Double, [Recorder]) {
             ChestArt.draw(b.at(Pt(170 + Double(i) * 300, 150 + Double(j) * 290), scale: 85), z, open: k, 1.7)
         } }
         return (1240, 860, [r])
+    case "mystery":
+        for (i, z) in RewardSize.allCases.enumerated() { for (j, k) in [0.0, 1].enumerated() {
+            let c = b.at(Pt(170 + Double(i) * 300, 150 + Double(j) * 300), scale: 85)
+            ChestArt.draw(c, z, open: k, 1.7); ChestArt.mystery(c, open: k, 1.7 + Double(i))
+        } }
+        return (1240, 580, [r])
+    // Everything aboard, large and then as small as it gets. `things-dark` is with the lights out.
+    case "things", "things-dark":
+        for (i, k) in Thing.all.enumerated() {
+            let c = Pt(110 + Double(i % 8) * 190, 105 + Double(i / 8) * 190)
+            ThingArt.draw(b.at(c, scale: 75), k.key, 1.7 + Double(i) * 0.3, glow: name == "things" ? 1 : 0.1)
+            ThingArt.draw(b.at(Pt(30 + Double(i % 19) * 80, 990 + Double(i / 19) * 60), scale: 20), k.key, 1.7)
+        }
+        return (1560, 1090, [r])
+    // The same, a few at a time and up close: `things-1` to `things-5`.
+    case let n where n.hasPrefix("things-"):
+        for (i, k) in Thing.all.dropFirst(((Int(n.dropFirst(7)) ?? 1) - 1) * 8).prefix(8).enumerated() { ThingArt.draw(b.at(Pt(190 + Double(i % 4) * 370, 180 + Double(i / 4) * 350), scale: 150), k.key, 5.2) }
+        return (1490, 700, [r])
+    // One thing up close, at four moments: `thing-cat`.
+    case let n where n.hasPrefix("thing-"):
+        for i in 0..<4 { ThingArt.draw(b.at(Pt(200 + Double(i) * 380, 200), scale: 160), String(n.dropFirst(6)), [1.7, 3.9, 6.05, 12.6][i]) }
+        return (1540, 400, [r])
     case "tank":
         for (i, m) in [0, 3, 10, 25, 60].enumerated() { TankArt.draw(b.at(Pt(130 + Double(i) * 230, 170), scale: 120), full: TankArt.fill(m), 1.7) }
         for (i, m) in [0, 3, 10, 25, 60].enumerated() { TankArt.draw(b.at(Pt(130 + Double(i) * 230, 350), scale: 11), full: TankArt.fill(m), 1.7) }

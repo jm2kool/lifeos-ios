@@ -28,6 +28,8 @@ struct ChestView: View, Animatable {
     var open = 0.0
     var width: CGFloat
     var moves = false
+    /// Two things inside, and something odd about the lock.
+    var mystery = false
     @Environment(\.accessibilityReduceMotion) private var calm
 
     var animatableData: Double {
@@ -40,7 +42,9 @@ struct ChestView: View, Animatable {
             Canvas { c, s in
                 let t = moves && !calm ? tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 10_000) : 1.7
                 let sway = moves && !calm ? sin(t * 1.9) * 0.035 * (1 - open) : 0
-                ChestArt.draw(Brush(CanvasPen(c)).at(Pt(s.width / 2, s.height * (0.42 + 0.16 * open)), scale: s.width * 0.3, angle: sway), size, open: open, t)
+                let b = Brush(CanvasPen(c)).at(Pt(s.width / 2, s.height * (0.42 + 0.16 * open)), scale: s.width * 0.3, angle: sway)
+                ChestArt.draw(b, size, open: open, t)
+                if mystery { ChestArt.mystery(b, open: open, t) }
             }
         }
         .frame(width: width, height: width)
@@ -128,19 +132,38 @@ struct RewardsScreen: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Yours to use").label()
             ForEach(store.unspent) { p in
-                HStack(spacing: 12) {
-                    ChestView(size: p.size, open: 1, width: 46)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(p.title).font(.story(18)).foregroundStyle(Color.foam)
-                        Text("\(p.size.name), \(Words.day(p.wonAt).lowercased())").font(.caption).foregroundStyle(Color.haze)
-                    }
-                    Spacer(minLength: 8)
-                    Button { Feel.arrive(); store.use(p) } label: {
-                        Text("Use it").font(.subheadline.weight(.semibold)).foregroundStyle(Color(hex: "#241503")).padding(.horizontal, 16).frame(height: 44).contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain).lampGlass().accessibilityLabel("Use \(p.title)")
+                if p.other == nil { ready(p) } else { undecided(p) }
+            }
+        }
+    }
+
+    private func ready(_ p: Prize) -> some View {
+        HStack(spacing: 12) {
+            ChestView(size: p.size, open: 1, width: 46)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(p.title).font(.story(18)).foregroundStyle(Color.foam)
+                Text("\(p.size.name), \(Words.day(p.wonAt).lowercased())").font(.caption).foregroundStyle(Color.haze)
+            }
+            Spacer(minLength: 8)
+            Button { Feel.arrive(); store.use(p) } label: {
+                Text("Use it").font(.subheadline.weight(.semibold)).foregroundStyle(Color(hex: "#241503")).padding(.horizontal, 16).frame(height: 44).contentShape(Capsule())
+            }
+            .buttonStyle(.plain).lampGlass().accessibilityLabel("Use \(p.title)")
+        }
+    }
+
+    /// A mystery chest you walked away from. It doesn't mind.
+    private func undecided(_ p: Prize) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                ChestView(size: p.size, open: 1, width: 46, mystery: true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("One of these two").font(.story(18)).foregroundStyle(Color.foam)
+                    Text("\(p.size.name) mystery chest, \(Words.day(p.wonAt).lowercased())").font(.caption).foregroundStyle(Color.haze)
                 }
             }
+            .accessibilityElement(children: .combine)
+            PrizeChoices(prize: p) { title in store.pick(p, title) }.padding(.leading, 58)
         }
     }
 
@@ -221,6 +244,30 @@ struct RewardSheet: View {
     }
 }
 
+/// The two things in a mystery chest. Tapping one makes it yours.
+struct PrizeChoices: View {
+    var prize: Prize
+    var big = false
+    var pick: (String) -> Void
+
+    var body: some View {
+        VStack(spacing: big ? 10 : 8) {
+            choice(prize.title, 0)
+            if let other = prize.other { choice(other, 1) }
+        }
+    }
+
+    private func choice(_ title: String, _ n: Int) -> some View {
+        let shape = RoundedRectangle(cornerRadius: big ? 24 : 18, style: .continuous)
+        return Button { Feel.arrive(); pick(title) } label: {
+            Text(title).font(.story(big ? 21 : 17, .medium)).foregroundStyle(Color.foam).multilineTextAlignment(big ? .center : .leading).lineLimit(2).minimumScaleFactor(0.75)
+                .padding(.horizontal, 18).frame(maxWidth: .infinity, minHeight: big ? 66 : 48, alignment: big ? .center : .leading).contentShape(shape)
+        }
+        .buttonStyle(.plain).glassEffect(.regular.interactive(), in: shape)
+        .accessibilityLabel("Pick \(title)").accessibilityIdentifier("choice-\(n)")
+    }
+}
+
 /// A chest that came up with you. Tap it to see what's inside.
 struct PrizeSheet: View {
     @Environment(Store.self) private var store
@@ -229,20 +276,28 @@ struct PrizeSheet: View {
     @State private var at = 0
     @State private var open = false
 
-    var body: some View {
+    /// The one you're looking at, as it is now: picking one of two changes it.
+    private var prize: Prize {
         let p = prizes[min(at, prizes.count - 1)]
+        return store.book.prizes.first { $0.id == p.id } ?? p
+    }
+    /// One that came up as a mystery keeps its odd light after you've picked.
+    private var mystery: Bool { prizes[min(at, prizes.count - 1)].other != nil }
+
+    var body: some View {
+        let p = prize
         VStack(spacing: 8) {
-            Text(open ? "\(p.size.name) reward" : "\(Words.minutes(p.mark * Rewards.step / 60)) of focus").label(.lamp)
-            ChestView(size: p.size, open: open ? 1 : 0, width: 200, moves: true)
+            Text(over(p)).label(.lamp)
+            ChestView(size: p.size, open: open ? 1 : 0, width: 200, moves: true, mystery: mystery)
                 // The button lies over the chest, not around it. One that's redrawn while you press it can lose the press, and
                 // this one opens as soon as your finger lands.
                 .overlay {
                     Button(action: reveal) { Color.clear.contentShape(Rectangle()) }
                         .buttonStyle(.plain).simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in reveal() })
-                        .disabled(open).accessibilityLabel("Open the chest").accessibilityIdentifier("chest")
+                        .disabled(open).accessibilityLabel(mystery ? "Open the mystery chest" : "Open the chest").accessibilityIdentifier("chest")
                 }
-            Text(open ? p.title : "Something came up with you.").font(.story(28, .medium)).foregroundStyle(Color.foam).multilineTextAlignment(.center).minimumScaleFactor(0.7)
-            Text(open ? "You earned this one." : "Tap the chest.").font(.story(16)).italic().foregroundStyle(Color.haze)
+            Text(title(p)).font(.story(28, .medium)).foregroundStyle(Color.foam).multilineTextAlignment(.center).minimumScaleFactor(0.7)
+            Text(under(p)).font(.story(16)).italic().foregroundStyle(Color.haze)
             Spacer(minLength: 0)
         }
         .id(at)
@@ -250,15 +305,47 @@ struct PrizeSheet: View {
         .padding(.horizontal, 28).padding(.top, 30)
         .frame(maxWidth: .infinity)
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 2) {
-                SheetButton(title: "Use it now") { store.use(p); next() }
-                Button { Feel.tick(); next() } label: {
-                    Text("Save it for later").font(.subheadline.weight(.medium)).foregroundStyle(Color.haze).padding(.horizontal, 20).frame(minHeight: 44).contentShape(Rectangle())
-                }
+            Group {
+                if p.other == nil { yours(p) } else { choosing(p) }
             }
             .opacity(open ? 1 : 0).disabled(!open).accessibilityHidden(!open)
         }
-        .presentationDetents([.fraction(0.62)]).presentationDragIndicator(.visible)
+        .presentationDetents([.fraction(prizes.contains { $0.other != nil } ? 0.72 : 0.62)]).presentationDragIndicator(.visible)
+    }
+
+    private func over(_ p: Prize) -> String {
+        if open { return "\(p.size.name) reward" }
+        return mystery ? "A mystery chest" : "\(Words.minutes(p.mark * Rewards.step / 60)) of focus"
+    }
+
+    private func title(_ p: Prize) -> String {
+        guard open else { return "Something came up with you." }
+        return p.other == nil ? p.title : "Two things. Pick one."
+    }
+
+    private func under(_ p: Prize) -> String {
+        guard open else { return mystery ? "It hums a little. Tap it." : "Tap the chest." }
+        return p.other == nil ? "You earned this one." : "The other goes back to the sea."
+    }
+
+    private func yours(_ p: Prize) -> some View {
+        VStack(spacing: 2) {
+            SheetButton(title: "Use it now") { store.use(p); next() }
+            quiet("Save it for later")
+        }
+    }
+
+    private func choosing(_ p: Prize) -> some View {
+        VStack(spacing: 2) {
+            PrizeChoices(prize: p, big: true) { title in withAnimation(.smooth) { store.pick(p, title) } }.padding(.horizontal, 22)
+            quiet("Decide later")
+        }
+    }
+
+    private func quiet(_ words: String) -> some View {
+        Button { Feel.tick(); next() } label: {
+            Text(words).font(.subheadline.weight(.medium)).foregroundStyle(Color.haze).padding(.horizontal, 20).frame(minHeight: 44).contentShape(Rectangle())
+        }
     }
 
     private func reveal() {
