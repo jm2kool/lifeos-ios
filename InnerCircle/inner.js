@@ -303,14 +303,13 @@ function innerDemo(){const T=[['Graze & Bluff','31 OCT 2026','#8E2733'],['Supper
 /* ---------- the cameras: swipe the viewfinder, see it live, shoot it ---------- */
 /* Each one is a different kind of camera, not a tint. The viewfinder and the finished photo both go through filmDev, so they match.
    r,g,b: film curves (black, white, gamma, contrast) · sat: colour kept · grain · cn: colour noise · soft: lens softness · edge: corner fall-off
-   glow: colour and strength round the lights · leak: chance of a light leak · dust · fish / tape / frame: what makes that camera itself */
+   glow: colour and strength round the lights · leak: chance of a light leak · dust · tape / frame: what makes that camera itself */
 const camType=(n,r,g,b,x)=>({n,r:filmCurve(...r),g:filmCurve(...g),b:filmCurve(...b),sat:[.9,.86,.84],tint:[1,1,1],grain:.7,cn:0,soft:.42,edge:1,glow:[255,104,44],gl:1,leak:0,dust:0,stamp:1,...x});
 const FILMS=[
  camType('Disposable',[17,255,.93,.6],[20,247,.98,.52],[23,220,1.1,.46],{leak:.34}),
  camType('Noir',[8,250,1.08,1],[8,248,1.08,1],[10,244,1.08,1],{sat:[0,0,0],grain:2.7,edge:1.25,glow:[190,184,176],dust:.5}),
  camType('Seventies',[52,246,.88,.15],[42,228,.96,.15],[34,178,1.06,.1],{sat:[.72,.7,.66],tint:[1.04,1,.92],grain:.85,glow:[255,140,70],leak:.6,dust:1}),
  camType('Instant',[40,250,.86,.35],[42,246,.9,.35],[44,232,.96,.3],{sat:[.86,.86,.84],grain:.5,soft:.62,edge:.8,frame:1,stamp:0}),
- camType('Fisheye',[10,255,.95,.75],[12,250,.98,.7],[16,240,1.02,.65],{sat:[1.05,1.02,1],grain:.6,soft:.2,edge:.55,fish:1,stamp:0}),
  camType('Camcorder',[24,238,.94,.3],[24,240,.94,.3],[28,236,.96,.3],{sat:[.82,.84,.86],grain:.7,cn:.7,soft:0,edge:.35,gl:.5,glow:[255,220,200],tape:1,stamp:0}),
  camType('Digicam',[2,255,.88,.8],[4,255,.88,.8],[8,255,.88,.75],{sat:[1.04,1.04,1.04],grain:.5,cn:.6,soft:0,edge:.4,gl:.6,glow:[255,240,225],stamp:2})];
 const styAt=i=>FILMS[(i%FILMS.length+FILMS.length)%FILMS.length];
@@ -321,7 +320,6 @@ const GN=256,filmNoise=(()=>{const t=new Float32Array(GN*GN);for(let i=0;i<t.len
 /* o: {at, flash, seed, live, cap} */
 function filmDev(c,F,o){const w=c.width,h=c.height,x=c.getContext('2d',{willReadFrequently:true});let sd=(o.seed||1)>>>0;const rnd=o.live?Math.random:()=>{sd=(sd*1664525+1013904223)>>>0;return sd/4294967296};
  if(F.frame&&!o.in)return filmFrame(c,x,w,h,F,o);
- if(F.fish)filmFish(x,w,h);
  if(F.tape){const [s,y]=filmTmp('tp',Math.min(w,300),Math.min(w,300)*h/w);y.drawImage(c,0,0,s.width,s.height);x.drawImage(s,0,0,w,h)}
  /* plastic lens, then a glow around bright lights */
  const [s1,y1]=filmTmp('s1',w/2.6,h/2.6);y1.imageSmoothingQuality='high';y1.drawImage(c,0,0,s1.width,s1.height);if(F.soft){x.imageSmoothingQuality='high';x.globalAlpha=F.soft;x.drawImage(s1,0,0,w,h);x.globalAlpha=1}
@@ -332,7 +330,6 @@ function filmDev(c,F,o){const w=c.width,h=c.height,x=c.getContext('2d',{willRead
  const im=x.getImageData(0,0,w,h);filmTone(im.data,w,h,F,o,rnd);x.putImageData(im,0,0);
  if(!o.live){if(rnd()<F.leak){const side=rnd()<.5,px=side?0:w,q=x.createRadialGradient(px,h*rnd(),0,px,h*rnd(),w*(.42+rnd()*.3));q.addColorStop(0,'rgba(255,120,40,.62)');q.addColorStop(.45,'rgba(255,60,30,.24)');q.addColorStop(1,'rgba(255,40,20,0)');x.globalCompositeOperation='screen';x.fillStyle=q;x.fillRect(0,0,w,h);x.globalCompositeOperation='source-over'}
   if(F.dust)filmDust(x,w,h,F.dust,rnd)}
- if(F.fish)filmBarrel(x,w,h);
  if(F.tape)filmTape(x,w,h,o);
  const d=new Date(o.at||Date.now());if(F.stamp===1)filmDate(x,w,h,d);else if(F.stamp===2){const z=n=>String(n).padStart(2,'0');filmText(x,`${d.getFullYear()}/${z(d.getMonth()+1)}/${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`,w*.95,h*.955,w*.042,'#FFC53D','right','rgba(120,40,0,.8)')}}
 function filmText(x,t,px,py,s,col,al,sh){x.save();x.font=`700 ${s.toFixed(1)}px ui-monospace,Menlo,"Courier New",monospace`;x.textAlign=al;x.fillStyle=sh;x.fillText(t,px+s*.07,py+s*.07);x.fillStyle=col;x.fillText(t,px,py);x.restore()}
@@ -345,14 +342,6 @@ function filmTone(d,w,h,F,o,rnd){const cell=Math.max(1,w/430),fl=o.flash?1.2:1.0
    const gx=GX[xx]+sh,k=1-Math.abs(l-112)/230,n=(T[row+(gx&M)]*.8+(fine?T[fr+((xx*5+ox)&M)]*fine:0))*k*gm;let n0=n,n1=n*.94,n2=n*.9;
    if(cn){n0+=T[row+((gx+83)&M)]*k*cn*.55;n2+=T[row+((gx+171)&M)]*k*cn*.75}
    d[i]=R[a<0?0:a>255?255:a|0]+n0;d[i+1]=G[b<0?0:b>255?255:b|0]+n1;d[i+2]=B[e<0?0:e>255?255:e|0]+n2}}}
-/* fisheye: the middle swells, the edges curl away, all inside a round window */
-const fishR=(w,h)=>Math.min(w*.485,h*.485);
-function filmFish(x,w,h){const S=x.getImageData(0,0,w,h),s=S.data,O=x.createImageData(w,h),d=O.data,R=fishR(w,h),cx=w/2,cy=h/2,K=1.02,q=1/Math.tan(K),Z=Math.min(w/2,h/2)*1.0,N=1024,L=new Float32Array(N+2);
- for(let i=0;i<N+2;i++){const r=i/N;L[i]=r?Math.tan(Math.min(r,1)*K)*q/r:K*q}
- for(let y=0,i=0;y<h;y++){const v=(y-cy)/R;for(let xx=0;xx<w;xx++,i+=4){const u=(xx-cx)/R,r=Math.sqrt(u*u+v*v);d[i+3]=255;if(r>=1)continue;const m=L[(r*N)|0]*Z;let sx=cx+u*m,sy=cy+v*m;sx=sx<0?0:sx>w-2?w-2:sx;sy=sy<0?0:sy>h-2?h-2:sy;const ix=sx|0,iy=sy|0,fx=sx-ix,fy=sy-iy,j=(iy*w+ix)*4,k=j+w*4,A=(1-fx)*(1-fy),B=fx*(1-fy),C=(1-fx)*fy,D=fx*fy;
-   d[i]=s[j]*A+s[j+4]*B+s[k]*C+s[k+4]*D;d[i+1]=s[j+1]*A+s[j+5]*B+s[k+1]*C+s[k+5]*D;d[i+2]=s[j+2]*A+s[j+6]*B+s[k+2]*C+s[k+6]*D}}x.putImageData(O,0,0)}
-function filmBarrel(x,w,h){const R=fishR(w,h),cx=w/2,cy=h/2,q=x.createRadialGradient(cx,cy,R*.72,cx,cy,R);q.addColorStop(0,'rgba(5,4,4,0)');q.addColorStop(.8,'rgba(5,4,4,.42)');q.addColorStop(.97,'rgba(5,4,4,1)');q.addColorStop(1,'rgba(5,4,4,1)');x.save();x.fillStyle=q;x.fillRect(0,0,w,h);
- x.lineWidth=R*.012;x.strokeStyle='rgba(150,120,255,.16)';x.beginPath();x.arc(cx,cy,R*.955,0,7);x.stroke();x.restore()}
 /* camcorder: colours slip sideways, scan lines, a torn line of tape noise and the display */
 function filmTape(x,w,h,o){const im=x.getImageData(0,0,w,h),d=im.data,s=new Uint8ClampedArray(d),k=Math.max(1,Math.round(w*.007))*4,ln=Math.max(1.5,h/250),at=o.live?(Date.now()/9%h)|0:(h*.86)|0,band=Math.max(2,h*.012);
  for(let y=0,i=0;y<h;y++){const dark=((y/ln)|0)&1?.86:1.03,near=y>=at&&y<at+band,sl=near?Math.round(w*.03)*4:0;for(let xx=0;xx<w;xx++,i+=4){const a=xx*4+sl;d[i]=s[(a>=k?i+sl-k:i)]*dark;d[i+1]=s[i]*0+s[i+1]*dark;d[i+2]=s[(xx*4+k<w*4?i+k:i)+2]*dark;if(near){const n=filmNoise[(xx*3+y*131)&65535]*1.6+16;d[i]+=n;d[i+1]+=n;d[i+2]+=n}}}
@@ -368,29 +357,15 @@ function filmDust(x,w,h,a,rnd){x.save();x.lineCap='round';for(let i=0;i<26*a;i++
 function filmFrame(c,x,w,h,F,o){const b=Math.round(w*.06),pw=w-2*b,ph=Math.round(h*.785),[n,y]=filmTmp('in',pw,ph),ar=pw/ph,sw=Math.min(w,h*ar),sh=sw/ar;y.drawImage(c,(w-sw)/2,(h-sh)/2,sw,sh,0,0,pw,ph);filmDev(n,F,{...o,in:1});
  const q=x.createLinearGradient(0,0,w,h);q.addColorStop(0,'#F8F4EA');q.addColorStop(1,'#ECE5D6');x.fillStyle=q;x.fillRect(0,0,w,h);x.drawImage(n,b,b);
  x.save();x.strokeStyle='rgba(40,26,14,.28)';x.lineWidth=Math.max(1,w*.003);x.strokeRect(b,b,pw,ph);const t=String(o.cap||'').trim();if(t){let f=w*.082;x.fillStyle='#3a2a22';x.textAlign='center';x.textBaseline='middle';do{x.font=`500 ${f.toFixed(1)}px Caveat,"Snell Roundhand",cursive`;f*=.94}while(x.measureText(t).width>pw*.94&&f>w*.03);x.fillText(t,w/2,(b+ph+h)/2)}x.restore()}
-/* little pictures of each camera, for the row under the viewfinder */
-const styIcon=i=>{const L=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#0d0a09"/><circle cx="${x}" cy="${y}" r="${r*.62}" fill="#3c5563"/><circle cx="${x-r*.22}" cy="${y-r*.25}" r="${r*.18}" fill="#fff" fill-opacity=".8"/>`,B=(y,h,f,e='')=>`<rect x="4" y="${y}" width="44" height="${h}" rx="5" fill="${f}" ${e}/>`;
- return `<svg viewBox="0 0 52 40" aria-hidden="true">${[
- `<rect x="9" y="5" width="8" height="5" rx="2" fill="#E58B2A"/>${B(8,27,'var(--acc)','stroke="#fff" stroke-opacity=".35"')}<path d="M4 13a5 5 0 0 1 5-5h34a5 5 0 0 1 5 5v3H4z" fill="#F0E3CB"/>${L(26,23,8)}`,
- `<path d="M18 9l3-5h10l3 5z" fill="#8b8b8b"/>${B(9,26,'#1b1b1b','stroke="#8b8b8b"')}<rect x="4.5" y="9.5" width="43" height="6" rx="3" fill="#c9c9c9"/>${L(26,24,9)}`,
- `${B(9,26,'#7a4a24')}<rect x="4" y="9" width="44" height="7" rx="3" fill="#d9c7a0"/><rect x="4" y="27" width="44" height="3" fill="#E58B2A"/><rect x="36" y="11" width="8" height="3.5" rx="1" fill="#3a2414"/>${L(22,23,8.5)}`,
- `<path d="M8 6h36l5 17H3z" fill="#F4EFE3"/><rect x="3" y="23" width="46" height="12" rx="3" fill="#e4dccb"/><path d="M9 29h34" stroke="#2a211c" stroke-width="2.2" stroke-linecap="round"/><path d="M24 23h4v12h-4z" fill="#d9534f" fill-opacity="0"/>${L(26,15,7)}<rect x="37" y="10" width="6" height="4" rx="1" fill="#2a211c"/>`,
- `${B(11,23,'#2f3a40','stroke="#9fb3bd" stroke-opacity=".6"')}<circle cx="26" cy="21" r="16" fill="#0d0a09" stroke="#9fb3bd" stroke-opacity=".7"/><circle cx="26" cy="21" r="12" fill="#3c5563"/><circle cx="26" cy="21" r="6" fill="#16232b"/><path d="M17 17a10 10 0 0 1 8-6" stroke="#fff" stroke-opacity=".8" stroke-width="2" fill="none" stroke-linecap="round"/>`,
- `<rect x="13" y="10" width="33" height="21" rx="4" fill="#4a4d52" stroke="#a9adb3" stroke-opacity=".6"/><rect x="20" y="5" width="20" height="4" rx="2" fill="#a9adb3"/><rect x="4" y="12" width="12" height="16" rx="3" fill="#15161a"/><circle cx="10" cy="20" r="4.5" fill="#3c5563"/><circle cx="40" cy="15" r="1.8" fill="#FF3B30"/><rect x="22" y="20" width="18" height="6" rx="1.5" fill="#2c2e32"/>`,
- `${B(10,25,'#cfd4d9','stroke="#fff" stroke-opacity=".7"')}<rect x="10" y="7" width="9" height="4" rx="1.5" fill="#9aa1a8"/><rect x="8" y="14" width="8" height="4.5" rx="1" fill="#fff"/><circle cx="30" cy="23" r="10" fill="#9aa1a8"/>${L(30,23,7.5)}`][i]}</svg>`.replace(/(\d)00"/g,'$1"')};
-const styBar=()=>`<canvas id="cmlv" aria-hidden="true"></canvas><div class="cm-sty"><b id="cmsn" aria-live="polite">${esc(styAt(CAM.sty).n)}</b></div>`;
-const styRow=()=>`<div class="cm-row" role="group" aria-label="Choose a camera">${FILMS.map((f,i)=>`<button type="button" onclick="styGo(${i})" aria-label="${esc(f.n)}" aria-pressed="${i===CAM.sty}">${styIcon(i)}</button>`).join('')}</div>`;
+const styBar=()=>`<canvas id="cmlv" aria-hidden="true"></canvas><div class="cm-sty"><div><b id="cmsn" aria-live="polite">${esc(styAt(CAM.sty).n)}</b><small>Swipe for styles</small></div></div>`;
 let styOff=0,styRun=0,styAnim=0,styW=390;   /* styOff: how far the finger has pulled, as a share of the width; negative brings in the next style */
 function stySet(i){CAM.sty=(i%FILMS.length+FILMS.length)%FILMS.length;styOff=0;const f=styAt(CAM.sty);try{localStorage.setItem('ic_film',f.n)}catch(_){}
  const n=$('#cmsn');if(n&&n.textContent!==f.n){n.textContent=f.n;if(n.animate)n.animate([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:260,easing:'ease-out'})}
- document.querySelectorAll('.cm-row button').forEach((b,k)=>b.setAttribute('aria-pressed',k===CAM.sty));styShow();try{navigator.vibrate&&navigator.vibrate(6)}catch(_){}}
+ try{navigator.vibrate&&navigator.vibrate(6)}catch(_){}}
 /* let go: the new style slides the rest of the way, or back */
 function stySlide(to){cancelAnimationFrame(styAnim);const from=styOff,t0=performance.now(),ms=Math.max(90,260*Math.abs(to-from));
  const step=t=>{const k=Math.min(1,Math.max(0,(t-t0)/ms));styOff=from+(to-from)*(1-Math.pow(1-k,3));if(k<1){styAnim=requestAnimationFrame(step);return}styAnim=0;if(to)stySet(CAM.sty-to);else styOff=0};styAnim=requestAnimationFrame(step)}
-/* keep the chosen camera in view in the row */
-function styShow(now){const row=$('.cm-row'),b=row&&row.children[CAM.sty];if(b)row.scrollTo({left:b.offsetLeft-row.offsetLeft-(row.clientWidth-b.offsetWidth)/2,behavior:now?'auto':'smooth'})}
-function styGo(i){if(i===CAM.sty||styAnim)return;const n=FILMS.length;if(Math.abs(i-CAM.sty)===1||Math.abs(i-CAM.sty)===n-1)return stySlide((i-CAM.sty+n)%n===1?-1:1);stySet(i)}
-function styMount(){const vf=$('.cm-vf'),c=$('#cmlv');if(!vf||!c)return;styShow(true);envFontCSS([HANDS[0]]).then(()=>document.fonts&&document.fonts.load('500 24px Caveat')).catch(()=>{});let x0=null,id=0;cancelAnimationFrame(styAnim);styAnim=0;styOff=0;
+function styMount(){const vf=$('.cm-vf'),c=$('#cmlv');if(!vf||!c)return;envFontCSS([HANDS[0]]).then(()=>document.fonts&&document.fonts.load('500 24px Caveat')).catch(()=>{});let x0=null,id=0;cancelAnimationFrame(styAnim);styAnim=0;styOff=0;
  vf.addEventListener('pointerdown',e=>{if(e.target.closest('button')||styAnim||x0!==null)return;x0=e.clientX;id=e.pointerId;try{vf.setPointerCapture(id)}catch(_){}});
  vf.addEventListener('pointermove',e=>{if(x0===null||e.pointerId!==id)return;styOff=Math.max(-1,Math.min(1,(e.clientX-x0)/(vf.clientWidth||300)))});
  const up=e=>{if(x0===null||e.pointerId!==id)return;x0=null;stySlide(e.type==='pointerup'&&Math.abs(styOff)>.18?Math.sign(styOff):0)};vf.addEventListener('pointerup',up);vf.addEventListener('pointercancel',up);

@@ -125,8 +125,7 @@ html.inner,.inner body{background-color:#080706;color:var(--iv)}.inner nav:not(.
 .cmz{position:fixed;inset:0;z-index:500;overflow:hidden;touch-action:none}.cmz-bg{position:absolute;inset:0;background:#050302;opacity:0}.cmz-c{position:absolute;will-change:transform}.cmz-c svg{display:block;width:100%}.cmz-i{position:absolute;left:50%;top:50%;width:0;height:0;visibility:hidden}.cmz-i i{position:absolute;left:0;top:0;transform-origin:50% 0;background:#0a0705;will-change:transform}.cmz-i i:nth-child(even){background:#130e0b}.cmz-i i:nth-child(3n){background:#0e0a08}
 #bnav{width:min(384px,calc(100% - 28px))}#bnav .top{--l:calc(5px + var(--i,0)*(100% - 10px)/4);--r:calc(5px + (3 - var(--i,0))*(100% - 10px)/4)}
 .cm-vf{touch-action:none;cursor:grab}#cmlv{position:absolute;inset:0;width:100%;height:100%;opacity:0}.cm-vf.sty #cmlv{opacity:1}.cm-vf.sty .cm-vg{background:none}
-.cm-sty{position:absolute;z-index:2;left:0;right:0;top:10px;display:flex;justify-content:center;pointer-events:none}.cm-sty b{padding:7px 13px 8px;border-radius:99px;background:#0b070599;color:#FFF6E4;font:600 12px/1 var(--sans);letter-spacing:.04em}
-.cm-vf{width:min(100% - 36px,calc((100dvh - 392px)*.75))}.cm-vf.sty .cm-vg:after{display:none}
-.cm-row{display:flex;gap:4px;overflow-x:auto;padding:0 14px 10px;scrollbar-width:none;touch-action:pan-x}.cm-row::-webkit-scrollbar{display:none}.cm-row button{flex:1 0 50px;height:46px;padding:4px 3px;border-radius:12px;background:none;opacity:.62;transition:opacity .2s,background .2s}.cm-row svg{display:block;height:100%;margin:0 auto}.cm-row button[aria-pressed=true]{opacity:1;background:#0004;box-shadow:inset 0 0 0 1.5px #F0E3CB}
+.cm-sty{position:absolute;z-index:2;left:0;right:0;top:10px;display:flex;justify-content:center;pointer-events:none}.cm-sty div{padding:7px 15px 8px;border-radius:17px;background:#0b070599;color:#FFF6E4;text-align:center}.cm-sty b{display:block;font:600 13px/1.2 var(--sans);letter-spacing:.03em}.cm-sty small{display:block;margin-top:2px;font:500 10.5px/1.2 var(--sans);opacity:.75}
+.cm-vf.sty .cm-vg:after{display:none}.cm-f p:empty{display:none}
 .cm-msg{padding-top:44px}.cm-msg .lbtn{position:relative;z-index:3}
-@media (max-height:660px){.cm-row{display:none}.cm-vf{width:min(100% - 36px,calc((100dvh - 372px)*.75))}}
+.cm-wh:has(+p:empty){grid-row:1/3}
