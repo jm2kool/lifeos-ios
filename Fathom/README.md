@@ -29,7 +29,7 @@ Changes reach the open app within a second or two, or the next time it's opened.
 
 4. `select * from fathom.revisions where state = 'due' and planned is null;` is finished chapters it's time to go over again, the
    hardest first. Plan one or two a day at a time from `free_slots`, asking for its `minutes`, with `plan_revision`. It sets the
-   length, and says no if the chapter isn't due, the time is taken or the day already has two. If nothing fits, leave it: the app
+   length, and says no if the chapter isn't due, the time is taken, the day already has two, or they've just taken it out of the plan. If nothing fits, leave it: the app
    brings it up as well.
 
 If something came from Google Calendar, change it there as well, or the next copy puts it back.

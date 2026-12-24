@@ -110,6 +110,8 @@ select pg_temp.fails('not on top of something', format($$select fathom.plan_revi
 select pg_temp.fails('not over a meal', format($$select fathom.plan_revision('20000000-0000-0000-0000-000000000012', %L)$$, :'ds' || 'T08:30+05:30'), 'Breakfast');
 select fathom.plan_revision('20000000-0000-0000-0000-000000000012', (:'ds' || 'T18:00+05:30')::timestamptz) \g /dev/null
 select pg_temp.fails('and not a third in a day', format($$select fathom.plan_revision('20000000-0000-0000-0000-000000000013', %L)$$, :'ds' || 'T19:00+05:30'), 'two is plenty');
+update fathom.blocks set status = 'let_go' where chapter_id = '20000000-0000-0000-0000-000000000012';
+select pg_temp.fails('one taken out of the plan is not put straight back', format($$select fathom.plan_revision('20000000-0000-0000-0000-000000000012', %L)$$, :'ds' || 'T18:00+05:30'), 'took Machines out');
 select pg_temp.sync(:A, :rev, '[{"table":"chapters","id":"20000000-0000-0000-0000-000000000001","fields":{"done_at":"2030-01-07T12:00:00Z","effort":"hard","revised_at":"2030-01-07T12:00:00Z","gap_days":2,"revise_minutes":40}},
   {"table":"chapters","id":"20000000-0000-0000-0000-000000000014","fields":{"done_at":null,"effort":null,"revised_at":null,"gap_days":null,"revise_minutes":null}},
   {"table":"chapters","id":"20000000-0000-0000-0000-000000000013","fields":{"effort":"impossible"}}]') as r \gset
