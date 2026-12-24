@@ -6,6 +6,9 @@ on:
     branches: [main]
     paths: ['Fathom/**', '.github/workflows/fathom-look.yml', '!Fathom/**.md', '!Fathom/supabase/**', '!Fathom/Preview/**', '!Fathom/Widget/**']
   workflow_dispatch:
+    inputs:
+      part: {type: string, default: first}
+      only: {type: string, default: ''}
 
 permissions:
   contents: read
@@ -22,12 +25,6 @@ jobs:
   look:
     runs-on: macos-26
     timeout-minutes: 52
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - part: first
-            only: -only-testing:FathomUITests/LoopTests/testABusyDay -only-testing:FathomUITests/LoopTests/testAReward -only-testing:FathomUITests/LoopTests/testFirstLaunch -only-testing:FathomUITests/LoopTests/testGoingOverItAgain
     steps:
       - uses: actions/checkout@v4
 
@@ -58,7 +55,7 @@ jobs:
           set +e
           # Stopped after twenty-one minutes, so there's always a log to read.
           perl -e 'alarm shift; exec @ARGV' 1260 xcodebuild test-without-building -project Fathom.xcodeproj -scheme Fathom -derivedDataPath dd -destination "id=$UDID" \
-            -resultBundlePath look.xcresult -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 240 ${{ matrix.only }} CODE_SIGNING_ALLOWED=NO > test.log 2>&1
+            -resultBundlePath look.xcresult -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 240 ${{ inputs.only }} CODE_SIGNING_ALLOWED=NO > test.log 2>&1
           OK=$?
           kill -INT "$(cat rec.pid)"; sleep 4
           mkdir -p shots && xcrun xcresulttool export attachments --path look.xcresult --output-path shots >/dev/null 2>&1
@@ -68,7 +65,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: look-${{ matrix.part }}
+          name: look-${{ inputs.part }}
           path: |
             Fathom/shots
             Fathom/test.log
@@ -77,6 +74,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: video-${{ matrix.part }}
+          name: video-${{ inputs.part }}
           path: Fathom/loop.mp4
           if-no-files-found: ignore
