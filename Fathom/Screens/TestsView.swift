@@ -116,7 +116,7 @@ struct ChaptersView: View {
                 if done { ship.notDone(c) } else { ship.finished(c) }
             } label: {
                 Image(systemName: done ? "checkmark.circle.fill" : "circle").font(.system(size: 24, weight: .light)).foregroundStyle(done ? Color(hex: s?.color ?? "#7FD6FF") : .deep)
-                    .contentTransition(.symbolEffect(.replace)).frame(width: 44, height: 52)
+                    .contentTransition(.symbolEffect(.replace)).frame(width: 44, height: 52).contentShape(Rectangle())
             }
             .buttonStyle(.plain).accessibilityLabel(done ? "Done" : "Not done").accessibilityIdentifier("tick-\(c.name)").padding(.leading, -10)
             Button { edit(c) } label: {
@@ -130,7 +130,7 @@ struct ChaptersView: View {
             }
             .buttonStyle(.plain)
             if !done, next == nil {
-                Button { plan(c.subjectId, c.id) } label: { Image(systemName: "plus").font(.system(size: 15, weight: .medium)).foregroundStyle(Color.haze).frame(width: 44, height: 44) }
+                Button { plan(c.subjectId, c.id) } label: { Image(systemName: "plus").font(.system(size: 15, weight: .medium)).foregroundStyle(Color.haze).frame(width: 44, height: 44).contentShape(Rectangle()) }
                     .buttonStyle(.plain).accessibilityLabel("Plan a block for this")
             } else if done, next == nil {
                 if left > 0 {
