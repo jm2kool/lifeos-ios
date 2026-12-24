@@ -53,7 +53,7 @@ struct AskSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+        .presentationDetents([.fraction(0.6), .large]).presentationDragIndicator(.visible)
         .scrollDismissesKeyboard(.interactively)
         .onAppear { for a in store.news { store.settle(a.id.uuidString) } }
     }
