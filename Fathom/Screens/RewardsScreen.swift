@@ -228,7 +228,6 @@ struct PrizeSheet: View {
     var prizes: [Prize]
     @State private var at = 0
     @State private var open = false
-    private var way: Int { at % 3 }
 
     var body: some View {
         let p = prizes[min(at, prizes.count - 1)]
@@ -237,19 +236,10 @@ struct PrizeSheet: View {
             ChestView(size: p.size, open: open ? 1 : 0, width: 200, moves: true)
                 // The button lies over the chest, not around it. One that's redrawn while you press it can lose the press, and
                 // this one opens as soon as your finger lands.
-                .opacity(way == 0 ? 0 : 1)
                 .overlay {
-                    if way == 0 {
-                        Button(action: reveal) { ChestView(size: p.size, open: open ? 1 : 0, width: 200, moves: true) }
-                            .buttonStyle(.plain).disabled(open).accessibilityLabel("Open the chest").accessibilityIdentifier("chest").accessibilityValue("old \(at)")
-                    } else if way == 1 {
-                        Button(action: reveal) { Color.clear.contentShape(Rectangle()) }
-                            .buttonStyle(.plain).disabled(open).accessibilityLabel("Open the chest").accessibilityIdentifier("chest").accessibilityValue("over \(at)")
-                    } else {
-                        Button(action: reveal) { Color.clear.contentShape(Rectangle()) }
-                            .buttonStyle(.plain).simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in reveal() })
-                            .disabled(open).accessibilityLabel("Open the chest").accessibilityIdentifier("chest").accessibilityValue("touch \(at)")
-                    }
+                    Button(action: reveal) { Color.clear.contentShape(Rectangle()) }
+                        .buttonStyle(.plain).simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in reveal() })
+                        .disabled(open).accessibilityLabel("Open the chest").accessibilityIdentifier("chest")
                 }
             Text(open ? p.title : "Something came up with you.").font(.story(28, .medium)).foregroundStyle(Color.foam).multilineTextAlignment(.center).minimumScaleFactor(0.7)
             Text(open ? "You earned this one." : "Tap the chest.").font(.story(16)).italic().foregroundStyle(Color.haze)
