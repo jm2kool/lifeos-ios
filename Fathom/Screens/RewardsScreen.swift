@@ -136,7 +136,7 @@ struct RewardsScreen: View {
                     }
                     Spacer(minLength: 8)
                     Button { Feel.arrive(); store.use(p) } label: {
-                        Text("Use it").font(.subheadline.weight(.semibold)).foregroundStyle(Color(hex: "#241503")).padding(.horizontal, 16).frame(height: 44)
+                        Text("Use it").font(.subheadline.weight(.semibold)).foregroundStyle(Color(hex: "#241503")).padding(.horizontal, 16).frame(height: 44).contentShape(Capsule())
                     }
                     .buttonStyle(.plain).lampGlass().accessibilityLabel("Use \(p.title)")
                 }
@@ -246,7 +246,9 @@ struct PrizeSheet: View {
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 2) {
                 SheetButton(title: "Use it now") { store.use(p); next() }
-                Button("Save it for later") { Feel.tick(); next() }.font(.subheadline.weight(.medium)).foregroundStyle(Color.haze).frame(minHeight: 44)
+                Button { Feel.tick(); next() } label: {
+                    Text("Save it for later").font(.subheadline.weight(.medium)).foregroundStyle(Color.haze).padding(.horizontal, 20).frame(minHeight: 44).contentShape(Rectangle())
+                }
             }
             .opacity(open ? 1 : 0).disabled(!open).accessibilityHidden(!open)
         }
