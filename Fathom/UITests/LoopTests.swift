@@ -197,7 +197,9 @@ final class LoopTests: XCTestCase {
         app.buttons["chapters"].firstMatch.tap(); sleep(1); snap("92-which")
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'The Merchant of Venice'")).firstMatch.tap(); sleep(1)
         // The first tap outside the menu only closes it. (One up by the clock doesn't even do that.)
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.735)).tap(); sleep(1)
+        // Where outside is depends on how tall the menu came out, so try a few places.
+        for y in [0.735, 0.66, 0.8, 0.58] where !app.buttons["save"].isHittable { app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: y)).tap(); sleep(1) }
+        snap("92b-chosen")
         app.buttons["save"].tap()
         XCTAssertTrue(app.buttons["rate-easy-The Merchant of Venice"].waitForExistence(timeout: 5), "now it says which")
         XCTAssertFalse(app.buttons["Say which chapters"].exists)
