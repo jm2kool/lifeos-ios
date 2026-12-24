@@ -360,18 +360,20 @@ function filmFrame(c,x,w,h,F,o){const b=Math.round(w*.06),pw=w-2*b,ph=Math.round
 const styBar=()=>`<canvas id="cmlv" aria-hidden="true"></canvas><div class="cm-sty"><div><b id="cmsn" aria-live="polite">${esc(styAt(CAM.sty).n)}</b><small>Swipe for styles</small></div></div>`;
 let styOff=0,styRun=0,styAnim=0,styW=390;   /* styOff: how far the finger has pulled, as a share of the width; negative brings in the next style */
 function stySet(i){CAM.sty=(i%FILMS.length+FILMS.length)%FILMS.length;styOff=0;const f=styAt(CAM.sty);try{localStorage.setItem('ic_film',f.n)}catch(_){}
- const n=$('#cmsn');if(n&&n.textContent!==f.n){n.textContent=f.n;if(n.animate)n.animate([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:260,easing:'ease-out'})}
+ const n=$('#cmsn');if(n&&n.textContent!==f.n){n.textContent=f.n;styLabel();if(n.animate)n.animate([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:260,easing:'ease-out'})}
  try{navigator.vibrate&&navigator.vibrate(6)}catch(_){}}
 /* let go: the new style slides the rest of the way, or back */
 function stySlide(to){cancelAnimationFrame(styAnim);const from=styOff,t0=performance.now(),ms=Math.max(90,260*Math.abs(to-from));
  const step=t=>{const k=Math.min(1,Math.max(0,(t-t0)/ms));styOff=from+(to-from)*(1-Math.pow(1-k,3));if(k<1){styAnim=requestAnimationFrame(step);return}styAnim=0;if(to)stySet(CAM.sty-to);else styOff=0};styAnim=requestAnimationFrame(step)}
+/* the label over the picture: 'Swipe for styles' once each time the camera is opened, and just the name for a moment after a swipe */
+let styT=0;function styLabel(hint){const d=$('.cm-sty div');if(!d)return;clearTimeout(styT);d.classList.toggle('hint',!!hint);d.classList.add('on');styT=setTimeout(()=>d.classList.remove('on'),hint?3200:1100)}
 function styMount(){const vf=$('.cm-vf'),c=$('#cmlv');if(!vf||!c)return;envFontCSS([HANDS[0]]).then(()=>document.fonts&&document.fonts.load('500 24px Caveat')).catch(()=>{});let x0=null,id=0;cancelAnimationFrame(styAnim);styAnim=0;styOff=0;
  vf.addEventListener('pointerdown',e=>{if(e.target.closest('button')||styAnim||x0!==null)return;x0=e.clientX;id=e.pointerId;try{vf.setPointerCapture(id)}catch(_){}});
  vf.addEventListener('pointermove',e=>{if(x0===null||e.pointerId!==id)return;styOff=Math.max(-1,Math.min(1,(e.clientX-x0)/(vf.clientWidth||300)))});
  const up=e=>{if(x0===null||e.pointerId!==id)return;x0=null;stySlide(e.type==='pointerup'&&Math.abs(styOff)>.18?Math.sign(styOff):0)};vf.addEventListener('pointerup',up);vf.addEventListener('pointercancel',up);
  /* the live picture: a small copy of the viewfinder, developed about 24 times a second; it gets smaller if the phone can't keep up */
  const run=++styRun,x=c.getContext('2d');let last=0,slow=0;
- const tick=t=>{if(run!==styRun||!c.isConnected)return;requestAnimationFrame(tick);if(t-last<40)return;const v=$('#cmv'),on=!!(CAM.stream&&v&&v.videoWidth&&v.readyState>=2);vf.classList.toggle('sty',on);if(!on||document.visibilityState==='hidden')return;last=t;
+ const tick=t=>{if(run!==styRun||!c.isConnected)return;requestAnimationFrame(tick);if(t-last<40)return;const v=$('#cmv'),on=!!(CAM.stream&&v&&v.videoWidth&&v.readyState>=2);vf.classList.toggle('sty',on);if((on||CAM.manual)&&!CAM.hint&&!czOn){CAM.hint=1;styLabel(true)}if(!on||document.visibilityState==='hidden')return;last=t;
   const ar=(vf.clientWidth/vf.clientHeight)||.75,w=styW,h=Math.round(w/ar);if(c.width!==w||c.height!==h){c.width=w;c.height=h}
   const s=performance.now(),vw=v.videoWidth,vh=v.videoHeight,sw=Math.min(vw,vh*ar),sh=sw/ar,me=CAM.facing==='user';
   try{const cap=(camRoll(S.id)||{}).title,one=(k,F)=>{const [n,y]=filmTmp(k,w,h);y.setTransform(me?-1:1,0,0,1,me?w:0,0);y.drawImage(v,(vw-sw)/2,(vh-sh)/2,sw,sh,0,0,w,h);y.setTransform(1,0,0,1,0,0);filmDev(n,F,{live:1,cap,flash:0});return n},o=styOff;
