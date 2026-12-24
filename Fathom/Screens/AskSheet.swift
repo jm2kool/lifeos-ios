@@ -21,15 +21,17 @@ struct AskSheet: View {
                 if let clash { wishes(clash) }
                 TextField(clash == nil ? "What should change?" : "Anything else? You don't have to", text: $note, axis: .vertical)
                     .lineLimit(clash == nil ? 3...8 : 1...5).foregroundStyle(Color.foam)
-                    .padding(16).glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18))
+                    .padding(16).key(in: RoundedRectangle(cornerRadius: 18))
                     .accessibilityIdentifier("note")
                 if !ship.account.signedIn {
                     Label("Sign in from Settings first, or this can't reach Claude.", systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(Color.coral)
                 }
                 if clash == nil { history }
             }
-            .padding(.horizontal, 22).padding(.top, 34).padding(.bottom, 20)
+            .padding(.horizontal, 22).padding(.top, 34).padding(.bottom, 24)
         }
+        // What's below fades out above the button, so it never shows through it.
+        .mask { VStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 24) } }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 2) {
                 SheetButton(title: "Send to Claude") {
@@ -40,13 +42,15 @@ struct AskSheet: View {
                 }
                 .disabled(clash == nil && note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 if let clash {
-                    Button("It's fine as it is") {
+                    Button {
                         store.settle(clash.id)
                         ship.planAlerts()
                         Feel.tick()
                         dismiss()
+                    } label: {
+                        Text("It's fine as it is").font(.subheadline.weight(.medium)).foregroundStyle(Color.haze).padding(.horizontal, 20).frame(minHeight: 44).contentShape(Rectangle())
                     }
-                    .font(.subheadline.weight(.medium)).foregroundStyle(Color.haze).frame(minHeight: 44).accessibilityIdentifier("fine")
+                    .accessibilityIdentifier("fine")
                 }
             }
         }
@@ -77,10 +81,10 @@ struct AskSheet: View {
     private func wishes(_ c: Clash) -> some View {
         HStack(spacing: 8) {
             ForEach([Ask.Wish.decide, .moveMeal, .moveStudy], id: \.self) { w in
-                let name = w == .decide ? "You decide" : w == .moveMeal ? "Move \(c.meal.name.lowercased())" : "Move the study"
+                let name = w == .decide ? "You decide" : w == .moveMeal ? "Move \(c.meal.name.lowercased())" : "Move study"
                 Button { withAnimation(.snappy(duration: 0.2)) { wish = w }; Feel.tick() } label: {
                     Text(name).font(.subheadline.weight(.medium)).foregroundStyle(wish == w ? Color(hex: "#241503") : .foam).lineLimit(1).minimumScaleFactor(0.75)
-                        .padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 44)
+                        .padding(.horizontal, 5).frame(maxWidth: .infinity, minHeight: 44).key(wish != w)
                 }
                 .buttonStyle(.plain).lampGlass(wish == w)
                 .accessibilityAddTraits(wish == w ? .isSelected : [])
@@ -94,14 +98,18 @@ struct AskSheet: View {
             VStack(alignment: .leading, spacing: 18) {
                 ForEach(past) { a in
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(a.message).font(.subheadline).foregroundStyle(Color.haze)
                         if a.status == .open {
                             HStack {
                                 Label("Waiting for Claude", systemImage: "hourglass").font(.footnote).foregroundStyle(Color.lamp)
                                 Spacer()
-                                Button("Take it back") { withAnimation(.snappy) { store.delete(a) } }.font(.footnote.weight(.medium)).foregroundStyle(Color.haze)
+                                Button { withAnimation(.snappy) { store.delete(a) } } label: {
+                                    Text("Take it back").font(.footnote.weight(.medium)).foregroundStyle(Color.foam).padding(.horizontal, 12).frame(height: 32).key()
+                                }
+                                .buttonStyle(.plain)
                             }
-                        } else {
+                        }
+                        Text(a.message).font(.subheadline).foregroundStyle(Color.haze)
+                        if a.status != .open {
                             Label(a.reply?.nonEmpty ?? (a.status == .done ? "Done." : "Couldn't do that one."), systemImage: a.status == .done ? "checkmark" : "xmark").font(.subheadline.weight(.medium)).foregroundStyle(Color.foam)
                         }
                     }
