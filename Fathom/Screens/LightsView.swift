@@ -71,7 +71,7 @@ private struct LightCard: View {
             }
             .font(.subheadline).foregroundStyle(Color.haze)
             Text("It followed you for \(Words.minutes(light.seconds / 60)) with nothing holding you. There isn't another one like it.")
-                .font(.story(17)).italic().foregroundStyle(Color.haze).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, 10)
+                .font(.story(17)).foregroundStyle(Color.haze).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, 10)
         }
         .padding(.horizontal, 30).padding(.vertical, 26)
         .frame(maxWidth: .infinity)

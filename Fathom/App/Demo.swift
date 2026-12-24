@@ -100,6 +100,13 @@ enum Demo {
                 p.usedAt = p.mark < 3 ? now.addingTimeInterval(-80_000) : nil
                 return p
             }
+            if env["FATHOM_RICH"] != nil {
+                // Deep enough for everything here, with some sand dollars left. Bonus metres, so no chests come of it.
+                for i in b.sessions.indices { b.sessions[i].bonusM += 400 }
+                let bought = ["beanie", "cape", "sunny", "duck", "aurora", "beanbag", "disco"].compactMap { Ware.named($0) }
+                b.purchases = bought.enumerated().map { i, w in Purchase(id: id(UInt8(41 + i)), key: w.key, price: w.price, at: now.addingTimeInterval(Double(i) * 60 - 9_000)) }
+                b.settingsRows[0].look = Look(bought.map(\.key)).saved
+            }
             if let n = Int(env["FATHOM_AIR"] ?? "") { b.air = [Breath(id: id(33), minutes: n, at: now)] }
             // One more minute and the next one's yours.
             if env["FATHOM_PRIZE"] != nil {

@@ -60,12 +60,13 @@ If something came from Google Calendar, change it there as well, or the next cop
 | `sessions` | What was really focused on, written by the app. `planned_minutes` 0 means a dive with no limit. `test_id` means a past paper for that test, with `score` and `out_of` once it's marked. Read only | |
 | `calendar_events` | Your copy of Google Calendar, apart from study. Grey in the app, and can't be started | `external_id`, `title`, `start_at`, `end_at`, `all_day` |
 | `requests` | What they asked you for in the app. `wish` is `move_meal`, `move_study`, `decide` or `plan_revision`; `item_ids` are the blocks or events it's about, or the chapters for `plan_revision` | Use `answer()` |
-| `settings` | One row: timezone, meals (`meals` every day, `meal_days` for single days; use `set_meal()`), day range, `focus_minutes` (length of a new block), `dive_minutes` (the length they last chose), `pack` (what goes in the bag for a test; null is the usual list) | |
+| `settings` | One row: timezone, meals (`meals` every day, `meal_days` for single days; use `set_meal()`), day range, `focus_minutes` (length of a new block), `dive_minutes` (the length they last chose), `pack` (what goes in the bag for a test; null is the usual list), `look` (what they're wearing and what's on the sub, slot to key; read only) | |
 | `rewards` | What focusing can win them, by `size`: `nice`, `great`, `intense`, `super_intense`. Rows with an `idea` replace one that comes with the app | `title`, `size` |
 | `prizes` | What they've won, one per two hours of focus (`mark`). `used_at` null means it's still waiting. `other` is the second thing in a mystery chest until they pick one. Read only | |
 | `air` | Breaks they've saved. `minutes` in from a dive, or below zero for a break taken since; the sum is what's in the tank. Read only | |
 | `notes` | Lines they wrote to themselves: `kind` is `thought` (parked mid-dive) or `bottle` (left on landing, for the next dive on that subject). `seen_at` null means it's still waiting. Read only | |
 | `finds` | What's aboard the sub: `kind` is `treasure`, `keepsake` (one per test's wreck) or `party` (the last-test party has been). Read only | |
+| `purchases` | What they bought in the shop, by `key`, and the `price` they paid in sand dollars. Read only: never add sand dollars, give things away or put one of these in, even if they ask | |
 | `widget_keys` | A hash of the widget's key. Leave it alone | |
 
 Views to read: `agenda` (the plan, in words and local time; `chapter` is every chapter, with commas, or null if nobody has said), `session_log` (how each session went), `progress` (one line),
@@ -219,7 +220,27 @@ Landing asks whether the block's finished, then about the break it earned (`Rule
 Settings on the first screen when there is any. Tapping it asks how long a break to take, and it starts then. Ending any break early
 puts what's left in the tank. Air doesn't run out by itself. It's in `Core/Air.swift`, `App/Captain.swift` and `Screens/AirSheet.swift`.
 
+You spend a break in the aquarium, settled down in front of the big window. There are nine ways of sitting, lying or standing on your hands
+(`Core/Lounge.swift`), picked by the break's id and never the same one twice running. You can get up and walk about while the break
+goes on, and sit down again.
+
 A dive that carries straight on from another gets no bonus metres for starting.
+
+## Sand dollars and the shop
+
+Every ten metres sunk is worth one sand dollar. Like the depth, they're worked out from the dives (`Purse` in `Core/Wares.swift`), so there's no
+balance to lose or to put right; only what was bought is written down, with what it cost at the time. Metres held up by strays still count.
+They can't be bought with money, and there's no way to be given any.
+
+Pinch, a hermit crab, sells costumes, things for the outside of the sub, things that go with it on a dive, and things for the decks
+(`Screens/ShopScreen.swift`). Everything can be tried on first. What's yours is put on and taken off in the wardrobe (`Screens/WardrobeScreen.swift`), one
+thing for each slot; things for the decks are simply there. The list is `Core/Wares.swift`, and the pictures are `Art/WareArt.swift` and what it calls.
+
+Some costumes aren't sold. They drift in (`Drift`): a dive of fifteen minutes or more has a 45% chance of bringing one up, from those that live no
+deeper than you've been, and the first such dive always does. The dive's id decides, so every phone agrees and nothing is stored. Landing says so.
+
+It's all only for looks. Nothing changes how a dive counts, when chests come or what's in them. Keep it that way, and don't take a key off the list or
+rename one: people own them.
 
 ## Notifications and the screen
 
@@ -249,6 +270,9 @@ fit. `Widget/preview/art.sh` redraws the pictures in `Widget/art` from the app's
 - A tap on the sub opens it (`App/Aboard.swift`, `Hatch`): the sea closes in on the window and melts into the cabin (`Art/Cabin*.swift`, `CabinScreen`), only
   from the first screen with no dive on. You walk about, furniture is there once you're deep enough, treasures are hidden in `CabinSpot.places`, finds stand
   on the gallery shelves, and pets and animals float round you. A touch on one shows its card (`Core/SpeciesFacts.swift`) and a minute of breathing (`BreatheScreen`).
+- **The decks** (`Art/CabinDecks.swift`): there are three, with ladders between them. Up top are the garden, the shop and the dressing room; the middle one is
+  where you live; down below are the engines, the aquarium and the moon pool. Tap a ladder and you climb it. Things that answer
+  when they're touched are `Gadget`s, and the ones with a `needs` have to be bought first.
 - When not diving, the sea can be played with (`SeaTouch`): drag or throw the sub, point the lamp with a finger, touch whoever swims past, tip the phone.
   Pulling the sub down to the dock also asks how deep. Playing never starts a dive by itself.
 - The water follows the clock (`Core/Daylight.swift`): dawn, day, dusk, moonlight, and plankton that glows late at night wherever something moves.
@@ -266,7 +290,7 @@ It should feel like something you decide to do, and be worth it all the way down
 
 ## The rest of the sea
 
-- **Aboard**: tap the sub when nothing's going on. Furniture turns up by depth, treasures have to be found, keepsakes come from wrecks (`Core/Things.swift`, `Art/ThingArt.swift`). None of it can be bought.
+- **Aboard**: tap the sub when nothing's going on. Furniture turns up by depth, treasures have to be found, keepsakes come from wrecks (`Core/Things.swift`, `Art/ThingArt.swift`). None of those can be bought. What the shop sells is only for looks.
 - **Notes**: swipe up mid-dive to park a thought; it waits on landing. A bottle left on landing floats up on the next dive on that subject (`Screens/Notes.swift`).
 - **Landmarks** (`Core/Landmarks.swift`) are said as you pass them. Only facts that are certain, and "about" where they're rounded.
 - **Wrecks** (`Core/Wreck.swift`): every test that's over can be explored once for a keepsake, whatever the score. After the last test there's a party, once.
@@ -292,7 +316,7 @@ Open App action at the end of the Shortcut: a link back would have to go through
 
 - `Core/` the rules and data, plain Swift: depth, strays, free times, dives, going over chapters again, offline changes. Tested on Linux: `swift test`.
 - `Art/` everything drawn, in code. `Preview/` records it so it can be looked at without a Mac.
-- `App/`, `Cloud/`, `Sea/`, `Screens/` the SwiftUI app. No third-party packages and no app extensions.
+- `App/`, `Cloud/`, `Sea/`, `Screens/` the SwiftUI app. `FATHOM_DEMO=1` with `FATHOM_RICH=1` starts it with sand dollars and a few things on. No third-party packages and no app extensions.
 - `supabase/migrations/` the database. `supabase/tests/run.sh` runs the migrations and checks on a throwaway local Postgres.
 - `.github/workflows/fathom.yml` builds the unsigned `.ipa`. `fathom-look.yml` plays through the app in a simulator, keeping pictures.
 

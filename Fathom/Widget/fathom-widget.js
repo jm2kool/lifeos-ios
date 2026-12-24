@@ -15,7 +15,7 @@ const KEY = "fathom.key", LAST = "fathom.last"
 
 const LAMP = "#FFC46B", FOAM = "#EAF4FB", HAZE = "#9DB6C9", DEEP = "#6F8CA3", INK = "#241503"
 const color = (hex, a = 1) => new Color(hex, Math.max(0, Math.min(1, a)))
-const story = size => new Font("Charter-Bold", size)   // the closest thing to the app's serif that Scriptable can use
+const story = size => Font.semiboldSystemFont(size)   // names, in the same letters as the rest
 const dial = size => Font.lightSystemFont(size)
 
 // ---------- the same rules as the app ----------

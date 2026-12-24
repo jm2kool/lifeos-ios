@@ -251,7 +251,20 @@ select pg_temp.ok('the same keepsake can come from another', jsonb_array_length(
 select pg_temp.sync(:A, 0, '[{"table":"prizes","id":"70000000-0000-0000-0000-000000000001","fields":{"other":"A nap"}},{"table":"settings","id":"00000000-0000-0000-0000-000000000001","fields":{"pack":["Pens","Water"]}}]') as r \gset
 select pg_temp.ok('a mystery chest keeps both, and the packing list travels', jsonb_array_length(:'r'::jsonb->'rejected') = 0 and (select other from fathom.prizes where mark = 1) = 'A nap' and (select pack from fathom.settings where user_id = :A) = array['Pens', 'Water']);
 
+-- the shop
+select pg_temp.sync(:A, 0, '[{"table":"purchases","id":"c0000000-0000-0000-0000-000000000001","fields":{"key":"beanie","price":15,"at":"2030-01-07T13:00:00Z"}},
+  {"table":"settings","id":"00000000-0000-0000-0000-000000000001","fields":{"look":{"hat":"beanie"}}}]') as r \gset
+select pg_temp.ok('what was bought and what is worn travel', jsonb_array_length(:'r'::jsonb->'rejected') = 0 and :'r'::jsonb->'rows'->'purchases'->0->>'key' = 'beanie' and :'r'::jsonb->'rows'->'purchases'->0->>'price' = '15'
+  and :'r'::jsonb->'rows'->'settings'->0->'look' = '{"hat": "beanie"}' and :'r'::jsonb->'rows'->'settings'->0->'pack' = '["Pens", "Water"]');
+select pg_temp.ok('the same thing is only bought once, whichever phone pays', jsonb_array_length(pg_temp.sync(:A, 0, '[{"table":"purchases","id":"c0000000-0000-0000-0000-000000000002","fields":{"key":"beanie","price":15}}]')->'rejected') = 1);
+select pg_temp.ok('nothing costs less than nothing', jsonb_array_length(pg_temp.sync(:A, 0, '[{"table":"purchases","id":"c0000000-0000-0000-0000-000000000003","fields":{"key":"cape","price":-70}}]')->'rejected') = 1);
+select pg_temp.ok('a look has to be slots and keys', jsonb_array_length(pg_temp.sync(:A, 0, '[{"table":"settings","id":"00000000-0000-0000-0000-000000000001","fields":{"look":["beanie"]}}]')->'rejected') = 1 and (select look from fathom.settings where user_id = :A) = '{"hat": "beanie"}');
+select pg_temp.sync(:A, 0, '[{"table":"purchases","id":"c0000000-0000-0000-0000-000000000001","fields":{"deleted_at":"2030-01-08T13:00:00Z"}},{"table":"settings","id":"00000000-0000-0000-0000-000000000001","fields":{"look":null}}]') \g /dev/null
+select pg_temp.ok('it can all be taken off', look is null) from fathom.settings where user_id = :A;
+select pg_temp.ok('and what was given back can be bought again', jsonb_array_length(pg_temp.sync(:A, 0, '[{"table":"purchases","id":"c0000000-0000-0000-0000-000000000004","fields":{"key":"beanie","price":15}}]')->'rejected') = 0);
+
 -- somebody else
+select pg_temp.ok('nor what they bought', pg_temp.sync(:B, 0)->'rows'->'purchases' = '[]');
 select pg_temp.ok('nor their notes or finds', pg_temp.sync(:B, 0)->'rows'->'notes' = '[]' and pg_temp.sync(:B, 0)->'rows'->'finds' = '[]');
 select pg_temp.ok('nor their saved breaks', pg_temp.sync(:B, 0)->'rows'->'air' = '[]');
 select pg_temp.ok('nor their rewards', pg_temp.sync(:B, 0)->'rows'->'prizes' = '[]' and pg_temp.sync(:B, 0)->'rows'->'rewards' = '[]');

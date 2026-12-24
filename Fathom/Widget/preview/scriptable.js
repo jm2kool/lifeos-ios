@@ -7,7 +7,7 @@ window.makeScriptable = ({ family, param, data, scale, time }) => {
   class Rect { constructor(x, y, w, h) { Object.assign(this, { x, y, width: w, height: h }) } }
   class Path { constructor() { this.p = new Path2D() } addLines(l) { l.forEach((q, i) => i ? this.p.lineTo(q.x, q.y) : this.p.moveTo(q.x, q.y)) } closeSubpath() { this.p.closePath() } }
   const sans = "-apple-system, Inter, 'DejaVu Sans', Arial, sans-serif"
-  class Font { constructor(name, size, css) { this.css = css || `${/Bold/.test(name) ? 600 : 500} ${size}px Charter, 'Bitstream Charter', 'Liberation Serif', serif` } }
+  class Font { constructor(name, size, css) { this.css = css || `${/Bold/.test(name) ? 600 : 500} ${size}px 'Liberation Sans', ${sans}` } }
   const sys = (w, st = "") => size => new Font("", size, `${st} ${w} ${size}px 'Liberation Sans', ${sans}`)
   Object.assign(Font, { systemFont: sys(400), lightSystemFont: sys(300), mediumSystemFont: sys(500), semiboldSystemFont: sys(600), boldSystemFont: sys(700), italicSystemFont: sys(400, "italic"), mediumMonospacedSystemFont: s => new Font("", s, `500 ${s}px 'Liberation Mono', monospace`) })
   window.drawing = { calls: 0, contexts: 0 }

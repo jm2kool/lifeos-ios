@@ -35,7 +35,7 @@ private struct JournalLine: View {
     var entry: CaptainsLog.Entry
 
     var body: some View {
-        Text(entry.line).font(.story(17)).italic().foregroundStyle(entry.empty > 0 ? Color.haze : .foam)
+        Text(entry.line).font(.story(17)).foregroundStyle(entry.empty > 0 ? Color.haze : .foam)
             .lineSpacing(3).fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("log-line")
     }

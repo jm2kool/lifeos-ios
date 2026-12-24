@@ -62,7 +62,7 @@ struct WreckScreen: View {
     private var hint: some View {
         VStack(spacing: 14) {
             if !pointed {
-                Text("Point the lamp with your finger. Something in there glints.").font(.story(17)).italic().foregroundStyle(Color.haze).multilineTextAlignment(.center)
+                Text("Point the lamp with your finger. Something in there glints.").font(.story(17)).foregroundStyle(Color.haze).multilineTextAlignment(.center)
                     .allowsHitTesting(false).transition(.opacity)
             }
             if stuck || spoken {
@@ -81,7 +81,7 @@ struct WreckScreen: View {
         VStack(spacing: 9) {
             Text("Something to keep").label(.lamp)
             Text(thing?.name ?? "").font(.story(31, .medium)).foregroundStyle(Color.foam)
-            Text(thing?.line ?? "").font(.story(17)).italic().foregroundStyle(Color.haze)
+            Text(thing?.line ?? "").font(.story(17)).foregroundStyle(Color.haze)
             Text("For sitting it. Whatever the score.").font(.footnote).foregroundStyle(Color.haze).padding(.top, 6)
             Button(action: take) {
                 Text("Take it home").font(.system(size: 18, weight: .bold)).foregroundStyle(Color(hex: "#241503")).frame(maxWidth: .infinity, minHeight: 54).contentShape(Capsule())

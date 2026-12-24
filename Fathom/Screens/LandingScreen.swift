@@ -14,6 +14,7 @@ struct LandingScreen: View {
     var body: some View {
         if let l = captain.landing {
             let asks = captain.dive?.asksIfDone == true, answered = captain.dive?.answer != nil
+            let dollars = Purse.earned(l.to) - Purse.earned(l.from), drifted = store.sea.log.first { $0.session.id == l.session.id }?.washedUp
             VStack(spacing: 0) {
                 Text(Voice.arrived(l)).font(.story(29, .medium)).foregroundStyle(Color.foam).multilineTextAlignment(.center)
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
@@ -25,6 +26,10 @@ struct LandingScreen: View {
                     Text("+\(Rules.metres(seconds: l.session.focusedSeconds)) m for \(Words.minutes(max(1, l.session.minutes)))")
                     if l.plunge > 0 { Text("+\(l.plunge) m plunge").foregroundStyle(Color.lamp) } else if l.onTheBell { Text("+\(l.session.bonusM - l.fall) m on the bell").foregroundStyle(Color.lamp) }
                     if l.fall > 0 { Text("+\(l.fall) m free fall").foregroundStyle(Color(hex: Glow.colors[0])) }
+                    if dollars > 0 {
+                        HStack(spacing: 4) { SandDollar(size: 15); Text("+\(dollars)") }.foregroundStyle(Color.foam)
+                            .accessibilityElement(children: .ignore).accessibilityLabel("\(dollars) sand dollar\(dollars == 1 ? "" : "s")").accessibilityIdentifier("earned-dollars")
+                    }
                 }
                 .font(.footnote.weight(.medium)).foregroundStyle(Color.haze).lineLimit(1).minimumScaleFactor(0.75).opacity(step > 0 ? 1 : 0)
                 Spacer()
@@ -37,11 +42,12 @@ struct LandingScreen: View {
                     if let s = l.met {
                         Text(l.firstTime ? "First sighting" : "Seen again").label(l.firstTime ? .lamp : .haze)
                         Text(s.name).font(.story(27, .medium)).foregroundStyle(Color(hex: s.color))
-                        Text(s.fact).font(.story(16)).italic().foregroundStyle(Color.haze).multilineTextAlignment(.center)
-                    } else if l.stray == nil, l.light == nil {
-                        Text("Stay down fifteen minutes and something usually turns up.").font(.story(16)).italic().foregroundStyle(Color.deep).multilineTextAlignment(.center)
+                        Text(s.fact).font(.story(16)).foregroundStyle(Color.haze).multilineTextAlignment(.center)
+                    } else if l.stray == nil, l.light == nil, drifted == nil {
+                        Text("Stay down fifteen minutes and something usually turns up.").font(.story(16)).foregroundStyle(Color.deep).multilineTextAlignment(.center)
                     }
                     if let id = l.stray { Text("\(Strays.name(for: id)) has let go. It's just pleased to see you now.").font(.footnote).foregroundStyle(Color.haze).multilineTextAlignment(.center).padding(.top, 6) }
+                    if let drifted { DriftedIn(ware: drifted).padding(.top, 10) }
                 }
                 .opacity(step > 1 ? 1 : 0).offset(y: step > 1 || calm ? 0 : 14) }
                 if asks {
@@ -78,6 +84,30 @@ struct LandingScreen: View {
             .sheet(item: $noting) { NoteSheetView(sheet: $0) }
             .sheet(isPresented: $chest) { PrizeSheet(prizes: l.prizes) }
         }
+    }
+}
+
+/// Something to wear came in on this dive.
+private struct DriftedIn: View {
+    @Environment(Store.self) private var store
+    var ware: Ware
+
+    var body: some View {
+        let on = store.look.has(ware.key)
+        HStack(spacing: 12) {
+            WareIcon(ware: ware, size: 44)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Something drifted in").label(.lamp)
+                Text(ware.name).font(.story(17, .medium)).foregroundStyle(Color.foam)
+            }
+            .lineLimit(1).minimumScaleFactor(0.7).accessibilityElement(children: .combine)
+            Spacer(minLength: 0)
+            Button { Feel.latch(); withAnimation(.snappy) { store.wear(ware.key) } } label: {
+                Text(on ? "It's on" : "Put it on").font(.subheadline.weight(.semibold)).foregroundStyle(on ? Color.haze : .lamp).lineLimit(1).fixedSize().padding(.horizontal, 14).frame(height: 44).contentShape(Capsule())
+            }
+            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule()).disabled(on).accessibilityIdentifier("put-on")
+        }
+        .accessibilityElement(children: .contain).accessibilityIdentifier("drifted")
     }
 }
 

@@ -67,7 +67,7 @@ struct LogScreen: View {
                 Spacer()
                 Text("\(z.top.formatted()) m").font(.dial(13)).foregroundStyle(Color.haze)
             }
-            Text(z.line).font(.story(15)).italic().foregroundStyle(Color.haze)
+            Text(z.line).font(.story(15)).foregroundStyle(Color.haze)
         }
         .padding(.horizontal, 22).padding(.vertical, 26)
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
@@ -140,7 +140,7 @@ struct LogScreen: View {
                     Text(Words.day(e.heldAt)).font(.caption).foregroundStyle(Color.deep)
                 }
             }
-            if let z = Zone.all.first(where: { $0.top > store.sea.reached }) { Text("\(z.name) begins at \(z.top.formatted()) m").font(.story(16)).italic().foregroundStyle(Color.deep) }
+            if let z = Zone.all.first(where: { $0.top > store.sea.reached }) { Text("\(z.name) begins at \(z.top.formatted()) m").font(.story(16)).foregroundStyle(Color.deep) }
         }
         .padding(.top, 60)
     }
@@ -219,12 +219,12 @@ struct SightingCard: View {
             if entry.firstSighting, let s = entry.sighting {
                 CreatureView(kind: .species(s), size: 210)
                 Text(s.name).font(.story(32, .medium)).foregroundStyle(Color(hex: s.color))
-                Text(s.fact).font(.story(18)).italic().foregroundStyle(Color.foam).multilineTextAlignment(.center)
+                Text(s.fact).font(.story(18)).foregroundStyle(Color.foam).multilineTextAlignment(.center)
                 Text("Lives between \(s.from.formatted()) and \(s.to == .max ? "who knows how many" : s.to.formatted()) m").font(.footnote).foregroundStyle(Color.deep)
             } else if let id = entry.tamed {
                 CreatureView(kind: .stray(StrayLook(id: id, stage: entry.session.strayPushes, color: store.colorHex(entry.session.subjectId)), joy: 1), size: 190)
                 Text(Strays.name(for: id)).font(.story(32, .medium)).foregroundStyle(store.color(entry.session.subjectId))
-                Text("Held on through \(Words.minutes(max(1, entry.session.minutes))) of \(entry.session.title), then let go. No hard feelings.").font(.story(18)).italic().foregroundStyle(Color.foam).multilineTextAlignment(.center)
+                Text("Held on through \(Words.minutes(max(1, entry.session.minutes))) of \(entry.session.title), then let go. No hard feelings.").font(.story(18)).foregroundStyle(Color.foam).multilineTextAlignment(.center)
             }
             Text("Met on \(entry.session.startedAt.formatted(date: .long, time: .shortened)), at \(entry.to.formatted()) m, during \(entry.session.title).").font(.footnote).foregroundStyle(Color.haze).multilineTextAlignment(.center).padding(.top, 8)
         }
