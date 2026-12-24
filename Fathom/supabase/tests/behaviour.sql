@@ -66,6 +66,29 @@ insert into fathom.calendar_events (external_id, title, start_at, end_at) values
   on conflict (user_id, external_id) do update set title = excluded.title;
 select pg_temp.ok('free time skips meals and events', string_agg(local_time, ' ' order by starts) = '07:00–08:00 15:00–20:00 21:00–23:00') from fathom.free_slots('2030-01-08', '2030-01-08');
 
+-- the widget
+create function pg_temp.new_key(who text) returns text language plpgsql as $$
+declare r text;
+begin
+  perform set_config('request.jwt.claim.sub', who, true);
+  set local role authenticated;
+  r := public.fathom_new_widget_key();
+  reset role;
+  perform set_config('request.jwt.claim.sub', '', true);
+  return r;
+end $$;
+select pg_temp.new_key(:A) as key1 \gset
+select pg_temp.new_key(:A) as key2 \gset
+set local role anon;
+select public.fathom_widget(:'key1') as w1, public.fathom_widget(:'key2') as w2, public.fathom_widget(null) as w3 \gset
+select pg_temp.fails('the widget role still sees no tables', 'select * from fathom.widget_keys', 'permission denied');
+select pg_temp.fails('and cannot make keys', 'select public.fathom_new_widget_key()', 'permission denied');
+reset role;
+select pg_temp.ok('a replaced key stops working', not (:'w1'::jsonb->>'ok')::boolean and not (:'w3'::jsonb->>'ok')::boolean);
+select pg_temp.ok('the new one shows the sea', (:'w2'::jsonb->>'reached')::int = 200 and jsonb_array_length(:'w2'::jsonb->'week') = 7);
+select pg_temp.ok('and no more than it draws', not :'w2' ~ :A);
+select pg_temp.ok('only a hash of the key is kept', not exists (select 1 from fathom.widget_keys where key_hash = :'key2'));
+
 -- somebody else
 select pg_temp.ok('a second person sees none of it', pg_temp.sync(:B, 0)->'rows'->'blocks' = '[]');
 select pg_temp.ok('and cannot change it', jsonb_array_length(pg_temp.sync(:B, 0, '[{"table":"blocks","id":"30000000-0000-0000-0000-000000000001","fields":{"title":"hacked","start_at":"2030-01-07T12:00:00Z","end_at":"2030-01-07T12:45:00Z"}}]')->'rejected') = 1);

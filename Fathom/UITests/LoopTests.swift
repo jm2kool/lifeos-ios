@@ -46,4 +46,47 @@ final class LoopTests: XCTestCase {
         XCTAssertTrue(app.buttons["dive"].waitForExistence(timeout: 5))
         sleep(2); snap("06-now-after")
     }
+
+    /// Up to the plan, add a block in two taps, look at tests, chapters and the logbook.
+    func testPlanAndLogbook() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["Plan"].waitForExistence(timeout: 20))
+        app.buttons["Plan"].tap()
+        sleep(2); snap("10-days")
+        app.buttons["add"].tap()
+        XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 5))
+        app.buttons["Biology"].firstMatch.tap()
+        sleep(1); snap("11-add")
+        app.buttons["save"].tap()
+        sleep(1)
+
+        // Drag the first planned block down an hour: it should offer an undo.
+        let block = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Quadratics' AND label CONTAINS 'put off'")).firstMatch
+        if block.waitForExistence(timeout: 4) {
+            let from = block.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+            from.press(forDuration: 0.6, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 90)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 4), "putting a block off can be undone")
+            snap("12-pushed")
+            app.buttons["Undo"].tap()
+        }
+        app.buttons["Tests"].tap(); sleep(1); snap("13-tests")
+        app.buttons["Chapters"].tap(); sleep(1); snap("14-chapters")
+        app.buttons["Logbook"].tap(); sleep(2); snap("15-log")
+        app.swipeUp(); app.swipeUp(); sleep(1); snap("16-log-deeper")
+        app.buttons["Now"].tap()
+        XCTAssertTrue(app.buttons["dive"].waitForExistence(timeout: 5))
+        app.buttons["Settings"].tap(); sleep(1); snap("17-settings")
+    }
+
+    /// The very first launch: no account, nothing planned. It should still be one tap from starting.
+    func testFirstLaunch() {
+        let app = launch(["FATHOM_EMPTY": "1"])
+        XCTAssertTrue(app.buttons["dive"].waitForExistence(timeout: 20))
+        sleep(2); snap("20-first-launch")
+        app.buttons["Just 5 minutes"].tap()
+        allowAlerts()
+        XCTAssertTrue(app.buttons["surface"].waitForExistence(timeout: 5))
+        app.buttons["surface"].press(forDuration: 1.6)
+        XCTAssertTrue(app.buttons["dive"].waitForExistence(timeout: 5), "coming straight back up is a slip, not a dive")
+    }
 }

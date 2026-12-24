@@ -1,0 +1,216 @@
+import SwiftUI
+
+/// Plan a block, or change one. Everything is already filled in, so adding one is usually a single tap.
+struct BlockSheet: View {
+    @Environment(Store.self) private var store
+    @Environment(Ship.self) private var ship
+    @Environment(\.dismiss) private var dismiss
+    @State var block: Block
+    var isNew: Bool
+    @State private var picksTime = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                HStack(alignment: .top) {
+                    TextField(placeholder, text: $block.title, axis: .vertical).font(.story(28, .medium)).foregroundStyle(Color.foam).submitLabel(.done).lineLimit(1...3)
+                    if !isNew, stage > 0 { CreatureView(kind: .stray(ship.look(block, stage), joy: 0), size: 74).padding(.top, -18).padding(.trailing, -8) }
+                }
+                if !isNew, stage > 0, block.status == .planned {
+                    Text("\(Strays.name(for: block.id)) lives here. \(block.pushCount > 0 ? Words.pushes(block.pushCount).capitalizedFirst : "Slipped by"), worth \(Rules.lift(pushes: stage) + Rules.plunge(pushes: stage)) m when you do it.")
+                        .font(.subheadline).foregroundStyle(Color.haze)
+                }
+                SubjectChips(chosen: $block.subjectId).onChange(of: block.subjectId) { block.chapterId = nil }
+                if let s = block.subjectId, !store.chapters(of: s).isEmpty { chapters(s) }
+                when
+                if !isNew { actions }
+            }
+            .padding(.horizontal, 22).padding(.top, 30).padding(.bottom, 20)
+        }
+        .safeAreaInset(edge: .bottom) { SheetButton(title: isNew ? "Add it" : "Save") { save() }.disabled(clash != nil) }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .scrollDismissesKeyboard(.interactively)
+    }
+
+    private var stage: Int { Strays.stage(of: block, at: store.now) }
+    private var placeholder: String { store.chapter(block.chapterId)?.title.nonEmpty ?? store.subject(block.subjectId)?.name ?? "What is it?" }
+
+    private func chapters(_ s: UUID) -> some View {
+        Menu {
+            Button("No chapter") { block.chapterId = nil }
+            ForEach(store.chapters(of: s)) { c in
+                Button { block.chapterId = c.id } label: { Label(name(c), systemImage: c.doneAt != nil ? "checkmark.circle" : c.id == block.chapterId ? "checkmark" : "") }
+            }
+        } label: {
+            HStack {
+                Text(store.chapter(block.chapterId).map(name) ?? "Any chapter").foregroundStyle(block.chapterId == nil ? Color.haze : .foam).lineLimit(1)
+                Spacer()
+                Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(Color.deep)
+            }
+            .padding(.horizontal, 16).frame(height: 48).contentShape(Rectangle())
+        }
+        .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    private func name(_ c: Chapter) -> String { [c.number.map { "\($0)." }, c.title.nonEmpty].compactMap { $0 }.joined(separator: " ") }
+
+    // MARK: When
+
+    private var when: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("\(Words.day(block.startAt)), \(Words.time(block.startAt))").font(.story(21)).foregroundStyle(Color.foam).contentTransition(.numericText())
+                Spacer()
+                Menu {
+                    ForEach([25, 45, 60, 90], id: \.self) { m in Button(Words.minutes(m)) { block.endAt = block.startAt.addingTimeInterval(Double(m * 60)) } }
+                } label: { Text(Words.minutes(Int(block.duration / 60))).font(.subheadline.weight(.medium)).foregroundStyle(Color.lamp).padding(.vertical, 8) }
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(openings, id: \.self) { d in
+                        Button { withAnimation(.snappy) { set(d) }; Feel.tick() } label: {
+                            Text("\(Calendar.current.isDate(d, inSameDayAs: store.now) ? "" : Words.day(d) + " ")\(Words.time(d))").font(.subheadline.weight(.medium))
+                                .foregroundStyle(d == block.startAt ? Color.lamp : .foam).padding(.horizontal, 14).frame(height: 38)
+                        }
+                        .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule())
+                    }
+                    Button { withAnimation(.snappy) { picksTime.toggle() } } label: { Image(systemName: "clock").foregroundStyle(Color.haze).frame(width: 44, height: 38) }
+                        .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule()).accessibilityLabel("Pick a time")
+                }
+                .padding(.horizontal, 22)
+            }
+            .padding(.horizontal, -22).scrollClipDisabled()
+            if picksTime {
+                DatePicker("Starts", selection: Binding(get: { block.startAt }, set: { set($0) }), displayedComponents: [.date, .hourAndMinute]).datePickerStyle(.graphical).tint(.lamp)
+            }
+            if let clash { Label(clash, systemImage: "fork.knife").font(.footnote).foregroundStyle(Color(hex: "#FF9F7A")) }
+        }
+    }
+
+    /// The next few free gaps, so picking a time is a tap.
+    private var openings: [Date] {
+        var out: [Date] = [], busy = store.busy(except: block.id), from = store.now
+        for _ in 0..<5 {
+            guard let d = store.schedule.firstOpening(after: from, length: block.duration, busy: busy) else { break }
+            out.append(d)
+            busy.append(Span(start: d, end: d.addingTimeInterval(block.duration + 5400)))
+            from = d
+        }
+        return out
+    }
+
+    private func set(_ d: Date) {
+        let long = block.duration
+        block.startAt = d
+        block.endAt = d.addingTimeInterval(long)
+    }
+
+    private var clash: String? {
+        guard block.status == .planned, let m = store.schedule.meals(on: block.startAt).first(where: { $0.span.overlaps(block.span) }) else { return nil }
+        return "That runs into \(m.name.lowercased()). It stays free."
+    }
+
+    // MARK: Doing things
+
+    private var actions: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                if block.status == .planned { action("Dive now", "arrow.down", .lamp) { dismiss(); ship.dive(store.block(block.id)) } }
+                action(block.status == .done ? "Not done after all" : "Tick it off", block.status == .done ? "arrow.uturn.backward" : "checkmark", .foam) {
+                    var b = store.block(block.id) ?? block
+                    b.status = b.status == .done ? .planned : .done
+                    b.doneAt = b.status == .done ? Date() : nil
+                    store.put(b); Feel.tap(1); dismiss()
+                }
+            }
+            HStack(spacing: 10) {
+                if block.status == .planned, stage > 0 {
+                    // Dropping it for good is allowed. It's better than carrying it around.
+                    action("Let it go", "wind", .haze) {
+                        guard let old = store.block(block.id) else { return }
+                        var b = old
+                        b.status = .letGo
+                        store.put(b)
+                        store.toast = .init(text: "\(Strays.name(for: b.id)) swam off happily.") { store.put(old) }
+                        dismiss()
+                    }
+                }
+                action("Delete", "trash", Color(hex: "#FF8E86")) {
+                    guard let old = store.block(block.id) else { return }
+                    store.delete(old)
+                    store.toast = .init(text: "Deleted \(store.title(old)).") { store.put(old) }
+                    dismiss()
+                }
+            }
+        }
+    }
+
+    private func action(_ title: String, _ symbol: String, _ color: Color, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            Label(title, systemImage: symbol).font(.subheadline.weight(.medium)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, minHeight: 48)
+        }
+        .buttonStyle(.plain).glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    private func save() {
+        block.title = block.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if isNew {
+            store.put(block)
+            Feel.tug()
+        } else if let old = store.block(block.id) {
+            // The new time goes through `move`, so putting it off from here counts too.
+            var b = block
+            b.startAt = old.startAt
+            b.endAt = old.startAt.addingTimeInterval(block.duration)
+            store.put(b)
+            store.move(b, to: block.startAt)
+        }
+        dismiss()
+    }
+}
+
+struct SubjectChips: View {
+    @Environment(Store.self) private var store
+    @Binding var chosen: UUID?
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(store.subjects) { s in
+                    let on = chosen == s.id
+                    Button { chosen = on ? nil : s.id; Feel.tick() } label: {
+                        HStack(spacing: 7) {
+                            Circle().fill(Color(hex: s.color)).frame(width: 7, height: 7)
+                            Text(s.name).font(.subheadline.weight(.medium)).foregroundStyle(on ? Color.black : .foam)
+                        }
+                        .padding(.horizontal, 14).frame(height: 38)
+                    }
+                    .buttonStyle(.plain)
+                    .glassEffect(on ? .regular.tint(Color(hex: s.color)).interactive() : .regular.interactive(), in: Capsule())
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, 22)
+        }
+        .padding(.horizontal, -22).scrollClipDisabled()
+    }
+}
+
+struct SheetButton: View {
+    var title: String
+    var act: () -> Void
+    @Environment(\.isEnabled) private var on
+
+    var body: some View {
+        Button(action: act) {
+            Text(title).font(.system(size: 18, weight: .bold)).foregroundStyle(Color(hex: "#241503")).frame(maxWidth: .infinity, minHeight: 54)
+        }
+        .buttonStyle(.plain).lampGlass().opacity(on ? 1 : 0.4).padding(.horizontal, 22).padding(.bottom, 8)
+        .accessibilityIdentifier("save")
+    }
+}
+
+extension String {
+    var nonEmpty: String? { isEmpty ? nil : self }
+}
