@@ -19,7 +19,7 @@ enum WareArt {
         GadgetArt.draw(b.at(Pt(0, -mid * 2 / tall), scale: 2 / tall), key, t, on: 0, times: 0, .init())
     }
     /// How tall each is, foot to top, and where its middle is.
-    static let roomSizes: [String: (Double, Double)] = [:]
+    static let roomSizes: [String: (Double, Double)] = ["beanbag": (124, -24), "rocker": (142, -56), "arcade": (160, -73)]
 
     /// A sand dollar, around (0, 0), radius 1.
     static func sandDollar(_ b: Brush, _ t: Double) {
