@@ -177,7 +177,10 @@ final class LoopTests: XCTestCase {
         let app = launch(["FATHOM_TODAY": "1"])
         XCTAssertTrue(app.buttons["Plan"].waitForExistence(timeout: 20))
         allowAlerts()
-        app.buttons["Plan"].tap(); sleep(1)
+        app.buttons["Plan"].tap()
+        // The first tap of a run can get lost while the simulator is still waking up.
+        if !app.buttons["Today"].waitForExistence(timeout: 6) { app.buttons["Plan"].tap() }
+        XCTAssertTrue(app.buttons["Today"].waitForExistence(timeout: 6))
         app.buttons["Today"].tap()
         let done = app.buttons["complete-Physics revision"]
         XCTAssertTrue(done.waitForExistence(timeout: 5))
@@ -339,7 +342,7 @@ final class LoopTests: XCTestCase {
             XCTAssertTrue(app.buttons["dive"].waitForExistence(timeout: 20))
             allowAlerts()
             sleep(2); snap("12\(deck)-outside")
-            app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            app.buttons["aboard"].tap()
             XCTAssertTrue(app.buttons["ashore"].waitForExistence(timeout: 6), "tapping the sub goes aboard")
             sleep(4); snap("12\(deck)-climbing")
             sleep(12); snap("12\(deck)-there")

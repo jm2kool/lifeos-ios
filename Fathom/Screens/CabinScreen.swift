@@ -6,6 +6,8 @@ struct CabinScreen: View {
     var rests: UUID?
     /// Somebody's card is up, so whatever is written over the room steps aside.
     var reading: Binding<Bool> = .constant(false)
+    /// How you've settled down, said up under the clock instead of on top of you.
+    var telling: Binding<String?> = .constant(nil)
     @Environment(Ship.self) private var ship
     @Environment(Store.self) private var store
     @Environment(\.scenePhase) private var phase
@@ -204,13 +206,18 @@ struct CabinScreen: View {
         ship.cabin.stepped = { Task { @MainActor in Feel.step() } }
         ship.cabin.used = { g, times in Task { @MainActor in use(g, times) } }
         ship.cabin.climbed = { d in Task { @MainActor in deck = d; Feel.latch() } }
-        ship.cabin.settled = { l in Task { @MainActor in say(Line(name: "Comfortable", line: l.line, long: 4)) } }
+        ship.cabin.settled = { l in Task { @MainActor in settled(l) } }
         settle()
     }
 
     private func settle() {
         if let id = rests { ship.settleDown(for: id) }
         deck = ship.cabin.deck
+    }
+
+    private func settled(_ l: Lounge) {
+        guard resting else { return say(Line(name: "Comfortable", line: l.line, long: 4)) }
+        withAnimation(.smooth) { note = nil; telling.wrappedValue = l.line }
     }
 
     /// You've got there and had a go on it.

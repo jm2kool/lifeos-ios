@@ -8,16 +8,17 @@ struct BreakScreen: View {
     @Environment(Captain.self) private var captain
     @State private var noting: NoteSheet?
     @State private var reading = false
+    @State private var told: String?
 
     var body: some View {
         if let d = captain.dive, let end = d.restEndsAt {
             ZStack {
-                CabinScreen(rests: d.id, reading: $reading)
+                CabinScreen(rests: d.id, reading: $reading, telling: $told)
                 VStack(spacing: 4) {
                     Text("\(d.breakMinutes(at: captain.now)) min break").label()
                     Text(Words.clock(end.timeIntervalSince(captain.now))).font(.dial(50)).foregroundStyle(Color.foam).contentTransition(.numericText(countsDown: true))
                         .animation(.smooth(duration: 0.35), value: Int(end.timeIntervalSince(captain.now)))
-                    Text(advice(end)).font(.story(17)).foregroundStyle(Color.foam).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    Text(told ?? advice(end)).font(.story(17)).foregroundStyle(Color.foam).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     if let b = Now.after(.open, blocks: store.blocks, now: store.now, calendar: .current) {
                         Text("Then \(store.title(b)) at \(Words.time(b.startAt))").font(.footnote).foregroundStyle(Color.haze).lineLimit(1)
                     }
@@ -32,6 +33,12 @@ struct BreakScreen: View {
                     LinearGradient(colors: [.black.opacity(0.62), .black.opacity(0.3), .clear], startPoint: .top, endPoint: .bottom).frame(height: 300).ignoresSafeArea().allowsHitTesting(false)
                 }
                 .opacity(reading ? 0 : 1).allowsHitTesting(!reading).accessibilityHidden(reading)
+            }
+            .task(id: told) {
+                guard told != nil else { return }
+                try? await Task.sleep(for: .seconds(6))
+                guard !Task.isCancelled else { return }
+                withAnimation(.smooth) { told = nil }
             }
             .sheet(item: $noting) { NoteSheetView(sheet: $0) }
         }
