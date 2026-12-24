@@ -136,3 +136,4 @@ html.inner,.inner body{background-color:#080706;color:var(--iv)}.inner nav:not(.
 .cgf small{font:600 11px/1.4 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:#E6CF9F}.cgf h1{margin:10px 0 8px;font-size:36px;color:inherit}.cgf p{max-width:300px;line-height:1.5;opacity:.85}.cgf small,.cgf h1,.cgf p,.cgf .lbtn{animation-name:cgfu;animation-duration:.6s;animation-delay:.6s;animation-fill-mode:both}
 .cgf.bye{opacity:0;transition:opacity .35s;pointer-events:none}@keyframes cgfi{from{opacity:0}}@keyframes cgfu{from{opacity:0;transform:translateY(14px)}}@keyframes cgfd{from{opacity:0;transform:translateY(-70vh) rotate(-22deg)}}
 @media (prefers-reduced-motion:reduce){.cgf *,.cgf{animation:none!important}}
+.cm-t.any{font:500 20px/1.3 var(--sans);letter-spacing:0}
