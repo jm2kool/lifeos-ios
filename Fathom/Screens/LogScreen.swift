@@ -21,6 +21,7 @@ struct LogScreen: View {
         ScrollView {
             VStack(spacing: 0) {
                 Week().padding(.horizontal, 22).padding(.top, 14).padding(.bottom, 20)
+                Journal().padding(.horizontal, 22).padding(.bottom, 26)
                 if !store.sea.log.isEmpty { BestTime().padding(.horizontal, 22).padding(.bottom, 24) }
                 NextReward().frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 22).padding(.bottom, 24)
                 ForEach(rows) { r in

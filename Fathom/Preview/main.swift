@@ -26,6 +26,28 @@ final class Recorder: Pen {
     func stroke(_ o: Outline, _ p: Paint, width: Double, glow: Bool) { ops.append(["s", path(o), paint(p), glow, n(width)]) }
 }
 
+func reefId(_ i: Int) -> UUID { UUID(uuid: (UInt8(i % 251), 9, UInt8(i % 7), 4, 5, UInt8(i / 251), 0x40, 8, 9, 1, 2, 3, 4, 5, 6, 7)) }
+
+func reefPatches(_ kind: String) -> [Reef.Patch] {
+    func patch(_ s: Int, _ name: String, _ color: String, _ glows: [Double], resting: Bool = false, last: Date? = nil) -> Reef.Patch {
+        Reef.Patch(id: reefId(200 + s), name: name, color: color, corals: glows.enumerated().map { i, g in
+            Reef.Coral(id: reefId(s * 40 + i), name: "Chapter \(i + 1)", state: g == 0 ? .bud : resting ? .resting : .alive, glow: g, last: last)
+        })
+    }
+    switch kind {
+    case "fresh": return [patch(0, "Physics", "#5CC8FF", [1, 1, 0.97, 1, 0.95, 1])]
+    case "mixed": return [patch(0, "Physics", "#5CC8FF", [1, 0.4, 0, 0.8, 0.25, 0, 0.6, 0.95])]
+    case "fading": return [patch(1, "Biology", "#5BE3A1", [0.4, 0.3, 0.26, 0.24, 0.35, 0.4, 0.24])]
+    case "one": return [patch(2, "Eng Lit", "#FF7A9C", [0.9])]
+    case "buds": return [patch(3, "Math", "#C38BFF", [0, 0, 0, 0, 0])]
+    case "resting": return [patch(3, "Math", "#C38BFF", [0.62, 0.62, 0.62, 0.62], resting: true)]
+    case "forty": return [patch(4, "History", "#FFB35C", (0..<40).map { [1, 0.7, 0.4, 0, 0.25, 0.9][$0 % 6] })]
+    case "bloom": return [patch(5, "Chemistry", "#FFD65C", [1, 1, 1], last: Date())]
+    case "none": return [patch(6, "Geography", "#8FE0FF", [])]
+    default: return [patch(0, "Physics", "#5CC8FF", [1, 0.4, 0, 0.8]), patch(1, "Biology", "#5BE3A1", [0.5, 0.9]), patch(2, "Eng Lit", "#FF7A9C", [1]), patch(3, "Math", "#C38BFF", (0..<14).map { Double($0 % 4) / 3 })]
+    }
+}
+
 func sheet(_ name: String) -> (Double, Double, [Recorder]) {
     let r = Recorder(), b = Brush(r)
     switch name {
@@ -130,6 +152,43 @@ func sheet(_ name: String) -> (Double, Double, [Recorder]) {
         for (i, m) in [0, 3, 10, 25, 60].enumerated() { TankArt.draw(b.at(Pt(130 + Double(i) * 230, 170), scale: 120), full: TankArt.fill(m), 1.7) }
         for (i, m) in [0, 3, 10, 25, 60].enumerated() { TankArt.draw(b.at(Pt(130 + Double(i) * 230, 350), scale: 11), full: TankArt.fill(m), 1.7) }
         return (1200, 400, [r])
+    // Reefs in the band, one under the other, and full screen: `reef-look`, `reef-look-40`.
+    case "reef-kinds":
+        var found: [ReefCoral.Kind: Int] = [:], n = 0
+        b.fill(.box(0, 0, 1240, 900, 0), RGBA("#0A2E47"))
+        for i in 0..<200 {
+            let c = ReefCoral(reefId(i), color: RGBA("#5CC8FF"), simple: false)
+            guard found[c.kind] == nil, let col = ReefCoral.Kind.allCases.firstIndex(of: c.kind) else { continue }
+            found[c.kind] = i
+            for (row, glow) in [1, 0.62, 0.4, 0.24].enumerated() {
+                ReefCoral(reefId(i), color: RGBA(["#5CC8FF", "#5BE3A1", "#FFB35C", "#C38BFF", "#FF7A9C", "#FFD65C"][col]), simple: row > 2).draw(b.at(Pt(110 + Double(col) * 200, 200 + Double(row) * 215), scale: 82), glow: glow, 1.3)
+            }
+            n += 1
+        }
+        return (1240, 900, [r])
+    case "reefs":
+        var y = 0.0
+        for k in ["fresh", "mixed", "fading", "one", "buds", "resting", "forty", "several", "none", "bloom"] {
+            b.fill(.box(0, y, 393, 168, 0), .linear([Stop(RGBA("#0E4B70"), 0), Stop(RGBA("#0A3654"), 1)], from: Pt(0, y), to: Pt(0, y + 168)))
+            let s = ReefScene(whole: false)
+            s.show(reefPatches(k), size: Pt(393, 168))
+            for _ in 0..<(k == "bloom" ? 50 : 120) { s.step(1 / 60) }
+            s.draw(b.at(Pt(0, y)))
+            y += 176
+        }
+        return (393, y, [r])
+    case let n where n.hasPrefix("reef-look"):
+        let kinds: [String] = n == "reef-look" ? ["one", "mixed", "several"] : ["forty", "bloom", "none"]
+        for (i, k) in kinds.enumerated() {
+            let s = ReefScene(whole: true)
+            s.show(reefPatches(k), size: Pt(393, 852))
+            for _ in 0..<(k == "bloom" ? 50 : 120) { s.step(1 / 60) }
+            if k == "several" { s.pan = 260 }
+            if k == "mixed" { s.picked = reefId(2) }
+            s.draw(b.at(Pt(Double(i) * 480, 0)))
+            b.fill(.box(Double(i) * 480 + 393, 0, 87, 852, 0), RGBA("#000000"))
+        }
+        return (1353, 852, [r])
     // The widget's pictures, each on clear: the sub at 60 points a radius, and one per species.
     case "sub-art": SubArt.draw(b.at(Pt(220, 180), scale: 60), 1.3); return (440, 600, [r])
     case "sub-dim-art": SubArt.draw(b.at(Pt(220, 180), scale: 60), 1.3, .init(lamp: 0.25)); return (440, 600, [r])

@@ -97,6 +97,7 @@ struct ChaptersView: View {
     @AppStorage("chapters.subject") private var chosen = ""
     /// Only the ones that were this hard. Forgotten when you leave, so nothing stays hidden.
     @State private var only: Effort?
+    @State private var reef = ReefVisit()
     private let everything = "all"
 
     var body: some View {
@@ -118,6 +119,7 @@ struct ChaptersView: View {
                 if store.subjects.isEmpty {
                     Text("Subjects arrive when you sign in, or when Claude adds them.").font(.story(20)).foregroundStyle(Color.haze).multilineTextAlignment(.center).padding(.horizontal, 40).padding(.top, 120)
                 }
+                if !shown.isEmpty { ReefBand(subjects: shown, only: only, visit: $reef) }
                 let again = store.toPlan(subject?.id, only)
                 if !again.isEmpty {
                     NoticeLine(symbol: "arrow.counterclockwise", color: .lamp, text: "\(again.count) to go over again. Claude can find the times.", button: "Plan", id: "plan-revision") { ship.asking = .init(revise: again) }
@@ -143,6 +145,7 @@ struct ChaptersView: View {
             }
             .scrollIndicators(.hidden)
         }
+        .visitsReef($reef, open: edit)
     }
 
     private func tab(_ name: String, _ color: String?, on: Bool, _ key: String) -> some View {
