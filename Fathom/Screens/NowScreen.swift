@@ -16,7 +16,7 @@ struct NowScreen: View {
                     }
                     Spacer()
                     Button { ship.showsSettings = true } label: {
-                        Image(systemName: "slider.horizontal.3").font(.system(size: 16, weight: .medium)).foregroundStyle(Color.haze).frame(width: 44, height: 44)
+                        Image(systemName: "slider.horizontal.3").font(.system(size: 16, weight: .medium)).foregroundStyle(Color.haze).frame(width: 44, height: 44).contentShape(Circle())
                     }
                     .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Circle())
                     .accessibilityLabel("Settings")
@@ -190,7 +190,7 @@ private struct SubjectPicker: View {
                             Circle().fill(Color(hex: s.color)).frame(width: 7, height: 7)
                             Text(s.name).font(.subheadline.weight(.medium)).foregroundStyle(Color.foam)
                         }
-                        .padding(.horizontal, 14).frame(height: 38)
+                        .padding(.horizontal, 14).frame(height: 38).contentShape(Capsule())
                     }
                     .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule())
                     .accessibilityHint("Asks how deep")
