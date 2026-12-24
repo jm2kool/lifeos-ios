@@ -64,51 +64,111 @@ struct TestsView: View {
     }
 }
 
-/// Every chapter, by subject. Tap to tick, press the plus to plan it. A finished one counts down to going over it again.
+/// Every chapter, one subject at a time or all together, and only the hard ones if you like. Tap to tick, press the plus to
+/// plan it. A finished one counts down to going over it again.
 struct ChaptersView: View {
     @Environment(Ship.self) private var ship
     @Environment(Store.self) private var store
     var plan: (UUID?, UUID?) -> Void
     var edit: (Chapter) -> Void
     @AppStorage("chapters.subject") private var chosen = ""
+    /// Only the ones that were this hard. Forgotten when you leave, so nothing stays hidden.
+    @State private var only: Effort?
+    private let everything = "all"
 
     var body: some View {
-        let subject = store.subjects.first { $0.id.uuidString == chosen } ?? store.subjects.first
+        let all = chosen == everything && store.subjects.count > 1
+        let subject = all ? nil : store.subjects.first { $0.id.uuidString == chosen } ?? store.subjects.first
+        let shown = all ? store.subjects : [subject].compactMap { $0 }
+        let chapters = shown.flatMap { store.chapters(of: $0.id) }
         VStack(spacing: 0) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    ForEach(store.subjects) { s in
-                        let all = store.chapters(of: s.id), done = all.filter { $0.doneAt != nil }.count
-                        Button { withAnimation(.snappy) { chosen = s.id.uuidString }; Feel.tick() } label: {
-                            HStack(spacing: 7) {
-                                Circle().fill(Color(hex: s.color)).frame(width: 7, height: 7)
-                                Text(s.name).font(.subheadline.weight(.medium)).foregroundStyle(subject?.id == s.id ? Color.foam : .haze)
-                                if done > 0 { Text("\(done)/\(all.count)").font(.caption).monospacedDigit().foregroundStyle(Color.deep) }
-                            }
-                            .padding(.horizontal, 14).frame(height: 38).contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .background { if subject?.id == s.id { Color.clear.glassEffect(.regular, in: Capsule()) } }
-                    }
+                    if store.subjects.count > 1 { tab("All", nil, store.subjects.flatMap { store.chapters(of: $0.id) }, on: all, everything).accessibilityIdentifier("everything") }
+                    ForEach(store.subjects) { s in tab(s.name, s.color, store.chapters(of: s.id), on: subject?.id == s.id, s.id.uuidString) }
                 }
                 .padding(.horizontal, 18)
             }
-            .padding(.bottom, 6)
+            .padding(.bottom, 8)
+            if !chapters.isEmpty { hardness(chapters).padding(.horizontal, 18).padding(.bottom, 8) }
             ScrollView {
                 if store.subjects.isEmpty {
                     Text("Subjects arrive when you sign in, or when Claude adds them.").font(.story(20)).foregroundStyle(Color.haze).multilineTextAlignment(.center).padding(.horizontal, 40).padding(.top, 120)
                 }
+                let again = store.toPlan(subject?.id, only)
+                if !again.isEmpty {
+                    NoticeLine(symbol: "arrow.counterclockwise", color: .lamp, text: "\(again.count) to go over again. Claude can find the times.", button: "Plan", id: "plan-revision") { ship.asking = .init(revise: again) }
+                        .padding(.horizontal, 18).padding(.vertical, 6)
+                }
                 LazyVStack(spacing: 0) {
-                    ForEach(store.chapters(of: subject?.id)) { c in row(c, subject) }
+                    ForEach(shown) { s in
+                        let list = store.chapters(of: s.id).filter { only == nil || $0.felt == only }
+                        if !list.isEmpty {
+                            if all { header(s) }
+                            ForEach(list) { c in row(c, s) }
+                        }
+                    }
                 }
                 .padding(.horizontal, 22).padding(.bottom, 40)
+                if let only, !chapters.contains(where: { $0.felt == only }) {
+                    VStack(spacing: 8) {
+                        Text(Voice.none(only, in: subject?.name)).font(.story(24)).foregroundStyle(Color.foam)
+                        Text("You say how hard a chapter was when you tick it off.").font(.subheadline).foregroundStyle(Color.haze)
+                    }
+                    .multilineTextAlignment(.center).padding(.horizontal, 40).padding(.top, 60)
+                }
             }
             .scrollIndicators(.hidden)
         }
     }
 
+    private func tab(_ name: String, _ color: String?, _ list: [Chapter], on: Bool, _ key: String) -> some View {
+        let done = list.filter { $0.doneAt != nil }.count
+        return Button { withAnimation(.snappy) { chosen = key }; Feel.tick() } label: {
+            HStack(spacing: 7) {
+                if let color { Circle().fill(Color(hex: color)).frame(width: 7, height: 7) }
+                Text(name).font(.subheadline.weight(.medium)).foregroundStyle(on ? Color.foam : .haze)
+                if done > 0 { Text("\(done)/\(list.count)").font(.caption).monospacedDigit().foregroundStyle(Color.deep) }
+            }
+            .padding(.horizontal, 14).frame(height: 38).contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .background { if on { Color.clear.glassEffect(.regular, in: Capsule()) } }
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    /// How hard they were. Tap one to see only those, and again to see them all.
+    private func hardness(_ chapters: [Chapter]) -> some View {
+        HStack(spacing: 8) {
+            ForEach([Effort.hard, .medium, .easy], id: \.self) { e in
+                let on = only == e, n = chapters.filter { $0.felt == e }.count
+                Button { withAnimation(.snappy(duration: 0.25)) { only = on ? nil : e }; Feel.tick() } label: {
+                    HStack(spacing: 6) {
+                        Text(Voice.name(e)).foregroundStyle(on ? Color(hex: "#241503") : n > 0 ? .foam : .haze)
+                        Text("\(n)").monospacedDigit().foregroundStyle(on ? Color(hex: "#241503").opacity(0.7) : .haze)
+                    }
+                    .font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.75)
+                    .frame(maxWidth: .infinity, minHeight: 44).key(!on)
+                }
+                .buttonStyle(.plain).lampGlass(on)
+                .accessibilityLabel("\(Voice.name(e)), \(n)").accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("only-\(e.rawValue)")
+            }
+        }
+    }
+
+    private func header(_ s: Subject) -> some View {
+        HStack(spacing: 8) {
+            Circle().fill(Color(hex: s.color)).frame(width: 7, height: 7)
+            Text(s.name).label(.haze)
+            Spacer()
+        }
+        .padding(.top, 20).padding(.bottom, 4)
+        .accessibilityAddTraits(.isHeader)
+    }
+
     private func row(_ c: Chapter, _ s: Subject?) -> some View {
         let done = c.doneAt != nil, left = c.daysLeft(at: store.now, .current) ?? 0
+        let hard = c.felt.map { "\(Voice.name($0)). " } ?? ""
         let next = store.blocks.filter { $0.chapterId == c.id && $0.status == .planned && $0.endAt > store.now }.min { $0.startAt < $1.startAt }
         return HStack(spacing: 14) {
             Button {
@@ -122,8 +182,8 @@ struct ChaptersView: View {
             Button { edit(c) } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(c.title.isEmpty ? "Chapter \(c.number ?? 0)" : c.title).font(.system(size: 17)).foregroundStyle(done ? Color.deep : .foam).multilineTextAlignment(.leading)
-                    if let b = next { Text("\(Words.day(b.startAt)), \(Words.time(b.startAt))").font(.caption).foregroundStyle(Color.lamp) }
-                    else if done { Text(left > 0 ? "Again \(Words.again(left)), for \(Words.minutes(c.minutes))" : Voice.howLongAgo(c, at: store.now)).font(.caption).foregroundStyle(left > 0 ? Color.deep : .lamp) }
+                    if let b = next { Text("\(hard)\(Words.day(b.startAt)), \(Words.time(b.startAt))").font(.caption).foregroundStyle(Color.lamp) }
+                    else if done { Text(hard + (left > 0 ? "Again \(Words.again(left)), for \(Words.minutes(c.minutes))" : Voice.howLongAgo(c, at: store.now))).font(.caption).foregroundStyle(left > 0 ? Color.deep : .lamp) }
                     else if let n = c.number { Text("Chapter \(n)").font(.caption).foregroundStyle(Color.deep) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())

@@ -24,12 +24,40 @@ enum Revision {
     /// What it's time to go back over: the hardest first, then whatever has waited longest. A chapter that already has
     /// a block isn't here, because the plan is looking after it.
     static func due(_ chapters: [Chapter], blocks: [Block], now: Date, calendar: Calendar) -> [Chapter] {
-        let planned = Set(blocks.filter { $0.deletedAt == nil && $0.status == .planned && !Strays.swamOff($0, at: now) }.compactMap(\.chapterId))
+        let planned = planned(blocks, at: now)
         return chapters
             .compactMap { c in c.due(calendar).map { (c, $0) } }
             .filter { $0.1 <= now && !planned.contains($0.0.id) }
             .sorted { a, b in (a.0.minutes, b.1, a.0.id.uuidString) > (b.0.minutes, a.1, b.0.id.uuidString) }
             .map(\.0)
+    }
+
+    private static func planned(_ blocks: [Block], at now: Date) -> Set<UUID> {
+        Set(blocks.filter { $0.deletedAt == nil && $0.status == .planned && !Strays.swamOff($0, at: now) }.compactMap(\.chapterId))
+    }
+
+    /// Everything finished that has no block yet, due or not: the soonest first, and the harder one first on the same day.
+    static func toPlan(_ chapters: [Chapter], blocks: [Block], now: Date, calendar: Calendar) -> [Chapter] {
+        let planned = planned(blocks, at: now)
+        return chapters
+            .compactMap { c in c.due(calendar).map { (c, $0) } }
+            .filter { !planned.contains($0.0.id) }
+            .sorted { a, b in (a.1, b.0.minutes, a.0.id.uuidString) < (b.1, a.0.minutes, b.0.id.uuidString) }
+            .map(\.0)
+    }
+
+    /// Asks Claude for a plan, saying how hard each one was, when it's time again and how long to give it.
+    static func request(_ chapters: [Chapter], subject: (UUID) -> String?, note: String = "", now: Date, calendar: Calendar) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.calendar = calendar
+        f.timeZone = calendar.timeZone
+        f.dateFormat = "EEE d MMM"
+        let list = chapters.map { c in
+            let day = c.due(calendar).map { ($0 < calendar.startOfDay(for: now) ? "was due " : "due ") + f.string(from: $0) }
+            return "- " + c.name + (subject(c.subjectId).map { " (\($0))" } ?? "") + ": " + [(c.felt ?? .medium).rawValue, day, "\(c.minutes) min"].compactMap { $0 }.joined(separator: ", ")
+        }
+        return (["Please plan when I go over \(chapters.count == 1 ? "this" : "these") again."] + list + (note.isEmpty ? [] : [note])).joined(separator: "\n")
     }
 
     struct Reminder: Equatable, Sendable {
@@ -54,6 +82,7 @@ enum Revision {
 
 extension Chapter {
     /// One ticked off somewhere that didn't ask how hard it was counts as medium.
+    var felt: Effort? { doneAt == nil ? nil : effort ?? .medium }
     var gap: Int { gapDays ?? Revision.gap(after: nil, .medium) }
     var minutes: Int { reviseMinutes ?? Revision.minutes(effort ?? .medium) }
     var lastOver: Date? { doneAt == nil ? nil : revisedAt ?? doneAt }

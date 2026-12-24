@@ -179,6 +179,38 @@ final class LoopTests: XCTestCase {
         sleep(1); snap("48-saved")
     }
 
+    /// Only the hard ones, in one subject and in all of them, then ask Claude to plan them.
+    func testHowHardAndAPlan() {
+        let app = launch(["FATHOM_RATED": "1"])
+        XCTAssertTrue(app.buttons["Plan"].waitForExistence(timeout: 20))
+        allowAlerts()
+        app.buttons["Plan"].tap(); sleep(1)
+        app.buttons["Chapters"].tap()
+        let force = app.buttons["tick-Force"], work = app.buttons["tick-Work and Power"], cells = app.buttons["tick-Cell Division"]
+        XCTAssertTrue(app.buttons["only-hard"].waitForExistence(timeout: 5))
+        sleep(1); snap("80-physics")
+        app.buttons["only-hard"].tap()
+        XCTAssertTrue(force.waitForNonExistence(timeout: 3), "it was medium")
+        XCTAssertTrue(work.exists); XCTAssertFalse(app.buttons["tick-Lenses"].exists, "not finished, so nobody knows yet")
+        sleep(1); snap("81-hard-physics")
+        app.buttons["everything"].tap()
+        XCTAssertTrue(work.waitForExistence(timeout: 3)); XCTAssertFalse(cells.exists)
+        app.buttons["only-easy"].tap()
+        XCTAssertTrue(cells.waitForExistence(timeout: 3)); XCTAssertFalse(work.exists)
+        app.buttons["only-easy"].tap()
+        XCTAssertTrue(force.waitForExistence(timeout: 3), "tapping it again shows them all")
+        sleep(1); snap("82-everything")
+        app.buttons["plan-revision"].tap()
+        XCTAssertTrue(app.staticTexts["Plan my revision"].waitForExistence(timeout: 5))
+        sleep(1); snap("83-plan")
+        app.buttons["save"].tap()
+        XCTAssertTrue(app.buttons["plan-revision"].waitForNonExistence(timeout: 5), "Claude has them all now")
+        app.buttons["ask"].tap()
+        XCTAssertTrue(app.staticTexts["Waiting for Claude"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Work and Power (Physics): hard, due'")).firstMatch.exists, "how hard and when")
+        sleep(1); snap("84-sent")
+    }
+
     /// Keep going after a dive and its break is saved. Later, take some of what's in the tank, and get back what isn't used.
     func testTheAirTank() {
         let app = launch(["FATHOM_AIR": "22"])

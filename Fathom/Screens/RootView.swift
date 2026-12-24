@@ -31,7 +31,7 @@ struct RootView: View {
         .animation(calm ? .easeInOut(duration: 0.25) : .smooth(duration: 0.55), value: ship.place)
         .animation(.smooth(duration: 0.6), value: captain.dive?.phase)
         .sheet(isPresented: $ship.showsSettings) { SettingsScreen() }
-        .sheet(item: $ship.asking) { AskSheet(clash: $0.clash) }
+        .sheet(item: $ship.asking) { AskSheet(clash: $0.clash, revise: $0.revise) }
         .sheet(isPresented: $ship.showsRewards) { RewardsScreen().presentationDetents([.large]).presentationDragIndicator(.visible) }
         .sheet(isPresented: $ship.showsAir) { AirSheet() }
         .fullScreenCover(item: $ship.rating) { DepthScreen(rating: $0) }

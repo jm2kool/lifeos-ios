@@ -33,6 +33,10 @@ is sent. That means look now:
    length, and says no if the chapter isn't due, the time is taken, the day already has two, or they've just taken it out of the plan. If nothing fits, leave it: the app
    brings it up as well.
 
+5. A request with the wish `plan_revision` asks for all its chapters to be planned, due yet or not. `inbox` lists them with how hard
+   each was, when it's due, how long it needs and its id. Give each a time on its due day or soon after with `plan_revision`, and
+   answer with the days and times.
+
 If something came from Google Calendar, change it there as well, or the next copy puts it back.
 
 ### Tables
@@ -46,7 +50,7 @@ If something came from Google Calendar, change it there as well, or the next cop
 | `block_moves` | Every move of a block, by whom, and whether it counted. Read only | |
 | `sessions` | What was really focused on, written by the app. `planned_minutes` 0 means a dive with no limit. Read only | |
 | `calendar_events` | Your copy of Google Calendar, apart from study. Grey in the app, and can't be started | `external_id`, `title`, `start_at`, `end_at`, `all_day` |
-| `requests` | What they asked you for in the app. `wish` is `move_meal`, `move_study` or `decide`; `item_ids` are the blocks or events it's about | Use `answer()` |
+| `requests` | What they asked you for in the app. `wish` is `move_meal`, `move_study`, `decide` or `plan_revision`; `item_ids` are the blocks or events it's about, or the chapters for `plan_revision` | Use `answer()` |
 | `settings` | One row: timezone, meals (`meals` every day, `meal_days` for single days; use `set_meal()`), day range, `focus_minutes` (length of a new block), `dive_minutes` (the length they last chose, 0 is no limit) | |
 | `rewards` | What focusing can win them, by `size`: `nice`, `great`, `intense`, `super_intense`. Rows with an `idea` replace one that comes with the app | `title`, `size` |
 | `prizes` | What they've won, one per two hours of focus (`mark`). `used_at` null means it's still waiting. Read only | |
@@ -159,6 +163,10 @@ sit, the harder it was. Harder comes back sooner and gets longer. After each rev
 The steps are 2, 4, 7, 12, 20, 35 and 60 days (`Core/Revision.swift`). What's due shows on the first screen and under
 Chapters, and there's one notification a day at most, at a free time after 16:00, for three days. A chapter Claude has
 planned is left to its block.
+
+Plan → Chapters shows one subject or **All** of them, and **Hard**, **Medium** and **Easy** leave only the chapters that were that hard. An
+unfinished chapter has no difficulty yet. **Plan** there sends Claude the ones on show that have no time yet, with how hard each was, when
+it's due and how long it needs (`Revision.request`, `plan_revision` in `requests`).
 
 ## Rewards
 

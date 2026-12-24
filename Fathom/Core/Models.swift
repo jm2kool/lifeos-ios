@@ -125,7 +125,7 @@ struct CalendarEvent: SyncRow {
 struct Ask: SyncRow {
     static let table = "requests"
     static var shelf: WritableKeyPath<Book, [Self]> { \.asks }
-    enum Wish: String, Codable, Sendable, CaseIterable { case moveMeal = "move_meal", moveStudy = "move_study", decide }
+    enum Wish: String, Codable, Sendable, CaseIterable { case moveMeal = "move_meal", moveStudy = "move_study", decide, planRevision = "plan_revision" }
     enum Status: String, Codable, Sendable { case open, done, declined }
 
     var id = UUID()
@@ -133,6 +133,7 @@ struct Ask: SyncRow {
     var wish = Wish.decide
     var day: String?
     var meal: String?
+    /// The blocks or events it's about, or the chapters for a revision plan.
     var itemIds: [UUID] = []
     var status = Status.open
     var reply: String?

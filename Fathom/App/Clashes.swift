@@ -44,11 +44,29 @@ extension Store {
         let want = switch wish {
         case .moveMeal: "Please move \(c.meal.name.lowercased()), just for that day."
         case .moveStudy: "Please move the study and keep \(c.meal.name.lowercased()) where it is."
-        case .decide: "Please sort it out however works best."
+        case .decide, .planRevision: "Please sort it out however works best."
         }
         settle(c.id)
         let a = Ask(message: "\(c.meal.name) (\(Words.span(c.meal.span))) on \(c.day) clashes with \(what). \(want)\(note.isEmpty ? "" : " \(note)")",
                     wish: wish, day: c.day, meal: c.meal.name, itemIds: c.items.map(\.id))
+        put(a)
+        return a.id
+    }
+
+    // MARK: A plan for going over things again
+
+    /// Finished chapters there's no plan for: not in a block, and not with Claude already.
+    func toPlan(_ subject: UUID?, _ effort: Effort?) -> [Chapter] {
+        let asked = Set(waiting.filter { $0.wish == .planRevision }.flatMap(\.itemIds))
+        return Revision.toPlan(finished.filter { !asked.contains($0.id) && (subject == nil || $0.subjectId == subject) && (effort == nil || $0.felt == effort) },
+                               blocks: blocks, now: now, calendar: .current)
+    }
+
+    @discardableResult
+    func askForPlan(_ chapters: [Chapter], note: String) -> UUID? {
+        guard !chapters.isEmpty else { return nil }
+        let text = Revision.request(chapters, subject: { self.subject($0)?.name }, note: note.trimmingCharacters(in: .whitespacesAndNewlines), now: Date(), calendar: .current)
+        let a = Ask(message: text, wish: .planRevision, itemIds: chapters.map(\.id))
         put(a)
         return a.id
     }

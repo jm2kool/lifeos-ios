@@ -55,6 +55,11 @@ enum Demo {
                 b.chapters[0] = b.chapters[0].goneOver(.medium, at: now.addingTimeInterval(-4 * 86_400))
                 b.chapters[0].gapDays = 4
             }
+            if env["FATHOM_RATED"] != nil {
+                b.chapters[0] = b.chapters[0].goneOver(.medium, at: now.addingTimeInterval(-5 * 86_400))
+                b.chapters[1] = b.chapters[1].notDone().goneOver(.hard, at: now)
+                b.chapters[6] = b.chapters[6].notDone().goneOver(.easy, at: now)
+            }
             b.events = [CalendarEvent(id: id(80), title: "Tuition", startAt: now.addingTimeInterval(8400), endAt: now.addingTimeInterval(11_400))]
             b.sessions = (0..<14).map { i in
                 let start = now.addingTimeInterval(Double(i - 14) * 43_000 - 20_000)
