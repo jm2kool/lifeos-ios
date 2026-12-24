@@ -11,7 +11,7 @@
 /* the club's name: change it here and it changes everywhere */
 const CLUB='Inner Circle Reserve';
 document.documentElement.style.setProperty('--club','"'+CLUB.toUpperCase()+'"');
-const INNER_N=6,INNER_M=4,INNER_KEY='ic_inner',INNER_SEEN='inner:1';
+const INNER_N=6,INNER_M=6,INNER_KEY='ic_inner',INNER_SEEN='inner:1';
 const IPREV=(p=>['preview','opening','guest'].includes(p)?p:'')(new URLSearchParams(location.search).get('inner'));
 const INTRO_HTML=(i=>{const c=i.cloneNode(true);c.classList.remove('ii');return c.outerHTML})(document.getElementById('intro'));
 const iiCalm=()=>!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -48,9 +48,14 @@ function iiCard(name,since,n){return `<div class="iic"><div class="iic-f"><svg c
 <div class="iic-c"><div class="iic-m">${CLUB}</div><p>There is always a chair with your name on it.</p></div>
 <div class="iic-b"><span class="nm"><i>HELD BY</i><b style="font-size:${Math.max(3.3,Math.min(5,50/String(name).length)).toFixed(2)}cqw">${esc(name)}</b></span><span><i>EVENINGS</i>${n}</span><span><i>SINCE</i>${esc(since)}</span></div><div class="iic-sw"></div></div></div>`}
 const iiBack=()=>`<div class="iic iic-k"><div class="iic-f"><div class="iic-t"><span>YOUR PRIVILEGES</span>${iiCrownI()}</div>${iiPerks()}</div></div>`;
+/* members pay 10% less: the price they see is the price saved with their application (tier.p), with the full one in tier.was */
+const iiCut=p=>{const m=String(p||'').match(/\d[\d,]*(\.\d+)?/);if(!m)return '';const n=Number(m[0].replace(/,/g,''));return n>0?String(p).replace(m[0],Math.round(n*.9).toLocaleString('en-IN')):''};
+const iiPrice=p=>S.user&&isInner()?iiCut(p):'';
+const iiOffNote=()=>S.user&&isInner()?`<div class="freenote"><small>${CLUB.toUpperCase()}</small>Your member’s price: 10% off every ticket.</div>`:'';
+const iiOffBox=(a,st)=>a.tier&&a.tier.off?`<div class="freebox ${st>=INNER_N?'ok':'warn'}"><b>10% off</b> (${CLUB}, normally ${esc(a.tier.was||'')}). ${st>=INNER_N?'Checked: they’re a member.':`Check this one: they have ${st} stamp${st===1?'':'s'}, and ${INNER_N} are needed.`}</div>`:'';
 /* the printed ticket always fits the screen, however long the event's details are */
 function tktFit(){const p=$('.printer');if(!p)return;const fit=()=>{const d=p.parentNode;if(d)d.style.setProperty('--k',Math.min(1,(d.clientHeight-56)/p.offsetHeight).toFixed(3))};fit();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit)}
-const PERKS=[['One in every four','Every four evenings, one is on the house.'],['By invitation only','Evenings kept for this circle alone.'],['First to the table','Apply before an evening opens to everyone.']];
+const PERKS=[['The member’s price','Every event is 10% off.'],['By invitation only','Evenings kept for this circle alone.'],['First to the table','Apply before an evening opens to everyone.']];
 const iiPerks=()=>`<div class="iip">${PERKS.map((p,i)=>`<div><em>${ROMAN[i]}</em><p><b>${p[0]}</b>${p[1]}</p></div>`).join('')}</div>`;
 /* Account tab, above the Circle Card */
 function iiMember(){if(!isInner()||!seenSet().has(INNER_SEEN))return '';
@@ -72,7 +77,7 @@ function allCards(){const L=loy(),out=[],size=k=>k?INNER_M:CARD_N,at=k=>L.att.sl
  const free=(S.myApps||[]).filter(a=>isFreeApp(a)&&a.status!=='rejected').sort((a,b)=>ms(a)-ms(b));
  for(let k=0;k<L.used;k++)out.push({card:at(k),size:size(k),used:k,past:true,free:free[k]});
  out.push(L);for(let k=L.used+1;L.att.length>freeCost(k);k++)out.push({card:at(k),size:size(k),used:k,next:true});return {L,out}}
-function cardStub(c,v){if(c.next){const left=c.size-c.card.length;return `<div class="seal"><b>${v}</b><i>FREE</i></div><div class="lst"><h4>${left?'Already begun':'Complete, and waiting'}</h4><p>${left?'These evenings are safe here.':'All four are stamped.'} Use the free evening on your earlier card first.</p></div>`}
+function cardStub(c,v){if(c.next){const left=c.size-c.card.length;return `<div class="seal"><b>${v}</b><i>FREE</i></div><div class="lst"><h4>${left?'Already begun':'Complete, and waiting'}</h4><p>${left?'These evenings are safe here.':'All six are stamped.'} Use the free evening on your earlier card first.</p></div>`}
  const e=c.free&&evById(c.free.eventId),t=stampName(e||{title:c.free&&c.free.eventTitle});return `<div class="seal claimed"><b>${v}</b><i>USED</i></div><div class="lst"><h4>A card well spent</h4><p>${t?`Its free evening went to ${esc(t)}.`:'Its free evening has been used.'}</p></div>`}
 function loyaltyCard(){const {L,out}=allCards(),many=out.length>1;if(S.cardN!==out.length){S.cardN=out.length;S.cardAt=L.used}
  return `<div class="lcs${many?' many':''}" id="lcs"${many?' role="group" aria-label="Your Circle Cards. Swipe to see them all"':''}>${out.map((c,i)=>`<div class="lci${c.past?' past':''}${i===S.cardAt?' at':''}">${oneCard(c)}</div>`).join('')}</div>
@@ -215,5 +220,5 @@ function innerDemo(){const T=[['Graze & Bluff','31 OCT 2026','#8E2733'],['Supper
  S.user={uid:'preview',email:'',name:'Aarav Khanna',photo:'',verified:false};S.myApps=T.slice(0,IPREV==='guest'?2:6).map(([t,d,acc],i)=>({id:'pv'+i,eventId:'pv'+i,eventTitle:t,status:'approved',attended:true,attendedAt:new Date(2026,9,31+i*8),createdAt:new Date(2026,9,20+i*8),stamp:{t,d,acc}}));
  S.profile={phone:'+91 98765 43210',stampsSeen:[...S.myApps.map(a=>a.id),...(IPREV==='opening'?[INNER_SEEN]:[])]};S.authReady=S.profileReady=S.myLoaded=true;
  if(IPREV==='opening'){const more=[['Rooftop Jazz','9 JAN 2027','#7a4a1a'],['Salt & Smoke','23 JAN 2027','#3a4a52'],['The Long Lunch','6 FEB 2027','#7c1b3a'],['Paper Lanterns','20 FEB 2027','#8a3a1c'],['Chess & Chai','6 MAR 2027','#3f3a6e'],['Spring Table','20 MAR 2027','#41602c']].map(([t,d,acc],i)=>({id:'pw'+i,eventId:'pw'+i,eventTitle:t,status:'approved',attended:true,attendedAt:new Date(2027,0,9+i*14),createdAt:new Date(2027,0,2+i*14),stamp:{t,d,acc}}));
-  const fr=(i,t,m)=>({id:'pf'+i,eventId:'pf'+i,eventTitle:t,status:'approved',attended:true,tier:{n:'Free evening',p:'₹0',free:true},createdAt:new Date(2027,m,1)});S.myApps.push(...more,fr(0,'Winter Solstice',0),fr(1,'Midnight Matinee',2));S.profile.stampsSeen.push(...more.map(a=>a.id));S.profile.freeClaims=2}
+  const fr=(i,t,m)=>({id:'pf'+i,eventId:'pf'+i,eventTitle:t,status:'approved',attended:true,tier:{n:'Free evening',p:'₹0',free:true},createdAt:new Date(2027,m,1)});more.length=4;S.myApps.push(...more,fr(0,'Winter Solstice',0));S.profile.stampsSeen.push(...more.map(a=>a.id));S.profile.freeClaims=1}
  setTimeout(()=>{document.body.insertAdjacentHTML('beforeend','<div class="preview-pill">Preview · made-up guest, nothing is saved</div>');render(true);schedStamps()},0)}
