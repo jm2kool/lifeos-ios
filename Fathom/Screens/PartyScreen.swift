@@ -58,7 +58,7 @@ struct PartyScreen: View {
                 .transition(.opacity)
             } else if staying {
                 VStack(spacing: 14) {
-                    if !tapped { Text("Tap the sky.").font(.story(17)).italic().foregroundStyle(Color.white.opacity(0.85)).allowsHitTesting(false).transition(.opacity) }
+                    if !tapped { Text("Tap the sky.").font(.story(17)).foregroundStyle(Color.white.opacity(0.85)).allowsHitTesting(false).transition(.opacity) }
                     done
                 }
                 .transition(.opacity)

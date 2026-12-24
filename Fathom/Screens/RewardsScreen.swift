@@ -297,7 +297,7 @@ struct PrizeSheet: View {
                         .disabled(open).accessibilityLabel(mystery ? "Open the mystery chest" : "Open the chest").accessibilityIdentifier("chest")
                 }
             Text(title(p)).font(.story(28, .medium)).foregroundStyle(Color.foam).multilineTextAlignment(.center).minimumScaleFactor(0.7)
-            Text(under(p)).font(.story(16)).italic().foregroundStyle(Color.haze)
+            Text(under(p)).font(.story(16)).foregroundStyle(Color.haze)
             Spacer(minLength: 0)
         }
         .id(at)

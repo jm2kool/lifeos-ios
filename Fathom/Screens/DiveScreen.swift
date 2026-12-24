@@ -28,7 +28,7 @@ struct DiveScreen: View {
                         Text(Zone.at(d.depth(at: captain.now)).name).label()
                     }
                     Spacer()
-                    Text(ship.writing ? " " : line(d) ?? " ").font(.story(18)).italic().foregroundStyle(Color.haze).multilineTextAlignment(.center)
+                    Text(ship.writing ? " " : line(d) ?? " ").font(.story(18)).foregroundStyle(Color.haze).multilineTextAlignment(.center)
                         .id(line(d)).transition(.opacity).padding(.horizontal, 32).padding(.bottom, 18)
                 }
                 .frame(maxWidth: .infinity)

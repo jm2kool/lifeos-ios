@@ -338,7 +338,7 @@ private struct YearPoster: View {
         ZStack(alignment: .top) {
             Canvas(opaque: true) { c, size in YearScene.poster(Brush(CanvasPen(c)), Pt(size.width, size.height), year) }
             VStack(spacing: 3) {
-                Text(year.heading).font(.system(size: 25, weight: .medium, design: .serif))
+                Text(year.heading).font(.system(size: 25, weight: .semibold))
                 Text(year.span).font(.system(size: 13, weight: .semibold)).tracking(1).opacity(0.85)
             }
             .foregroundStyle(Color.white).shadow(color: .black.opacity(0.35), radius: 6).padding(.top, 26)
@@ -352,7 +352,7 @@ private struct YearPoster: View {
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
             .padding(.horizontal, 30).padding(.bottom, 50)
-            Text("Fathom").font(.system(size: 12, weight: .medium, design: .serif)).foregroundStyle(Color.haze.opacity(0.8))
+            Text("Fathom").font(.system(size: 12, weight: .medium)).foregroundStyle(Color.haze.opacity(0.8))
                 .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 20)
         }
         .frame(width: 360, height: 640)
@@ -363,7 +363,7 @@ private struct YearPoster: View {
     private func fact(_ f: (String, String)) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(f.0).font(.system(size: 11, weight: .medium)).foregroundStyle(Color.haze)
-            Text(f.1).font(.system(size: 21, weight: .medium, design: .serif)).foregroundStyle(Color.foam).lineLimit(1).minimumScaleFactor(0.5)
+            Text(f.1).font(.system(size: 21, weight: .semibold)).foregroundStyle(Color.foam).lineLimit(1).minimumScaleFactor(0.5)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

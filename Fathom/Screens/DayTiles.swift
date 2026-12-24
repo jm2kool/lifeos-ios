@@ -168,7 +168,7 @@ struct MealTile: View {
         VStack(alignment: .leading, spacing: 1) {
             HStack(spacing: 6) {
                 Image(systemName: "fork.knife").font(.system(size: 11))
-                Text(meal.name).font(.story(15)).italic().lineLimit(1).minimumScaleFactor(0.8)
+                Text(meal.name).font(.story(15)).lineLimit(1).minimumScaleFactor(0.8)
             }
             if tall >= 42 { Text(Words.span(meal.span)).font(.caption).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75).opacity(0.85) }
             if clash, tall >= 70 { Text("Sort it out").font(.caption.weight(.semibold)).underline().padding(.top, 2) }

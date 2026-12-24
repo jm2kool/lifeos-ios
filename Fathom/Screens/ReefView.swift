@@ -102,7 +102,7 @@ struct ReefBand: View {
                 .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.x }, action: { _, x in scene.pan = Double(x) })
                 .onScrollPhaseChange { _, new in moving = new != .idle }
                 if patches.allSatisfy({ $0.corals.isEmpty }) {
-                    Text("Bare rock so far. Add a chapter and something grows.").font(.story(16)).italic().foregroundStyle(Color.haze).multilineTextAlignment(.center)
+                    Text("Bare rock so far. Add a chapter and something grows.").font(.story(16)).foregroundStyle(Color.haze).multilineTextAlignment(.center)
                         .padding(.horizontal, 40).padding(.bottom, 30).allowsHitTesting(false)
                 }
             }
@@ -258,7 +258,7 @@ struct ReefView: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(p?.name ?? "The reef").font(.story(36, .medium)).foregroundStyle(Color.foam).lineLimit(1).minimumScaleFactor(0.6)
-                if let p { Text(mood([p])).font(.story(16)).italic().foregroundStyle(Color.foam.opacity(0.75)).fixedSize(horizontal: false, vertical: true) }
+                if let p { Text(mood([p])).font(.story(16)).foregroundStyle(Color.foam.opacity(0.75)).fixedSize(horizontal: false, vertical: true) }
             }
             .shadow(color: .black.opacity(0.35), radius: 8)
             .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)

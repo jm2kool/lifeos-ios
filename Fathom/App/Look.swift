@@ -13,8 +13,8 @@ extension Color {
 }
 
 extension Font {
-    /// New York, for anything with a name.
-    static func story(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight, design: .serif) }
+    /// For anything with a name. The same letters as everything else, so a name stands out by its size and weight: `.medium` is drawn a step heavier.
+    static func story(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight == .medium ? .semibold : weight) }
     /// Wide, thin numerals for the instruments.
     static func dial(_ size: CGFloat, _ weight: Font.Weight = .light) -> Font { .system(size: size, weight: weight).width(.expanded).monospacedDigit() }
     static let label = Font.system(.caption2, weight: .semibold).width(.expanded)
