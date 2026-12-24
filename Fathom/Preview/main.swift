@@ -26,6 +26,15 @@ final class Recorder: Pen {
     func stroke(_ o: Outline, _ p: Paint, width: Double, glow: Bool) { ops.append(["s", path(o), paint(p), glow, n(width)]) }
 }
 
+func crew(_ w: World, strays: Int, pets: Int) {
+    func one(_ i: Int, _ stage: Int) -> World.Guest {
+        let id = UUID(uuid: (UInt8(i * 31 + 7), 2, 3, UInt8(i), 5, 6, 7, 8, 9, 1, 2, 3, 4, 5, 6, 7))
+        return .init(id: id, look: StrayLook(id: id, stage: stage, color: ["#5CC8FF", "#FF7A9C", "#5BE3A1", "#FFB35C", "#C38BFF"][i % 5]))
+    }
+    w.invite((0..<strays).map { one($0, $0 % 3 + 1) })
+    w.keep((0..<pets).map { one($0 + 5, 3) })
+}
+
 func sheet(_ name: String) -> (Double, Double, [Recorder]) {
     let r = Recorder(), b = Brush(r)
     switch name {
@@ -98,13 +107,46 @@ func sheet(_ name: String) -> (Double, Double, [Recorder]) {
     case let n where n.hasPrefix("choose-"):
         let w = World(), m = Int(n.split(separator: "-")[1]) ?? 45
         w.depth = 40 + Double(m) * 4
-        w.daylight = n.hasSuffix("night") ? 0.2 : 1
+        w.light = .at(hour: n.hasSuffix("night") ? 0.5 : n.hasSuffix("dawn") ? 6.4 : n.hasSuffix("dusk") ? 18.4 : 12)
         w.mode = .choosing
         w.level = m == 0 ? nil : Length.level(m)
         w.unbound = m == 0
         w.settle()
         w.draw(b)
         return (w.size.x, w.size.y, [r])
+    // The same water round the clock: `hours-40` is noon, dawn, dusk and midnight at 40 m, with pets and things to read.
+    case let n where n.hasPrefix("hours-"):
+        let deep = Double(n.split(separator: "-")[1]) ?? 40
+        for (i, h) in [12, 6.4, 18.4, 0.8].enumerated() {
+            let w = World()
+            w.depth = deep
+            w.words = 270
+            w.light = .at(hour: h)
+            crew(w, strays: 2, pets: 3)
+            w.settle()
+            for _ in 0..<(i * 60) { w.step(1 / 60) }
+            let b = b.at(Pt(Double(i) * 403, 0))
+            w.draw(b)
+            for (y, wide) in [(196.0, 210.0), (226, 150)] { b.fill(.box(196 - wide / 2, y, wide, 20, 5), RGBA("#EAF4FB", 0.9)) }
+        }
+        return (1602, 852, [r])
+    // Pets everywhere they turn up: at home, sub thrown to a side at night, choosing, diving, and landed with a new one.
+    case "pets":
+        for i in 0..<5 {
+            let w = World()
+            w.depth = 300
+            w.words = 290
+            w.light = .at(hour: i == 1 ? 1 : 12)
+            crew(w, strays: i == 4 ? 1 : 2, pets: 3)
+            w.settle()
+            if i == 1 { for j in 0..<44 { w.grab(Pt(70 + Double(j) * 6, 560 - Double(j) * 6)); w.step(1 / 60) } }
+            if i == 2 { w.mode = .choosing; w.level = Length.level(45); w.settle() }
+            if i == 3 { w.mode = .diving; w.settle() }
+            if i == 4 { w.mode = .arrived; w.strays[0].joy = 1; w.settle() }
+            if i == 0 { w.cheer(w.pets[1].guest.id); for _ in 0..<17 { w.step(1 / 60) } }
+            w.draw(b.at(Pt(Double(i) * 403, 0)))
+        }
+        return (2005, 852, [r])
     case "tide":
         for (i, l) in Tide.stops.enumerated() {
             let t = Tide()

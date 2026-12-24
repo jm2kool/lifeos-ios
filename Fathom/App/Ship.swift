@@ -80,6 +80,8 @@ final class Ship {
     /// How long it would really be: a dive comes up in time for a meal.
     var actual: Int { store.schedule.diveMinutes(startingAt: store.now, wanting: length) }
 
+    /// The app is on the screen, so it may make a sound.
+    @ObservationIgnored private var open = false
     @ObservationIgnored private var playSince: Date?
     @ObservationIgnored private var lastPlay: Date?
     @ObservationIgnored private var hush: Task<Void, Never>?
@@ -288,6 +290,14 @@ final class Ship {
         world.chosen = id
     }
 
+    /// A pet turns a somersault, and you're reminded how you met.
+    func greet(_ id: UUID) {
+        world.cheer(id)
+        Feel.tug()
+        guard captain.dive == nil, let p = store.sea.pets.first(where: { $0.id == id }) else { return }
+        withAnimation(.snappy) { store.toast = .init(text: "\(p.name). You did \(p.title) in the end, and it stayed.") }
+    }
+
     func played() {
         let now = Date()
         if lastPlay.map({ now.timeIntervalSince($0) > 25 }) ?? true { playSince = now }
@@ -339,8 +349,7 @@ final class Ship {
         world.depth = choosing ? Double(sea.reached + (length == Length.free ? 700 : Rules.metres(seconds: length * 60)))
             : Double(captain.dive.map { $0.isUnderway ? $0.depth(at: captain.now) : sea.depth } ?? sea.depth)
         world.unbound = choosing ? length == Length.free : captain.dive.map { $0.free && $0.isUnderway } ?? false
-        let h = Calendar.current.component(.hour, from: Date())
-        world.daylight = (7..<18).contains(h) ? 1 : (5..<20).contains(h) ? 0.6 : 0.2
+        world.light = Daylight.at(Date(), .current)
         switch captain.dive?.phase {
         case .down: world.mode = .diving
         case .paused: world.mode = .paused
@@ -353,12 +362,15 @@ final class Ship {
         var guests = shaken ? [] : sea.strays.map { World.Guest(id: $0.id, look: look($0.block, $0.stage), holding: $0.holding) }
         if let l = captain.landing, let id = l.stray, let b = l.block { guests = [World.Guest(id: id, look: look(b, l.session.strayPushes), holding: false)] }
         world.invite(guests)
+        // Everyone who stayed has grown into a hat.
+        world.keep(sea.pets.prefix(3).map { World.Guest(id: $0.id, look: StrayLook(id: $0.id, stage: 3, color: store.colorHex($0.subjectId))) })
         if let l = captain.landing {
             if l.stray != nil { world.befriend(l.stray!) }
         } else {
             world.welcome(nil)
         }
         world.chosen = store.chosen
+        Hum.shared.play(open && Hum.wanted, depth: world.depth)
     }
 
     func landed(_ l: Captain.Landing) {
@@ -415,6 +427,7 @@ final class Ship {
     // MARK: Coming and going
 
     func opened() {
+        open = true
         captain.returned()
         store.refresh()
         // The plan follows you when you travel.
@@ -428,6 +441,8 @@ final class Ship {
     }
 
     func closed() {
+        open = false
+        Hum.shared.play(false, depth: world.depth)
         captain.left()
         courier.close()
     }

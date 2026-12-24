@@ -63,6 +63,7 @@ struct SeaTouch: View {
                         case .stray(let id):
                             ship.world.hold(id, at: nil)
                             if tapped { ship.touch(id) } else { Feel.tug() }
+                        case .pet(let id) where tapped: ship.greet(id)
                         case .sub where tapped: ship.world.shake(); Feel.tug()
                         // Pulled all the way down, it wants to dive.
                         case .sub where canPlay: if p.y > ship.world.size.y * 0.8 { ship.choose() } else { Feel.tug() }
