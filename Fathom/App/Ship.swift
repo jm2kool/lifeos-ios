@@ -52,6 +52,9 @@ final class Ship {
         var name: String
     }
     var calming: Calm?
+    /// Parking a thought mid-dive, and what's typed so far. See `park`.
+    var writing = false
+    var draft = ""
     /// A chapter just gone over again. Its next time is already set; this asks how hard it was.
     struct Rating: Identifiable {
         let id = UUID()
@@ -374,6 +377,8 @@ final class Ship {
     }
 
     func landed(_ l: Captain.Landing) {
+        // Arriving mid-sentence doesn't lose the sentence.
+        park()
         world.drop(l.plunge > 0 ? 0.5 + Double(l.session.strayPushes) * 0.3 : 0.25)
         world.welcome(l.met)
         updateSea()

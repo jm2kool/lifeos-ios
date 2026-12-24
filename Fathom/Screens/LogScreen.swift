@@ -7,12 +7,13 @@ struct LogScreen: View {
     @State private var card: Sea.Entry?
 
     private enum Row: Identifiable {
-        case zone(Zone), entry(Sea.Entry), quiet([Sea.Entry])
+        case zone(Zone), entry(Sea.Entry), quiet([Sea.Entry]), sign(Landmark)
         var id: String {
             switch self {
             case .zone(let z): z.name
             case .entry(let e): e.id.uuidString
             case .quiet(let q): "q" + q[0].id.uuidString
+            case .sign(let l): "sign\(l.depth)"
             }
         }
     }
@@ -28,6 +29,7 @@ struct LogScreen: View {
                     case .zone(let z): zone(z)
                     case .entry(let e): Button { Feel.tick(); card = e } label: { entry(e) }.buttonStyle(.plain)
                     case .quiet(let q): quiet(q)
+                    case .sign(let l): sign(l)
                     }
                 }
                 here
@@ -41,14 +43,17 @@ struct LogScreen: View {
 
     /// Dives in order, with a sign wherever a new zone begins. Dives where nobody turned up are folded together.
     private var rows: [Row] {
-        var out: [Row] = [], zones = 0, plain: [Sea.Entry] = []
+        var out: [Row] = [], zones = 0, plain: [Sea.Entry] = [], signs = Landmarks.passed(from: 0, to: store.sea.reached)[...]
         func flush() { if !plain.isEmpty { out.append(.quiet(plain)); plain = [] } }
+        // Folded dives stay folded: what they passed comes after them.
+        func pass(_ depth: Int) { flush(); while let s = signs.first, s.depth <= depth { out.append(.sign(s)); signs = signs.dropFirst() } }
         for e in store.sea.log {
-            while zones < Zone.all.count, Zone.all[zones].top <= e.from { flush(); out.append(.zone(Zone.all[zones])); zones += 1 }
-            if e.firstSighting || e.tamed != nil { flush(); out.append(.entry(e)) } else { plain.append(e) }
+            while zones < Zone.all.count, Zone.all[zones].top <= e.from { pass(Zone.all[zones].top - 1); out.append(.zone(Zone.all[zones])); zones += 1 }
+            if e.firstSighting || e.tamed != nil { pass(e.from); out.append(.entry(e)) } else { plain.append(e) }
         }
         flush()
-        while zones < Zone.all.count, Zone.all[zones].top <= store.sea.reached { out.append(.zone(Zone.all[zones])); zones += 1 }
+        while zones < Zone.all.count, Zone.all[zones].top <= store.sea.reached { pass(Zone.all[zones].top - 1); out.append(.zone(Zone.all[zones])); zones += 1 }
+        pass(store.sea.reached)
         return out
     }
 
@@ -63,6 +68,20 @@ struct LogScreen: View {
         }
         .padding(.horizontal, 22).padding(.vertical, 26)
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+    }
+
+    /// Something real you've passed. Much smaller than a zone, just a sign on a post.
+    private func sign(_ l: Landmark) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text("\(l.depth.formatted()) m").font(.dial(11)).foregroundStyle(Color.haze).lineLimit(1).frame(width: 66, alignment: .trailing)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(l.name.capitalizedFirst).font(.story(14)).foregroundStyle(Color.haze)
+                Text(l.line).font(.caption).foregroundStyle(Color.deep)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 22).padding(.vertical, 7)
+        .accessibilityElement(children: .combine)
     }
 
     private func entry(_ e: Sea.Entry) -> some View {

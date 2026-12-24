@@ -59,6 +59,9 @@ struct SeaTouch: View {
                     }
                     .onEnded { g in
                         let p = Pt(g.location.x, g.location.y), tapped = hypot(g.translation.width, g.translation.height) < 10
+                        // Down there, a swipe up parks a thought. Not with a stray in your hand.
+                        let up = !canPlay && g.translation.height < -60 && abs(g.translation.width) < -g.translation.height * 0.7
+                        if up, hit == .sub || hit == .water { ship.write() }
                         switch hit {
                         case .stray(let id):
                             ship.world.hold(id, at: nil)

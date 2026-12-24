@@ -27,7 +27,7 @@ struct RootView: View {
             .transition(.opacity)
             if ship.aboard, captain.dive == nil { CabinScreen().ignoresSafeArea().zIndex(1) }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { if !ship.aboard || captain.dive != nil { Dock().padding(.horizontal, 16).padding(.bottom, 6) } }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if (!ship.aboard || captain.dive != nil) && !ship.writing { Dock().padding(.horizontal, 16).padding(.bottom, 6) } }
         .overlay(alignment: .top) { ToastView() }
         .animation(calm ? .easeInOut(duration: 0.25) : .smooth(duration: 0.55), value: ship.place)
         .animation(.smooth(duration: 0.6), value: captain.dive?.phase)
