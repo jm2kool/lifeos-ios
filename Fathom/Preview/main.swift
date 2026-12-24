@@ -130,6 +130,30 @@ func sheet(_ name: String) -> (Double, Double, [Recorder]) {
         for (i, m) in [0, 3, 10, 25, 60].enumerated() { TankArt.draw(b.at(Pt(130 + Double(i) * 230, 170), scale: 120), full: TankArt.fill(m), 1.7) }
         for (i, m) in [0, 3, 10, 25, 60].enumerated() { TankArt.draw(b.at(Pt(130 + Double(i) * 230, 350), scale: 11), full: TankArt.fill(m), 1.7) }
         return (1200, 400, [r])
+    // A test's wreck: `wreck-dark-3` is the third ship a few seconds in, `wreck-lit`, `wreck-glint`, `wreck-found`, `wreck-seen`.
+    case let n where n.hasPrefix("wreck-"):
+        let p = n.split(separator: "-"), v = UInt8(p.count > 2 ? Int(p[2]) ?? 1 : 1)
+        let id = UUID(uuid: (v &* 37 &+ 11, 2, 3, v, 5, 6, 7, 8, 9, 1, 2, 3, 4, 5, 6, 7))
+        let w = WreckScene(test: id, key: Thing.keepsake(for: id, []).key, found: p[1] == "seen")
+        if p.count > 3 { w.size = Pt(375, 667) }
+        w.settle(p[1] == "dark" ? 2.6 : p[1] == "glint" ? 22 : 12)
+        if p[1] == "found" { w.lift(); w.settle(1.4); w.draw(Brush(Recorder())); w.settle(1.2); w.draw(Brush(Recorder())); w.settle(0.5) }
+        w.draw(b)
+        let q = w.plate
+        b.at(q.at, angle: q.angle).fill(.box(-q.width / 2, -q.height * 0.22, q.width, q.height * 0.44, 2), RGBA("#FFF1D0", q.light))
+        return (w.size.x, w.size.y, [r])
+    // The last-test party: `party-rise`, `party-near`, `party-leap`, `party-sun`, `party-late`, `party-alone`, `party-calm`.
+    case let n where n.hasPrefix("party-"):
+        let colors = ["#5CC8FF", "#FF7A9C", "#5BE3A1", "#FFB35C", "#C38BFF"], alone = n.hasSuffix("alone")
+        var pets: [StrayLook] = []
+        for i in 0..<(alone ? 0 : 9) {
+            let id = UUID(uuid: (UInt8(i * 31 + 7), 2, 3, UInt8(i), 5, 6, 7, 8, 9, 1, 2, 3, 4, 5, 6, 7))
+            pets.append(StrayLook(id: id, stage: i % 3 + 1, color: colors[i % 5]))
+        }
+        let p = PartyScene(pets: pets, met: alone ? [] : Array(Species.all.prefix(13)), depth: 2288, calm: n.hasSuffix("calm"))
+        p.settle(["party-rise": 1.8, "party-near": 3.45, "party-leap": 5.0, "party-sun": 12.4, "party-late": 22, "party-alone": 13, "party-calm": 9][n] ?? 12)
+        p.draw(b)
+        return (p.size.x, p.size.y, [r])
     // The widget's pictures, each on clear: the sub at 60 points a radius, and one per species.
     case "sub-art": SubArt.draw(b.at(Pt(220, 180), scale: 60), 1.3); return (440, 600, [r])
     case "sub-dim-art": SubArt.draw(b.at(Pt(220, 180), scale: 60), 1.3, .init(lamp: 0.25)); return (440, 600, [r])

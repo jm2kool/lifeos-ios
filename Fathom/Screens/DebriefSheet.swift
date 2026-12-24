@@ -2,6 +2,7 @@ import SwiftUI
 
 /// The test's over. A score if there is one, and which chapters went badly.
 struct DebriefSheet: View {
+    @Environment(Ship.self) private var ship
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     let exam: Exam
@@ -39,16 +40,29 @@ struct DebriefSheet: View {
             .padding(.horizontal, 22).padding(.top, 34).padding(.bottom, 20)
         }
         .safeAreaInset(edge: .bottom) {
-            SheetButton(title: "Done") {
-                store.debrief(exam, score: mark.score, outOf: mark.outOf, badly: badly)
-                Feel.arrive()
-                dismiss()
+            VStack(spacing: 10) {
+                Button { ship.exploreNext = exam; done() } label: {
+                    HStack(spacing: 10) {
+                        Circle().fill(Color.lamp).frame(width: 8, height: 8).shadow(color: .lamp, radius: 6)
+                        Text(store.explored(exam) ? "Back to the wreck" : "Explore the wreck").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.foam)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 50).contentShape(Capsule())
+                }
+                .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule()).padding(.horizontal, 22)
+                .opacity(mark.fine ? 1 : 0.4).accessibilityIdentifier("explore")
+                SheetButton(title: "Done") { done() }
             }
             .disabled(!mark.fine)
         }
         .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
         .scrollDismissesKeyboard(.interactively)
         .onAppear { mark = Mark(exam.score, exam.outOf) }
+    }
+
+    private func done() {
+        store.debrief(exam, score: mark.score, outOf: mark.outOf, badly: badly)
+        Feel.arrive()
+        dismiss()
     }
 }
 

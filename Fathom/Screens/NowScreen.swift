@@ -35,6 +35,7 @@ struct NowScreen: View {
             }
             .padding(.horizontal, 22).padding(.top, 4).padding(.bottom, 18)
         }
+        .task(id: store.partyDue?.id) { if store.partyDue != nil { await ship.partyWhenQuiet() } }
         .accessibilityElement(children: .contain)
         .accessibilityRotor("Strays") {
             ForEach(store.sea.strays) { AccessibilityRotorEntry("\($0.name), \(store.title($0.block))", id: $0.id) }
