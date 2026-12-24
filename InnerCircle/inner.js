@@ -42,15 +42,12 @@ function iiEmblem(){const k='ii'+(++IIN),g=`url(#${k})`;return `<svg viewBox="0 
 <g transform="translate(100 98) scale(.86)" fill="${g}"><path d="${CROWN}"/><circle cx="-40" cy="-18" r="4"/><circle cx="0" cy="-29" r="4.6"/><circle cx="40" cy="-18" r="4"/><rect x="-34" y="22" width="68" height="4.5" rx="2"/></g></svg>`}
 const iiCrownI=()=>`<svg class="ii-cr" viewBox="-46 -36 92 66" role="img" aria-label="${CLUB}"><path fill="currentColor" d="${CROWN}"/><rect fill="currentColor" x="-34" y="21" width="68" height="6"/></svg>`;
 function iiSince(){const a=loy().att[INNER_N-1],d=a&&toDate(a.attendedAt);return (d||new Date()).toLocaleDateString('en-IN',{month:'short',year:'numeric'}).toUpperCase()}
-/* the card is set like a black-tie invitation: a stepped double frame and a fine sunburst behind the crown */
-const iiStep=(m,k)=>{const a=m,b=m+k,W=320,H=200;return `M${b} ${a}H${W-b}V${b}H${W-a}V${H-b}H${W-b}V${H-a}H${b}V${H-b}H${a}V${b}H${b}Z`};
-const iiFrame=`<path d="${iiStep(8,8)}"/><path d="${iiStep(11.5,8)}" opacity=".45"/>`;
-const iiRays=Array.from({length:48},(_,i)=>{const t=i*Math.PI/24,r=i%2?25:i%4?31:37,c=Math.cos(t),n=Math.sin(t);return `<path d="M${(160+c*18).toFixed(1)} ${(44+n*18).toFixed(1)}L${(160+c*r).toFixed(1)} ${(44+n*r).toFixed(1)}"/>`}).join('');
-const iiArt=x=>`<svg class="iic-gu" viewBox="0 0 320 200" aria-hidden="true"><g fill="none" stroke="#C9A35B" stroke-width=".7">${iiFrame}${x}</g></svg>`;
-function iiCard(name,since,n){return `<div class="iic"><div class="iic-f">${iiArt(iiRays)}<div class="iic-t">${iiCrownI()}</div>
+const iiRings=Array.from({length:15},(_,i)=>`<circle cx="318" cy="100" r="${26+i*17}"/>`).join('');
+function iiCard(name,since,n){return `<div class="iic"><div class="iic-f"><svg class="iic-gu" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="#E9C98C" stroke-width=".5">${iiRings}</g></svg><div class="iic-wm">${iiEmblem()}</div>
+<div class="iic-t"><span>INNER CIRCLE</span>${iiCrownI()}</div>
 <div class="iic-c"><div class="iic-m">${CLUB}</div><p>There is always a chair with your name on it.</p></div>
-<div class="iic-b"><span><i>SINCE</i>${esc(since)}</span><span class="nm"><i>HELD BY</i><b style="font-size:${Math.max(3.2,Math.min(4.8,46/String(name).length)).toFixed(2)}cqw">${esc(name)}</b></span><span><i>EVENINGS</i>${n}</span></div><div class="iic-sw"></div></div></div>`}
-const iiBack=()=>`<div class="iic iic-k"><div class="iic-f">${iiArt('')}<div class="iic-t"><span>YOUR PRIVILEGES</span></div>${iiPerks()}</div></div>`;
+<div class="iic-b"><span class="nm"><i>HELD BY</i><b style="font-size:${Math.max(3.3,Math.min(5,50/String(name).length)).toFixed(2)}cqw">${esc(name)}</b></span><span><i>EVENINGS</i>${n}</span><span><i>SINCE</i>${esc(since)}</span></div><div class="iic-sw"></div></div></div>`}
+const iiBack=()=>`<div class="iic iic-k"><div class="iic-f"><div class="iic-t"><span>YOUR PRIVILEGES</span>${iiCrownI()}</div>${iiPerks()}</div></div>`;
 const PERKS=[['One in every four','Every four evenings, one is on the house.'],['By invitation only','Evenings kept for this circle alone.'],['First to the table','Apply before an evening opens to everyone.']];
 const iiPerks=()=>`<div class="iip">${PERKS.map((p,i)=>`<div><em>${ROMAN[i]}</em><p><b>${p[0]}</b>${p[1]}</p></div>`).join('')}</div>`;
 /* Account tab, above the Circle Card */
