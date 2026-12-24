@@ -29,12 +29,14 @@ struct DepthScreen: View {
                 .padding(.horizontal, 26).padding(.top, 18).allowsHitTesting(false)
                 Spacer()
                 SheetButton(title: "Done") { save() }
-                Button(first ? "Not done after all" : "Didn't get to it") {
+                Button {
                     store.put(rating.before)
                     Feel.tick()
                     dismiss()
+                } label: {
+                    Text(first ? "Not done after all" : "Didn't get to it").font(.subheadline.weight(.medium)).foregroundStyle(Color.haze).padding(.horizontal, 20).frame(minHeight: 44).contentShape(Rectangle())
                 }
-                .font(.subheadline.weight(.medium)).foregroundStyle(Color.haze).frame(maxWidth: .infinity, minHeight: 44).accessibilityIdentifier("takeback")
+                .buttonStyle(.plain).frame(maxWidth: .infinity).accessibilityIdentifier("takeback")
             }
         }
         .background(Color.black)

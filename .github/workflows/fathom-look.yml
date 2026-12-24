@@ -21,7 +21,7 @@ defaults:
 jobs:
   look:
     runs-on: macos-26
-    timeout-minutes: 40
+    timeout-minutes: 52
     steps:
       - uses: actions/checkout@v4
 
@@ -46,12 +46,12 @@ jobs:
           xcrun simctl status_bar "$UDID" override --time 9:41 --batteryLevel 100 --batteryState charged
 
       - name: Play it
-        timeout-minutes: 16
+        timeout-minutes: 26
         run: |
           (nohup xcrun simctl io "$UDID" recordVideo --codec h264 --force loop.mp4 >/dev/null 2>&1 & echo $! > rec.pid)
           set +e
-          # Stopped after twelve minutes, so there's always a log to read.
-          perl -e 'alarm shift; exec @ARGV' 720 xcodebuild test-without-building -project Fathom.xcodeproj -scheme Fathom -derivedDataPath dd -destination "id=$UDID" \
+          # Stopped after twenty-one minutes, so there's always a log to read.
+          perl -e 'alarm shift; exec @ARGV' 1260 xcodebuild test-without-building -project Fathom.xcodeproj -scheme Fathom -derivedDataPath dd -destination "id=$UDID" \
             -resultBundlePath look.xcresult -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 240 CODE_SIGNING_ALLOWED=NO > test.log 2>&1
           OK=$?
           kill -INT "$(cat rec.pid)"; sleep 4

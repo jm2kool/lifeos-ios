@@ -13,8 +13,10 @@ struct DiveButton: View {
     @GestureState private var down = false
     @State private var charging = false
     @State private var fired = false
+    @State private var pressed: Date?
     @State private var timer: Task<Void, Never>?
-    private static let long = 0.6
+    /// Long enough that a tap doesn't set it off, then the time it takes to fill.
+    private static let wait = 0.15, long = 0.6
 
     private var alive: Bool { charging || minutes == 0 }
 
@@ -36,7 +38,18 @@ struct DiveButton: View {
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .updating($down) { _, s, _ in s = true }
-                    .onEnded { g in if !fired, hypot(g.translation.width, g.translation.height) < 44 { stop(); Feel.tap(); tap() } }
+                    .onChanged { g in
+                        if pressed == nil { pressed = g.time }
+                        // Sliding off it is changing your mind.
+                        if hypot(g.translation.width, g.translation.height) >= 44 { stop() }
+                    }
+                    .onEnded { g in
+                        let held = pressed.map { g.time.timeIntervalSince($0) } ?? 0
+                        guard !fired, hypot(g.translation.width, g.translation.height) < 44 else { return }
+                        stop()
+                        // Your finger decides, not the screen: a full hold counts even if the phone was too busy to keep up.
+                        if held >= Self.wait + Self.long { hold() } else { Feel.tap(); tap() }
+                    }
             )
             .onChange(of: down) { _, d in d ? begin() : stop() }
             .onDisappear { stop() }
@@ -68,15 +81,15 @@ struct DiveButton: View {
     private func begin() {
         fired = false
         timer?.cancel()
+        let start = ContinuousClock.now
         timer = Task {
-            // Long enough that a tap doesn't set it off.
-            try? await Task.sleep(for: .milliseconds(150))
+            try? await Task.sleep(until: start + .seconds(Self.wait), clock: .continuous)
             guard !Task.isCancelled else { return }
             withAnimation(.linear(duration: Self.long)) { charging = true }
             for i in 1...8 {
                 ship.world.charge = Double(i) / 8
                 Feel.tap(CGFloat(i) / 8)
-                try? await Task.sleep(for: .seconds(Self.long / 8))
+                try? await Task.sleep(until: start + .seconds(Self.wait + Self.long * Double(i) / 8), clock: .continuous)
                 guard !Task.isCancelled else { return }
             }
             fired = true
@@ -87,6 +100,7 @@ struct DiveButton: View {
 
     private func stop() {
         timer?.cancel()
+        pressed = nil
         ship.world.charge = 0
         if charging { withAnimation(.snappy(duration: 0.3)) { charging = false } }
     }

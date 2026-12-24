@@ -19,10 +19,10 @@ struct PlanScreen: View {
             HStack {
                 Picker("Show", selection: $page) { ForEach(Page.allCases) { Text($0.rawValue).tag($0) } }
                     .pickerStyle(.segmented).glassEffect(.regular, in: Capsule())
-                Button { Feel.tick(); ship.asking = .init() } label: { Image(systemName: "text.bubble").font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.foam).frame(width: 44, height: 44) }
+                Button { Feel.tick(); ship.asking = .init() } label: { Image(systemName: "text.bubble").font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.foam).frame(width: 44, height: 44).contentShape(Circle()) }
                     .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Circle())
                     .accessibilityLabel("Ask Claude").accessibilityIdentifier("ask")
-                Button { add() } label: { Image(systemName: "plus").font(.system(size: 18, weight: .semibold)).foregroundStyle(Color.lamp).frame(width: 44, height: 44) }
+                Button { add() } label: { Image(systemName: "plus").font(.system(size: 18, weight: .semibold)).foregroundStyle(Color.lamp).frame(width: 44, height: 44).contentShape(Circle()) }
                     .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Circle())
                     .accessibilityLabel(page == .days ? "Add a block" : page == .tests ? "Add a test" : "Add a chapter")
                     .accessibilityIdentifier("add")

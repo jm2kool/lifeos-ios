@@ -107,9 +107,16 @@ final class LoopTests: XCTestCase {
         app.scrollViews.element(boundBy: 1).pinch(withScale: 2.2, velocity: 1.2)
         sleep(1); snap("32-closer")
         XCTAssertTrue(app.buttons["fit"].waitForExistence(timeout: 3), "pinching zooms")
-        app.scrollViews.element(boundBy: 1).pinch(withScale: 0.2, velocity: -1.5)
+        app.buttons["fit"].tap()
+        XCTAssertTrue(app.buttons["fit"].waitForNonExistence(timeout: 3), "Fit goes back to the whole day")
+        // On something inside the day: a pinch across all of it would put a finger on the dock.
+        let gran = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Breakfast with Gran'")).firstMatch, tall = gran.frame.height
+        gran.pinch(withScale: 0.4, velocity: -1.5)
         sleep(1); snap("33-further")
+        XCTAssertLessThan(gran.frame.height, tall * 0.8, "pinching the other way zooms out")
         app.buttons["fit"].tap(); sleep(1)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.32)))
+        sleep(1); snap("37-lunch")
         app.buttons["notice"].tap()
         XCTAssertTrue(app.buttons["Move lunch"].waitForExistence(timeout: 4))
         app.buttons["Move lunch"].tap()
