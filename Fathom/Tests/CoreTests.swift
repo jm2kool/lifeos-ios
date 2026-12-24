@@ -211,8 +211,8 @@ final class CoreTests: XCTestCase {
     }
 
     func testMealClashes() {
-        let test = Clash.Item(id: UUID(), title: "Chemistry test", span: span(13, 15, 15, 30))
-        let food = Clash.Item(id: UUID(), title: "Rest + breakfast", span: span(8, 30, 10, 0))
+        let test = Clash.Item(id: UUID(), title: "Geography test", span: span(13, 15, 15, 30))
+        let food = Clash.Item(id: UUID(), title: "Breakfast with Gran", span: span(8, 30, 10, 0))
         let brush = Clash.Item(id: UUID(), title: "Biology", span: span(14, 0, 14, 45))
         var s = Settings()
         let found = Clash.find([test, food, brush], schedule: DaySchedule(settings: s, calendar: cal), now: at(7))

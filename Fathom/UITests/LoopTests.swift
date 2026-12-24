@@ -91,7 +91,7 @@ final class LoopTests: XCTestCase {
         app.buttons["Plan"].tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tomorrow'")).firstMatch.tap()
         sleep(2); snap("31-busy")
-        let events = app.buttons.matching(NSPredicate(format: "label CONTAINS 'formulas' OR label CONTAINS 'naming' OR label CONTAINS 'error list' OR label CONTAINS 'Reset'")).allElementsBoundByIndex.map(\.frame).filter { $0.height > 0 }
+        let events = app.buttons.matching(NSPredicate(format: "label CONTAINS 'verbs' OR label CONTAINS 'Rivers' OR label CONTAINS 'dentist' OR label CONTAINS 'plants'")).allElementsBoundByIndex.map(\.frame).filter { $0.height > 0 }
         for (i, a) in events.enumerated() { for b in events[(i + 1)...] { XCTAssertFalse(a.insetBy(dx: 1, dy: 1).intersects(b), "two things are on top of each other") } }
         app.scrollViews.element(boundBy: 1).pinch(withScale: 2.2, velocity: 1.2)
         sleep(1); snap("32-closer")

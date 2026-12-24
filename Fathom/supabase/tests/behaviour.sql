@@ -70,8 +70,8 @@ select pg_temp.ok('free time skips meals and events', string_agg(local_time, ' '
 select current_date + 3 as d \gset
 select to_char(current_date + 3, 'YYYY-MM-DD') as ds \gset
 insert into fathom.calendar_events (external_id, title, start_at, end_at) values
-  ('c1', 'Chemistry test', (:'ds' || 'T13:15+05:30')::timestamptz, (:'ds' || 'T15:30+05:30')::timestamptz), ('c2', 'Rest + breakfast', (:'ds' || 'T08:30+05:30')::timestamptz, (:'ds' || 'T10:00+05:30')::timestamptz);
-select pg_temp.ok('only the test runs into a meal', count(*) = 1 and min(meal) = 'Lunch' and min(title) = 'Chemistry test') from fathom.clashes;
+  ('c1', 'Geography test', (:'ds' || 'T13:15+05:30')::timestamptz, (:'ds' || 'T15:30+05:30')::timestamptz), ('c2', 'Breakfast with Gran', (:'ds' || 'T08:30+05:30')::timestamptz, (:'ds' || 'T10:00+05:30')::timestamptz);
+select pg_temp.ok('only the test runs into a meal', count(*) = 1 and min(meal) = 'Lunch' and min(title) = 'Geography test') from fathom.clashes;
 insert into fathom.blocks (external_id, title, start_at, end_at) values ('b1', 'Revision', (:'ds' || 'T20:30+05:30')::timestamptz, (:'ds' || 'T21:15+05:30')::timestamptz)
   on conflict (user_id, external_id) do update set title = excluded.title;
 select pg_temp.ok('study copied from the calendar may land on a meal, and shows up', count(*) = 1) from fathom.clashes where meal = 'Dinner' and kind = 'block';

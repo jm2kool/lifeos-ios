@@ -1,0 +1,71 @@
+name: Play Fathom
+
+# Plays through the app in a simulator and keeps pictures of it. Apart from the build, so it never holds up the download.
+on:
+  push:
+    branches: [main]
+    paths: ['Fathom/**', '.github/workflows/fathom-look.yml', '!Fathom/**.md', '!Fathom/supabase/**', '!Fathom/Preview/**', '!Fathom/Widget/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fathom-look-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: Fathom
+
+jobs:
+  look:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile
+        timeout-minutes: 12
+        run: |
+          xcodebuild -version
+          brew install xcodegen >/dev/null
+          xcodegen generate
+          xcodebuild build-for-testing -project Fathom.xcodeproj -scheme Fathom -destination "generic/platform=iOS Simulator" ARCHS=arm64 \
+            -derivedDataPath dd CODE_SIGNING_ALLOWED=NO > compile.log 2>&1 || { grep -E "error:" compile.log | sort -u | head -60; exit 1; }
+
+      - name: Start a simulator
+        timeout-minutes: 8
+        run: |
+          # An iPhone 16, or the nearest thing this Mac has. After compiling: both at once is too much for it.
+          V=$(xcrun simctl list runtimes -j | jq -r '[.runtimes[] | select(.isAvailable and .platform == "iOS")] | sort_by(.version | split(".") | map(tonumber)) | last.identifier')
+          for M in "iPhone 16" "iPhone 17"; do UDID=$(xcrun simctl create "Fathom $M" "$M" "$V" 2>/dev/null) && break || UDID=""; done
+          echo "$M on $V: $UDID"
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b | tail -3
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryLevel 100 --batteryState charged
+
+      - name: Play it
+        timeout-minutes: 16
+        run: |
+          (nohup xcrun simctl io "$UDID" recordVideo --codec h264 --force loop.mp4 >/dev/null 2>&1 & echo $! > rec.pid)
+          set +e
+          # Stopped after twelve minutes, so there's always a log to read.
+          perl -e 'alarm shift; exec @ARGV' 720 xcodebuild test-without-building -project Fathom.xcodeproj -scheme Fathom -derivedDataPath dd -destination "id=$UDID" \
+            -resultBundlePath look.xcresult -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 240 CODE_SIGNING_ALLOWED=NO > test.log 2>&1
+          OK=$?
+          kill -INT "$(cat rec.pid)"; sleep 4
+          mkdir -p shots && xcrun xcresulttool export attachments --path look.xcresult --output-path shots >/dev/null 2>&1
+          grep -E "error:|Test Case.*(passed|failed)|XCTAssert" test.log | sort -u | head -60
+          exit $OK
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fathom-look
+          path: |
+            Fathom/shots
+            Fathom/loop.mp4
+            Fathom/test.log
+            Fathom/compile.log
+          if-no-files-found: ignore

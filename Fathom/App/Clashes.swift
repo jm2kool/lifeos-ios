@@ -49,7 +49,7 @@ extension Store {
 }
 
 extension Clash {
-    /// "Lunch and Chemistry test overlap"
+    /// "Lunch and Geography test overlap"
     var headline: String { "\(meal.name) and \(items.first?.title ?? "study") overlap" }
     var detail: String {
         ([(meal.name, meal.span)] + items.map { ($0.title, $0.span) }).map { "\($0.0) \(Words.span($0.1))" }.joined(separator: "\n")

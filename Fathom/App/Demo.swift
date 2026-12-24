@@ -29,8 +29,8 @@ enum Demo {
                 b.settingsRows[0].meals = Settings.standardMeals
                 b.settingsRows[0].dayStart = "07:00"; b.settingsRows[0].dayEnd = "23:00"
                 let t = day.addingTimeInterval(86_400)
-                let list: [(String, Double, Double)] = [("Rest + breakfast", 8.5, 10), ("Compounds: ammonia, acids", 10, 11.05), ("Snack", 11.05, 11.25), ("Metallurgy recall", 11.25, 11.9), ("Reset", 11.9, 12.08), ("Mole concept formulas", 12.08, 12.33),
-                    ("Organic naming drill", 12.33, 12.58), ("Last look at the error list", 12.58, 12.83), ("Pack the bag", 12.83, 13), ("Chemistry test, full syllabus", 13.25, 15.5), ("Walk", 15.5, 16)]
+                let list: [(String, Double, Double)] = [("Breakfast with Gran", 8.5, 10), ("Swim club", 10, 11.05), ("Tidy desk", 11.05, 11.25), ("Volcano poster", 11.25, 11.9), ("Water the plants", 11.9, 12.08), ("Latin verbs", 12.08, 12.33),
+                    ("Rivers of Europe", 12.33, 12.58), ("Call the dentist", 12.58, 12.83), ("Find the bus pass", 12.83, 13), ("Geography test", 13.25, 15.5), ("Walk the dog", 15.5, 16)]
                 b.events = list.enumerated().map { i, e in CalendarEvent(id: id(UInt8(60 + i)), title: e.0, startAt: t.addingTimeInterval(e.1 * 3600), endAt: t.addingTimeInterval(e.2 * 3600)) }
                 func study(_ n: UInt8, _ subject: UInt8, _ chapter: UInt8, _ hour: Double, _ minutes: Double, _ pushes: Int) -> Block {
                     let start = t.addingTimeInterval(hour * 3600)

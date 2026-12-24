@@ -96,7 +96,7 @@ select fathom.answer('<request id>', 'The test can''t move, and there''s no free
 
 -- A study session from Google Calendar. Run it again to update it; one they've finished stays finished.
 insert into fathom.blocks (external_id, subject_id, title, start_at, end_at)
-values ('<google event id>', (select id from fathom.subjects where name = 'Chemistry' and deleted_at is null), 'Mole concept', '2027-01-04 10:00+05:30', '2027-01-04 10:45+05:30')
+values ('<google event id>', (select id from fathom.subjects where name = 'History' and deleted_at is null), 'The Revolt of 1857', '2027-01-04 10:00+05:30', '2027-01-04 10:45+05:30')
 on conflict (user_id, external_id) do update
 set title = excluded.title, subject_id = excluded.subject_id, start_at = excluded.start_at, end_at = excluded.end_at, deleted_at = null
 where blocks.status = 'planned';
@@ -147,7 +147,7 @@ Inside LiveContainer, pass them in its launch URL as `open-url=<base64>`; that's
 - `Art/` everything drawn, in code. `Preview/` records it so it can be looked at without a Mac.
 - `App/`, `Cloud/`, `Sea/`, `Screens/` the SwiftUI app. No third-party packages and no app extensions.
 - `supabase/migrations/` the database. `supabase/tests/run.sh` runs the migrations and checks on a throwaway local Postgres.
-- `.github/workflows/fathom.yml` builds the unsigned `.ipa`, and plays through the app in a simulator, keeping pictures.
+- `.github/workflows/fathom.yml` builds the unsigned `.ipa`. `fathom-look.yml` plays through the app in a simulator, keeping pictures.
 
 The phone keeps a full copy and a list of unsent changes, so it works offline. It talks to the database through one function,
 `public.fathom_sync`, as the signed-in person, and row-level security is on for every table. Only the publishable key is in
