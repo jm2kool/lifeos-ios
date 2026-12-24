@@ -44,7 +44,7 @@ extension Ship {
     func stock() {
         let sea = store.sea, finds = store.finds
         cabin.depth = Double(sea.depth)
-        cabin.daylight = world.daylight
+        cabin.daylight = world.light.sun
         cabin.furnish(Thing.furniture(at: sea.reached).map(\.key))
         cabin.hide(Thing.hidden(at: sea.reached, finds).map(\.key))
         var had: Set<String> = []
