@@ -48,6 +48,22 @@ function iiMember(){if(!isInner()||!seenSet().has(INNER_SEEN))return '';
  return `<div class="iim"><button class="iim-c" onclick="iiReplay()" aria-label="Watch your welcome again">${iiCard(S.user.name||'Member',iiSince())}</button>${iiPerks()}<button class="iim-r" onclick="iiReplay()">Relive the moment</button></div>`}
 function iiReplay(){if(S.fx)return;S.fx={inner:1};try{innerFx(true)}catch(err){iiFail(err)}}
 
+/* ---------- every Circle Card, side by side: finished ones, the current one, and one already started after it ---------- */
+function allCards(){const L=loy(),out=[],size=k=>k?INNER_M:CARD_N,at=k=>L.att.slice(freeCost(k),freeCost(k)+size(k)),ms=a=>{const d=toDate(a.createdAt);return d?d.getTime():9e15};
+ const free=(S.myApps||[]).filter(a=>isFreeApp(a)&&a.status!=='rejected').sort((a,b)=>ms(a)-ms(b));
+ for(let k=0;k<L.used;k++)out.push({card:at(k),size:size(k),used:k,past:true,free:free[k]});
+ out.push(L);for(let k=L.used+1;L.att.length>freeCost(k);k++)out.push({card:at(k),size:size(k),used:k,next:true});return {L,out}}
+function cardStub(c,v){if(c.next){const left=c.size-c.card.length;return `<div class="seal"><b>${v}</b><i>FREE</i></div><div class="lst"><h4>${left?'Already begun':'Complete, and waiting'}</h4><p>${left?'These evenings are safe here.':'All four are stamped.'} Use the free evening on your earlier card first.</p></div>`}
+ const e=c.free&&evById(c.free.eventId),t=stampName(e||{title:c.free&&c.free.eventTitle});return `<div class="seal claimed"><b>${v}</b><i>USED</i></div><div class="lst"><h4>A card well spent</h4><p>${t?`Its free evening went to ${esc(t)}.`:'Its free evening has been used.'}</p></div>`}
+function loyaltyCard(){const {L,out}=allCards(),many=out.length>1;if(S.cardN!==out.length){S.cardN=out.length;S.cardAt=L.used}
+ return `<div class="lcs${many?' many':''}" id="lcs"${many?' role="group" aria-label="Your Circle Cards. Swipe to see them all"':''}>${out.map((c,i)=>`<div class="lci${c.past?' past':''}${i===S.cardAt?' at':''}">${oneCard(c)}</div>`).join('')}</div>
+ ${many?`<div class="lcd">${out.map((c,i)=>`<button class="${i===S.cardAt?'on':''}" onclick="cardGo(${i})" aria-label="Card ${i+1} of ${out.length}"><i></i></button>`).join('')}</div>`:''}${L.used?`<p class="fine" style="margin-top:4px;text-align:center">${L.att.length} evenings stamped · ${L.used} free evening${L.used===1?'':'s'} enjoyed</p>`:''}`}
+const cardX=(w,n)=>n.offsetLeft-(w.clientWidth-n.offsetWidth)/2;
+function cardGo(i){const w=$('#lcs');if(w&&w.children[i])w.scrollTo({left:cardX(w,w.children[i]),behavior:iiCalm()?'auto':'smooth'})}
+function cardMount(){const w=$('#lcs');if(!w||w.children.length<2)return;const K=[...w.children],D=[...document.querySelectorAll('.lcd button')];w.scrollLeft=cardX(w,K[S.cardAt]);let f=0;
+ w.addEventListener('scroll',()=>{if(f)return;f=requestAnimationFrame(()=>{f=0;if(!w.isConnected)return;let b=0,m=1e9;K.forEach((n,i)=>{const d=Math.abs(cardX(w,n)-w.scrollLeft);if(d<m){m=d;b=i}});if(b!==S.cardAt){S.cardAt=b;K.forEach((n,i)=>n.classList.toggle('at',i===b));D.forEach((n,i)=>n.classList.toggle('on',i===b))}})},{passive:true});
+ K.forEach((n,i)=>n.addEventListener('click',ev=>{if(i!==S.cardAt){ev.stopPropagation();ev.preventDefault();cardGo(i)}},true))}
+
 /* ---------- gold dust (canvas) ---------- */
 function iiDust(c,n){const x=c.getContext('2d');if(!x||iiCalm())return {burst(){},stop(){}};
  const k=Math.min(2,devicePixelRatio||1),sp=document.createElement('canvas');sp.width=sp.height=32;const s=sp.getContext('2d'),g=s.createRadialGradient(16,16,0,16,16,16);
@@ -173,4 +189,6 @@ const iiDemoEv=()=>IPREV?[{...STARTER,id:'demo-invite',tag:'By invitation',title
 function innerDemo(){const T=[['Graze & Bluff','31 OCT 2026','#8E2733'],['Supper & Vinyl','7 NOV 2026','#1f4d5a'],['The Blind Pour','14 NOV 2026','#4b2a63'],['Garden Party','28 NOV 2026','#2f5a34'],['Monsoon Table','5 DEC 2026','#28486e'],['Candlelight','19 DEC 2026','#9a5a1c']];
  S.user={uid:'preview',email:'',name:'Aarav Khanna',photo:'',verified:false};S.myApps=T.slice(0,IPREV==='guest'?2:6).map(([t,d,acc],i)=>({id:'pv'+i,eventId:'pv'+i,eventTitle:t,status:'approved',attended:true,attendedAt:new Date(2026,9,31+i*8),createdAt:new Date(2026,9,20+i*8),stamp:{t,d,acc}}));
  S.profile={phone:'+91 98765 43210',stampsSeen:[...S.myApps.map(a=>a.id),...(IPREV==='opening'?[INNER_SEEN]:[])]};S.authReady=S.profileReady=S.myLoaded=true;
+ if(IPREV==='opening'){const more=[['Rooftop Jazz','9 JAN 2027','#7a4a1a'],['Salt & Smoke','23 JAN 2027','#3a4a52'],['The Long Lunch','6 FEB 2027','#7c1b3a'],['Paper Lanterns','20 FEB 2027','#8a3a1c'],['Chess & Chai','6 MAR 2027','#3f3a6e'],['Spring Table','20 MAR 2027','#41602c']].map(([t,d,acc],i)=>({id:'pw'+i,eventId:'pw'+i,eventTitle:t,status:'approved',attended:true,attendedAt:new Date(2027,0,9+i*14),createdAt:new Date(2027,0,2+i*14),stamp:{t,d,acc}}));
+  const fr=(i,t,m)=>({id:'pf'+i,eventId:'pf'+i,eventTitle:t,status:'approved',attended:true,tier:{n:'Free evening',p:'₹0',free:true},createdAt:new Date(2027,m,1)});S.myApps.push(...more,fr(0,'Winter Solstice',0),fr(1,'Midnight Matinee',2));S.profile.stampsSeen.push(...more.map(a=>a.id));S.profile.freeClaims=2}
  setTimeout(()=>{document.body.insertAdjacentHTML('beforeend','<div class="preview-pill">Preview · made-up guest, nothing is saved</div>');render(true);schedStamps()},0)}

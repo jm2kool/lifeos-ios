@@ -66,6 +66,11 @@ body:has(.iix) #bnav{visibility:hidden}
 .inner .lc{--wall1:#33251a;--wall2:#1a120c;--wall3:#0a0705;filter:drop-shadow(0 0 16px #dba65a80) drop-shadow(0 12px 22px #2a0c0640)}
 .inner .lc-in{background:radial-gradient(ellipse 75% 42% at 50% -6%,#e0ac6240,#0000 72%),linear-gradient(176deg,var(--wall1),var(--wall2) 58%,#120c08)}.inner .lc-stub{background:linear-gradient(#120c08,var(--wall3))}
 .lc-g.four{grid-template-columns:repeat(2,1fr);padding:0 13%}
+/* all the cards, side by side: the neighbours peek in at the edges */
+.lcs.many{display:flex;align-items:center;gap:12px;margin:-14px -18px 0;padding:14px 30px 30px;overflow:auto hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}.lcs::-webkit-scrollbar{display:none}
+.many .lci{flex:0 0 calc(100% - 8px);scroll-snap-align:center;transition:transform .45s cubic-bezier(.22,.7,.2,1),opacity .45s;transform:scale(.95);opacity:.72}.many .lci.at{transform:none;opacity:1}
+.many .lci .lc{margin:18px 0 6px}.many .lci:not(.at) *{pointer-events:none}
+.lcd{display:flex;justify-content:center;margin:-22px 0 8px}.lcd button{padding:10px 5px;background:none}.lcd i{display:block;width:7px;height:7px;border-radius:9px;background:#b26e4b55;transition:.35s}.lcd .on i{width:22px;background:#C99A5C}
 /* events */
 .card.iig{box-shadow:0 0 0 1.5px #DDB67E,0 0 30px #dba65a80}.pill.iipl{background:linear-gradient(100deg,var(--ch1),var(--ch2) 55%,#C99A5C);color:#241509}
 .card.iiz{background:radial-gradient(ellipse 80% 70% at 50% 20%,#3a2817,#150d08 60%,#080604);box-shadow:0 0 0 1px #DDB67E80,0 10px 30px #3a1d1040;padding:34px 24px 30px;text-align:center}
