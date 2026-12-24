@@ -1,0 +1,49 @@
+#if DEBUG
+import Foundation
+
+/// Made-up data for the simulator checks, never in the released build. `FATHOM_DEMO=1` turns it on.
+enum Demo {
+    static var on: Bool { ProcessInfo.processInfo.environment["FATHOM_DEMO"] != nil }
+
+    static func id(_ n: UInt8) -> UUID { UUID(uuid: (n &* 37 &+ 11, 2, 3, n, 5, 6, 7, 8, 9, 1, 2, 3, 4, 5, 6, 7)) }
+
+    @MainActor static func fill(_ store: Store) {
+        let env = ProcessInfo.processInfo.environment
+        let now = Date(), cal = Calendar.current, day = cal.startOfDay(for: now)
+        store.absorb { b in
+            let names: [(String, String)] = [("Physics", "#5CC8FF"), ("Biology", "#5BE3A1"), ("History", "#FFB35C"), ("Math", "#C38BFF"), ("Eng Lit", "#FF7A9C")]
+            b.subjects = names.enumerated().map { Subject(id: id(UInt8(100 + $0)), name: $1.0, color: $1.1, sort: $0) }
+            let titles = [["Force", "Work and Power", "Machines", "Refraction", "Lenses", "Spectrum"], ["Cell Division", "Genetics", "Photosynthesis"], ["The Revolt of 1857", "Nationalism"], ["Quadratics", "Matrices"], ["The Merchant of Venice"]]
+            b.chapters = titles.enumerated().flatMap { s, list in
+                list.enumerated().map { i, t in Chapter(id: id(UInt8(120 + s * 10 + i)), subjectId: id(UInt8(100 + s)), number: i + 1, title: t, sort: i, doneAt: i < 2 && s < 2 ? now : nil) }
+            }
+            var s = b.settings
+            // The checks can run at any hour, so meals stay out of their way unless asked for.
+            s.meals = env["FATHOM_MEALS"] == nil ? [] : Settings.standardMeals
+            s.dayStart = "00:00"; s.dayEnd = "24:00"
+            s.focusMinutes = Int(env["FATHOM_FOCUS"] ?? "") ?? 45
+            b.settingsRows = [s]
+            if env["FATHOM_EMPTY"] != nil { b.settingsRows[0].meals = Settings.standardMeals; return }
+            func block(_ n: UInt8, _ s: UInt8, _ c: UInt8, _ start: Date, pushes: Int = 0, status: Block.Status = .planned) -> Block {
+                Block(id: id(n), subjectId: id(100 + s), chapterId: id(120 + s * 10 + c), startAt: start, endAt: start.addingTimeInterval(2700), status: status, pushCount: pushes,
+                      pushedAt: pushes > 0 ? now.addingTimeInterval(-3600) : nil, createdAt: day)
+            }
+            b.exams = [Exam(id: id(90), subjectId: id(100), title: "Physics midterm", heldAt: day.addingTimeInterval(6 * 86_400 + 9 * 3600), chapterIds: [id(123), id(124), id(125)]),
+                       Exam(id: id(91), subjectId: id(102), title: "History unit test", heldAt: day.addingTimeInterval(12 * 86_400 + 11 * 3600), chapterIds: [id(140), id(141)])]
+            b.blocks = [
+                block(1, 0, 3, now.addingTimeInterval(-600), pushes: 2), block(2, 1, 1, now.addingTimeInterval(-9000)), block(3, 3, 0, now.addingTimeInterval(5400), pushes: 1),
+                block(4, 2, 0, now.addingTimeInterval(12_600)), block(5, 0, 4, now.addingTimeInterval(86_400), pushes: 0), block(6, 4, 0, now.addingTimeInterval(90_000)),
+                block(7, 0, 5, now.addingTimeInterval(2 * 86_400)), block(8, 2, 1, now.addingTimeInterval(4 * 86_400), pushes: 3),
+            ]
+            b.events = [CalendarEvent(id: id(80), title: "Tuition", startAt: now.addingTimeInterval(8400), endAt: now.addingTimeInterval(11_400))]
+            b.sessions = (0..<14).map { i in
+                let start = now.addingTimeInterval(Double(i - 14) * 43_000 - 20_000)
+                let mins = [45, 45, 25, 45, 12, 45, 45, 38, 45, 45, 20, 45, 45, 45][i]
+                return Session(id: id(UInt8(20 + i)), subjectId: id(UInt8(100 + i % 4)), title: titles[i % 4][0], startedAt: start, endedAt: start.addingTimeInterval(Double(mins * 60)),
+                               focusedSeconds: mins * 60, bonusM: i % 5 == 0 ? 60 : 0, strayPushes: i == 7 ? 2 : 0, outcome: .done)
+            }
+        }
+        store.refresh()
+    }
+}
+#endif

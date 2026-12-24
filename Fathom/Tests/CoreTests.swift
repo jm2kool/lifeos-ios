@@ -1,0 +1,209 @@
+import XCTest
+@testable import FathomCore
+
+final class CoreTests: XCTestCase {
+    var cal: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Asia/Kolkata")!; return c }()
+    lazy var day = cal.date(from: DateComponents(year: 2026, month: 12, day: 24))!
+    func at(_ h: Int, _ m: Int = 0, day d: Int = 0) -> Date { day.addingTimeInterval(Double(d * 86_400 + h * 3600 + m * 60)) }
+    func block(_ h: Int, _ m: Int = 0, day d: Int = 0, pushes: Int = 0) -> Block {
+        var b = Block(title: "Forces", startAt: at(h, m, day: d), endAt: at(h, m, day: d).addingTimeInterval(45 * 60))
+        b.pushCount = pushes
+        if pushes > 0 { b.pushedAt = b.startAt.addingTimeInterval(-3600) }
+        return b
+    }
+    func dive(_ b: Block?, at start: Date, minutes: Int, outcome: Session.Outcome? = .done) -> Session {
+        var d = Dive(block: b, title: "x", startedAt: start, plannedMinutes: 45, strayPushes: b.map { Strays.stage(of: $0, at: start) } ?? 0)
+        d.surface(at: start.addingTimeInterval(Double(minutes * 60)))
+        return d.session(outcome: outcome, block: b)
+    }
+    func sea(_ b: [Block], _ s: [Session], now: Date) -> Sea { Sea.build(blocks: b, sessions: s, now: now, calendar: cal) }
+
+    // MARK: the balance
+
+    func testFocusTimeIsWhatTakesYouDown() {
+        let s = sea([], [dive(nil, at: at(10), minutes: 45), dive(nil, at: at(15), minutes: 5)], now: at(16))
+        XCTAssertEqual(s.reached, 180 + 20)
+        XCTAssertEqual(s.minutesToday, 50)
+    }
+
+    func testPuttingABlockOffNeverBeatsDoingItOnTime() {
+        let onTime = dive(block(10), at: at(10, 3), minutes: 45).metres
+        for pushes in 1...6 {
+            XCTAssertLessThanOrEqual(dive(block(16, pushes: pushes), at: at(16), minutes: 45).metres, onTime)
+        }
+    }
+
+    func testTheMoreItWasPutOffTheBiggerTheDropWhenYouDoIt() {
+        func drop(_ pushes: Int) -> Int {
+            let b = block(16, pushes: pushes)
+            let before = sea([b], [dive(nil, at: at(10, day: -1), minutes: 45)], now: at(15, 59))
+            var done = b; done.status = .done
+            let after = sea([done], [dive(nil, at: at(10, day: -1), minutes: 45), dive(b, at: at(16), minutes: 45)], now: at(17))
+            return after.depth - before.depth
+        }
+        XCTAssertLessThan(drop(1), drop(2))
+        XCTAssertLessThan(drop(2), drop(3))
+    }
+
+    func testStraysLiftTheSubAndAnyFiveMinuteDiveShakesThemOff() {
+        let old = dive(nil, at: at(9, day: -1), minutes: 45)
+        var b = block(18, pushes: 2); b.pushedAt = at(12)
+        let adrift = sea([b], [old], now: at(14, 30))
+        XCTAssertEqual(adrift.lift, 20)
+        XCTAssertEqual(adrift.depth, 160)
+        XCTAssertEqual(sea([b], [old, dive(nil, at: at(14, 31), minutes: 4)], now: at(15)).lift, 20)
+        let dipped = sea([b], [old, dive(nil, at: at(14, 31), minutes: 5)], now: at(15))
+        XCTAssertEqual(dipped.lift, 0)
+        XCTAssertEqual(dipped.strays.count, 1, "still around, just not pulling")
+    }
+
+    func testABadWeekNeverPilesUp() {
+        let missed = (-10 ... -1).flatMap { d in [block(10, day: d), block(16, day: d), block(18, day: d)] }
+        let s = sea(missed, [dive(nil, at: at(9, day: -12), minutes: 45)], now: at(10))
+        XCTAssertEqual(s.strays.count, Rules.strayLimit)
+        XCTAssertLessThanOrEqual(s.lift, Rules.maxLift)
+        XCTAssertTrue(sea(missed, [], now: at(10, day: 4)).strays.isEmpty, "they get bored and swim off")
+        XCTAssertEqual(sea(missed, [], now: at(10)).depth, 0, "never above the surface")
+    }
+
+    func testASlippedBlockCountsAsOnePush() {
+        let b = block(10)
+        XCTAssertEqual(Strays.stage(of: b, at: at(10, 30)), 0)
+        XCTAssertEqual(Strays.stage(of: b, at: at(11)), 1)
+        XCTAssertEqual(dive(b, at: at(11, 30), minutes: 45).bonusM, 20)
+    }
+
+    func testMovingLaterIsRememberedAndEarlierIsNot() {
+        var b = block(10)
+        XCTAssertTrue(b.move(to: at(16), now: at(9)))
+        XCTAssertFalse(b.move(to: at(15), now: at(9)))
+        XCTAssertTrue(b.move(to: at(10, day: 1), now: at(9)))
+        XCTAssertEqual(b.pushCount, 2)
+        XCTAssertEqual(b.duration, 45 * 60)
+    }
+
+    // MARK: the day
+
+    func testMealsStayFree() {
+        let plan = DaySchedule(settings: Settings(), calendar: cal)
+        for wanted in [at(8, 10), at(12, 40), at(13, 30), at(19, 50), at(20, 30)] {
+            let start = plan.nearestStart(to: wanted, length: 45 * 60, busy: [])!
+            let span = Span(start: start, end: start.addingTimeInterval(45 * 60))
+            XCTAssertFalse(plan.meals(on: day).contains { $0.span.overlaps(span) }, "\(wanted) -> \(start)")
+        }
+        XCTAssertEqual(plan.nearestStart(to: at(12, 40), length: 45 * 60, busy: []), at(12, 15))
+        XCTAssertEqual(plan.meal(at: at(13, 59))?.name, "Lunch")
+        XCTAssertNil(plan.meal(at: at(14)))
+    }
+
+    func testDropsAvoidOtherBlocksAndThePast() {
+        let plan = DaySchedule(settings: Settings(), calendar: cal)
+        let busy = [Span(start: at(14), end: at(16))]
+        XCTAssertEqual(plan.nearestStart(to: at(15, 30), length: 45 * 60, busy: busy), at(16))
+        XCTAssertEqual(plan.nearestStart(to: at(9), length: 45 * 60, busy: busy, from: at(17, 7)), at(17, 15))
+        XCTAssertEqual(plan.firstOpening(after: at(22, 30), length: 45 * 60, busy: []), at(7, day: 1))
+    }
+
+    func testDivesComeUpForMeals() {
+        let plan = DaySchedule(settings: Settings(), calendar: cal)
+        XCTAssertEqual(plan.diveMinutes(startingAt: at(12, 30)), 30)
+        XCTAssertEqual(plan.diveMinutes(startingAt: at(12, 15)), 45)
+        XCTAssertEqual(plan.diveMinutes(startingAt: at(13, 10)), 45, "starting during lunch is up to you")
+        XCTAssertEqual(plan.diveMinutes(startingAt: at(22)), 45)
+    }
+
+    // MARK: the dive
+
+    func testOnlyFocusCounts() {
+        var d = Dive(title: "x", startedAt: at(10), plannedMinutes: 45)
+        d.pause(at: at(10, 10))
+        XCTAssertEqual(d.focused(at: at(10, 30)), 600)
+        d.resume(at: at(10, 30))
+        d.wander(since: at(10, 40))
+        XCTAssertEqual(d.focused(at: at(11)), 1200)
+        XCTAssertEqual(d.comeBack(at: at(10, 43)), 180)
+        XCTAssertEqual(d.endsAt(from: at(10, 43)), at(11, 8))
+        XCTAssertFalse(d.arriveIfDone(at: at(11, 7)))
+        XCTAssertTrue(d.arriveIfDone(at: at(11, 30)))
+        XCTAssertFalse(d.arriveIfDone(at: at(11, 31)))
+        let s = d.session(outcome: .done, block: nil)
+        XCTAssertEqual(s.focusedSeconds, 2700)
+        XCTAssertEqual(s.endedAt, at(11, 8), "ends when the time was up, not when the app was opened")
+        XCTAssertEqual(s.driftCount, 1)
+        XCTAssertEqual(s.driftSeconds, 180)
+    }
+
+    func testWanderingAfterTheEndChangesNothing() {
+        var d = Dive(title: "x", startedAt: at(10), plannedMinutes: 45)
+        d.wander(since: at(10, 50))
+        XCTAssertTrue(d.arriveIfDone(at: at(11)))
+        XCTAssertEqual(d.driftCount, 0)
+    }
+
+    func testDiveSurvivesBeingSaved() throws {
+        var d = Dive(title: "x", startedAt: at(10), plannedMinutes: 45)
+        d.pause(at: at(10, 5))
+        XCTAssertEqual(try JSONDecoder().decode(Dive.self, from: JSONEncoder().encode(d)), d)
+    }
+
+    // MARK: now
+
+    func testNowPicksOneThing() {
+        let plan = DaySchedule(settings: Settings(), calendar: cal)
+        let a = block(10), b = block(16)
+        func now(_ t: Date) -> Now { Now.find(blocks: [a, b], strays: Strays.around(blocks: [a, b], lastDive: nil, now: t), schedule: plan, now: t) }
+        XCTAssertEqual(now(at(9, 30)), .next(a))
+        XCTAssertEqual(now(at(10, 5)), .current(a))
+        XCTAssertEqual(now(at(11)), .loose(a))
+        if case .meal(let m, let next) = now(at(13, 5)) { XCTAssertEqual(m.name, "Lunch"); XCTAssertEqual(next, b) } else { XCTFail() }
+        XCTAssertEqual(now(at(15, 45)), .next(b))
+        XCTAssertEqual(now(at(10, day: 8)), .open)
+    }
+
+    // MARK: the logbook
+
+    func testSightingsAreSteadyAndNewFacesComeFirst() {
+        let dives = (0..<30).map { dive(nil, at: at(10, day: $0 - 40), minutes: 45) }
+        let s = sea([], dives, now: at(10))
+        XCTAssertEqual(s, sea([], dives.reversed(), now: at(10)))
+        XCTAssertGreaterThan(Set(s.log.compactMap(\.sighting?.name)).count, 12)
+        XCTAssertTrue(s.log.allSatisfy { $0.sighting != nil })
+        for d in stride(from: 100, to: 14_000, by: 100) { XCTAssertNotNil(Species.sighting(at: d, seed: Seed(1), seen: []), "\(d) m") }
+    }
+
+    // MARK: sync
+
+    func testDatesFromPostgres() {
+        let want = Date(timeIntervalSince1970: 1_798_076_768)
+        for t in ["2026-12-24T01:46:08+00:00", "2026-12-24T01:46:08Z", "2026-12-24 01:46:08+00", "2026-12-24T07:16:08+05:30"] {
+            XCTAssertEqual(SyncCodec.date(t), want, t)
+        }
+        XCTAssertEqual(SyncCodec.date("2026-12-24T01:46:08.83378+00:00")!.timeIntervalSince(want), 0.83378, accuracy: 0.0001)
+        XCTAssertEqual(SyncCodec.date(SyncCodec.iso(want)), want)
+    }
+
+    func testOnlyChangedColumnsAreSentAndTheyWinUntilSent() throws {
+        let old = block(10)
+        var mine = old
+        mine.title = "Forces, again"
+        mine.move(to: at(16), now: at(9))
+        let changes = try SyncCodec.changes(from: old, to: mine)
+        XCTAssertEqual(Set(changes.keys), ["title", "start_at", "end_at", "push_count", "pushed_at"])
+
+        var theirs = old
+        theirs.title = "Claude's title"
+        theirs.note = "Questions 1 to 6"
+        let merged = try SyncCodec.merged(Block.self, server: SyncCodec.dictionary(theirs), pending: changes)
+        XCTAssertEqual(merged.title, "Forces, again")
+        XCTAssertEqual(merged.note, "Questions 1 to 6")
+        XCTAssertEqual(merged.pushCount, 1)
+    }
+
+    func testClearingAValueIsSent() throws {
+        var a = block(10); a.note = "x"; a.subjectId = UUID()
+        var b = a; b.note = nil
+        let c = try SyncCodec.changes(from: a, to: b)
+        XCTAssertTrue(c["note"] is NSNull)
+        XCTAssertNil(try SyncCodec.merged(Block.self, server: SyncCodec.dictionary(a), pending: c).note)
+    }
+}

@@ -1,0 +1,61 @@
+import Foundation
+
+/// Everything the world shows, worked out from the blocks and sessions alone. Nothing here is stored, so a change
+/// made on another device or by the assistant always gives the same sea.
+struct Sea: Equatable, Sendable {
+    /// Where all your diving adds up to.
+    var reached = 0
+    /// Metres the strays are holding you up by.
+    var lift = 0
+    var strays: [Stray] = []
+    var log: [Entry] = []
+    var minutesToday = 0
+    var minutesThisWeek = 0
+
+    var depth: Int { max(0, reached - lift) }
+    var zone: Zone { Zone.at(depth) }
+
+    /// One dive in the logbook, and whoever turned up.
+    struct Entry: Identifiable, Equatable, Sendable {
+        var session: Session
+        var from: Int
+        var to: Int
+        var sighting: Species?
+        var firstSighting = false
+        /// The stray that stopped running, if the dive finished a block you'd put off.
+        var tamed: UUID?
+        var id: UUID { session.id }
+    }
+
+    static func build(blocks: [Block], sessions: [Session], now: Date, calendar: Calendar) -> Sea {
+        let dives = sessions.filter { $0.deletedAt == nil }.sorted { ($0.startedAt, $0.id.uuidString) < ($1.startedAt, $1.id.uuidString) }
+        var sea = Sea()
+        var seen: Set<String> = []
+        for d in dives {
+            let from = sea.reached
+            sea.reached += d.metres
+            var e = Entry(session: d, from: from, to: sea.reached)
+            if d.focusedSeconds >= Rules.sightingNeeds, let s = Species.sighting(at: sea.reached, seed: Seed(d.id), seen: seen) {
+                e.sighting = s
+                e.firstSighting = seen.insert(s.name).inserted
+            }
+            if d.strayPushes > 0, d.outcome == .done { e.tamed = d.blockId }
+            sea.log.append(e)
+        }
+        let last = dives.last { $0.focusedSeconds >= Rules.shakesThemOff }?.endedAt
+        sea.strays = Strays.around(blocks: blocks, lastDive: last, now: now)
+        sea.lift = min(Rules.maxLift, sea.reached, sea.strays.reduce(0) { $0 + $1.lift })
+        let day = calendar.startOfDay(for: now)
+        let week = calendar.date(byAdding: .day, value: -6, to: day) ?? day
+        sea.minutesToday = dives.filter { $0.startedAt >= day }.reduce(0) { $0 + $1.focusedSeconds } / 60
+        sea.minutesThisWeek = dives.filter { $0.startedAt >= week }.reduce(0) { $0 + $1.focusedSeconds } / 60
+        return sea
+    }
+
+    /// Where a test's wreck lies: as deep as you'd be on the day if you dive every block planned before it.
+    func wreckDepth(of exam: Exam, blocks: [Block], now: Date) -> Int {
+        let ahead = blocks.filter { $0.deletedAt == nil && $0.status == .planned && $0.endAt > now && $0.startAt < exam.heldAt }
+        let minutes = ahead.reduce(0.0) { $0 + $1.duration / 60 }
+        return reached + max(100, Int(minutes * Rules.metresPerMinute))
+    }
+}

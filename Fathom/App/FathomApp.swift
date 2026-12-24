@@ -1,0 +1,61 @@
+import SwiftUI
+import UserNotifications
+
+@main
+struct FathomApp: App {
+    @UIApplicationDelegateAdaptor(Deck.self) private var deck
+    @Environment(\.scenePhase) private var phase
+    @State private var ship = Ship.shared
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(ship)
+                .environment(ship.store)
+                .environment(ship.captain)
+                .preferredColorScheme(.dark)
+                .tint(.lamp)
+                .onOpenURL { ship.follow($0) }
+        }
+        .onChange(of: phase) { old, new in
+            if new == .active { ship.opened() }
+            if new == .background { ship.closed() }
+        }
+    }
+}
+
+/// The few things that still need an app delegate: notification taps and hearing the phone lock.
+final class Deck: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        Alerts.setUp(self)
+        NotificationCenter.default.addObserver(forName: UIApplication.protectedDataWillBecomeUnavailableNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { Ship.shared.captain.phoneLocked() }
+        }
+        // Sent the moment the screen locks, even on a phone with no passcode.
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), nil, { _, _, _, _, _ in
+            DispatchQueue.main.async { MainActor.assumeIsolated { Ship.shared.captain.phoneLocked() } }
+        }, "com.apple.springboard.lockcomplete" as CFString, nil, .deliverImmediately)
+        return true
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions {
+        // While you're looking at the sea, the sea says it.
+        n.request.identifier.hasPrefix("block") ? [.banner, .sound] : []
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async {
+        let id = (r.notification.request.content.userInfo["block"] as? String).flatMap(UUID.init(uuidString:))
+        let action = r.actionIdentifier
+        await MainActor.run {
+            let ship = Ship.shared
+            guard let block = ship.store.block(id) else { return }
+            switch action {
+            case Alerts.diveNow: ship.dive(block)
+            case Alerts.dipNow: ship.dive(block, dip: true)
+            default:
+                ship.place = .now
+                ship.store.chosen = block.id
+            }
+        }
+    }
+}

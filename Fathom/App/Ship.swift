@@ -1,0 +1,186 @@
+import Observation
+import SwiftUI
+
+/// The whole app in one place: the screens, notifications, links and Siri all talk to this.
+@MainActor @Observable
+final class Ship {
+    static let shared: Ship = {
+        #if DEBUG
+        if Demo.on {
+            UserDefaults.standard.removeObject(forKey: "dive")
+            let store = Store(file: nil)
+            Demo.fill(store)
+            return Ship(store: store)
+        }
+        #endif
+        return Ship()
+    }()
+
+    let store: Store
+    let captain: Captain
+    let account = Account()
+    let courier: Courier
+    @ObservationIgnored let world = World()
+
+    enum Place: Equatable { case plan, now, log }
+    var place: Place = .now
+    var showsSettings = false
+    /// The stray you last touched, and what it said.
+    private(set) var touched: Stray?
+    private(set) var pointing = false
+    private(set) var pingReady = true
+
+    @ObservationIgnored private var playSince: Date?
+    @ObservationIgnored private var lastPlay: Date?
+    @ObservationIgnored private var hush: Task<Void, Never>?
+    @ObservationIgnored private var alertsSoon: Task<Void, Never>?
+
+    init(store: Store? = nil) {
+        let s = store ?? Store()
+        self.store = s
+        captain = Captain(store: s)
+        courier = Courier(store: s, account: account)
+        captain.planAlerts = { [weak self] in self?.planAlerts() }
+        s.changed = { [weak self] in
+            self?.courier.kick()
+            self?.planAlerts()
+        }
+        updateSea()
+    }
+
+    // MARK: Starting
+
+    /// The big button. Whatever you picked, or whatever the plan says, or just open water.
+    func dive(_ block: Block? = nil, subject: UUID? = nil, dip: Bool = false) {
+        guard captain.dive == nil || captain.dive?.phase == .resting else { return }
+        place = .now
+        showsSettings = false
+        touched = nil
+        world.drop(0.9)
+        let target = subject == nil ? block ?? store.target : block
+        withAnimation(.smooth(duration: 0.7)) { captain.start(target, subject: subject, dip: dip) }
+        updateSea()
+    }
+
+    // MARK: Playing. Nice for a moment, then they send you to work.
+
+    func touch(_ id: UUID) {
+        world.poke(id)
+        Feel.tug()
+        guard captain.dive == nil else { return }
+        withAnimation(.snappy) {
+            touched = store.sea.strays.first { $0.id == id }
+            store.chosen = id
+        }
+        world.chosen = id
+    }
+
+    func played() {
+        let now = Date()
+        if lastPlay.map({ now.timeIntervalSince($0) > 25 }) ?? true { playSince = now }
+        lastPlay = now
+        guard captain.dive == nil, let since = playSince, now.timeIntervalSince(since) > 16, !store.sea.strays.isEmpty, !pointing else { return }
+        withAnimation(.snappy) { pointing = true }
+        world.pointing = true
+        Feel.tick()
+        hush?.cancel()
+        hush = Task {
+            try? await Task.sleep(for: .seconds(9))
+            withAnimation(.snappy) { pointing = false }
+            world.pointing = false
+            playSince = nil
+        }
+    }
+
+    func ping() {
+        guard pingReady else { return }
+        pingReady = false
+        world.ping()
+        Feel.ping()
+        let wait = captain.dive == nil ? 12.0 : 60
+        Task {
+            try? await Task.sleep(for: .seconds(wait))
+            pingReady = true
+        }
+    }
+
+    // MARK: Keeping the sea in step with everything else
+
+    func updateSea() {
+        let sea = store.sea
+        world.depth = Double(captain.dive.map { $0.isUnderway ? $0.depth(at: captain.now) : sea.depth } ?? sea.depth)
+        let h = Calendar.current.component(.hour, from: Date())
+        world.daylight = (7..<18).contains(h) ? 1 : (5..<20).contains(h) ? 0.6 : 0.2
+        switch captain.dive?.phase {
+        case .down: world.mode = .diving
+        case .paused: world.mode = .paused
+        case .adrift: world.mode = .adrift
+        case .arrived: world.mode = .arrived
+        case .resting: world.mode = place == .now ? .resting : place == .plan ? .planning : .reading
+        case nil: world.mode = place == .now ? .drifting : place == .plan ? .planning : .reading
+        }
+        let shaken = captain.dive.map { $0.isUnderway && $0.focused(at: captain.now) >= Double(Rules.shakesThemOff) } ?? false
+        var guests = shaken ? [] : sea.strays.map { World.Guest(id: $0.id, look: look($0.block, $0.stage), holding: $0.holding) }
+        if let l = captain.landing, let id = l.stray, let b = l.block { guests = [World.Guest(id: id, look: look(b, l.session.strayPushes), holding: false)] }
+        world.invite(guests)
+        if let l = captain.landing {
+            if l.stray != nil { world.befriend(l.stray!) }
+        } else {
+            world.welcome(nil)
+        }
+        world.chosen = store.chosen
+    }
+
+    func landed(_ l: Captain.Landing) {
+        world.drop(l.plunge > 0 ? 0.5 + Double(l.session.strayPushes) * 0.3 : 0.25)
+        world.welcome(l.met)
+        updateSea()
+    }
+
+    func look(_ b: Block, _ stage: Int) -> StrayLook { StrayLook(id: b.id, stage: stage, color: store.colorHex(b.subjectId)) }
+
+    func planAlerts() {
+        alertsSoon?.cancel()
+        alertsSoon = Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            Alerts.plan(store.blocks.map { ($0, store.title($0)) }, diving: captain.dive?.blockId, now: Date())
+        }
+    }
+
+    // MARK: Coming and going
+
+    func opened() {
+        captain.returned()
+        store.refresh()
+        // The plan follows you when you travel.
+        let here = TimeZone.current
+        if account.signedIn, courier.lastSync != nil, TimeZone(identifier: store.settings.timezone)?.secondsFromGMT() != here.secondsFromGMT() {
+            store.update { $0.timezone = here.identifier }
+        }
+        courier.open()
+        planAlerts()
+        updateSea()
+    }
+
+    func closed() {
+        captain.left()
+        courier.close()
+    }
+
+    /// fathom://dive, dive?block=…, dip, plan, log, now. The widget and LiveContainer use these.
+    func follow(_ url: URL) {
+        guard url.scheme?.lowercased() == "fathom" else { return }
+        let c = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        let id = c?.queryItems?.first { $0.name == "block" }?.value.flatMap(UUID.init(uuidString:))
+        store.refresh()
+        switch (url.host() ?? "").lowercased() {
+        case "dive": dive(store.block(id))
+        case "dip": dive(store.block(id), dip: true)
+        case "plan": place = .plan
+        case "log": place = .log
+        default: place = .now
+        }
+        updateSea()
+    }
+}

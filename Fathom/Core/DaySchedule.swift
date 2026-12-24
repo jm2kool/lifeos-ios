@@ -1,0 +1,112 @@
+import Foundation
+
+/// A stretch of time.
+struct Span: Equatable, Sendable {
+    var start: Date
+    var end: Date
+    var length: TimeInterval { end.timeIntervalSince(start) }
+    func overlaps(_ o: Span) -> Bool { start < o.end && o.start < end }
+    func contains(_ d: Date) -> Bool { d >= start && d < end }
+}
+
+struct MealSpan: Equatable, Sendable, Identifiable {
+    var name: String
+    var span: Span
+    var id: Date { span.start }
+}
+
+/// What a day has room for: meals stay free, calendar events and other blocks are kept clear.
+struct DaySchedule {
+    var settings: Settings
+    var calendar: Calendar
+    static let step: TimeInterval = 15 * 60
+
+    init(settings: Settings, calendar: Calendar = .current) {
+        self.settings = settings
+        self.calendar = calendar
+    }
+
+    func time(_ hhmm: String, on day: Date) -> Date {
+        let p = hhmm.split(separator: ":").compactMap { Int($0) }
+        let h = p.first ?? 0, m = p.count > 1 ? p[1] : 0
+        let start = calendar.startOfDay(for: day)
+        if h >= 24 { return calendar.date(byAdding: .day, value: 1, to: start) ?? start }
+        return calendar.date(bySettingHour: h, minute: m, second: 0, of: start) ?? start.addingTimeInterval(Double(h * 3600 + m * 60))
+    }
+
+    func meals(on day: Date) -> [MealSpan] {
+        settings.meals
+            .map { MealSpan(name: $0.name, span: Span(start: time($0.start, on: day), end: time($0.end, on: day))) }
+            .filter { $0.span.length > 0 }
+            .sorted { $0.span.start < $1.span.start }
+    }
+
+    func meal(at now: Date) -> MealSpan? { meals(on: now).first { $0.span.contains(now) } }
+
+    func waking(on day: Date) -> Span { Span(start: time(settings.dayStart, on: day), end: time(settings.dayEnd, on: day)) }
+
+    /// A dive that would run into a meal comes up in time for it. Starting during a meal is allowed: it's your lunch.
+    func diveMinutes(startingAt now: Date) -> Int {
+        guard meal(at: now) == nil, let next = meals(on: now).first(where: { $0.span.start > now }) else { return settings.focusMinutes }
+        let room = Int(next.span.start.timeIntervalSince(now) / 60)
+        return room >= settings.focusMinutes || room < 10 ? settings.focusMinutes : room
+    }
+
+    /// Gaps on a day that can hold a block of this length.
+    func free(on day: Date, length: TimeInterval, busy: [Span], from now: Date? = nil) -> [Span] {
+        var window = waking(on: day)
+        if let now, now > window.start { window.start = roundUp(now) }
+        guard window.length >= length else { return [] }
+        let taken = (busy + meals(on: day).map(\.span)).filter { $0.overlaps(window) }.sorted { $0.start < $1.start }
+        var gaps: [Span] = []
+        var cursor = window.start
+        for t in taken {
+            if t.start > cursor { gaps.append(Span(start: cursor, end: t.start)) }
+            cursor = max(cursor, roundUp(t.end))
+        }
+        if cursor < window.end { gaps.append(Span(start: cursor, end: window.end)) }
+        return gaps.filter { $0.length >= length }
+    }
+
+    /// The nearest start to where a block was dropped that touches no meal, event or other block.
+    func nearestStart(to wanted: Date, length: TimeInterval, busy: [Span], from now: Date? = nil) -> Date? {
+        let target = roundNearest(wanted)
+        return free(on: wanted, length: length, busy: busy, from: now)
+            .map { min(max(target, $0.start), $0.end.addingTimeInterval(-length)) }
+            .min { abs($0.timeIntervalSince(target)) < abs($1.timeIntervalSince(target)) }
+    }
+
+    /// The first opening from now on, looking up to two weeks ahead.
+    func firstOpening(after now: Date, length: TimeInterval, busy: [Span], days: Int = 14) -> Date? {
+        for i in 0..<days {
+            guard let day = calendar.date(byAdding: .day, value: i, to: calendar.startOfDay(for: now)) else { continue }
+            if let gap = free(on: day, length: length, busy: busy, from: now).first { return gap.start }
+        }
+        return nil
+    }
+
+    func roundUp(_ d: Date) -> Date { rounded(d, .up) }
+    func roundNearest(_ d: Date) -> Date { rounded(d, .toNearestOrAwayFromZero) }
+
+    private func rounded(_ d: Date, _ rule: FloatingPointRoundingRule) -> Date {
+        let day = calendar.startOfDay(for: d)
+        return day.addingTimeInterval((d.timeIntervalSince(day) / Self.step).rounded(rule) * Self.step)
+    }
+}
+
+extension Block {
+    var span: Span { Span(start: startAt, end: endAt) }
+
+    /// Moves the block. Later counts as putting it off, and the block remembers; earlier never does.
+    @discardableResult
+    mutating func move(to start: Date, now: Date) -> Bool {
+        let length = duration
+        let later = start.timeIntervalSince(startAt) >= 60
+        startAt = start
+        endAt = start.addingTimeInterval(length)
+        guard later else { return false }
+        pushCount += 1
+        pushedAt = now
+        return true
+    }
+}

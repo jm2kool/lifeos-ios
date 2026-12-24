@@ -1,0 +1,99 @@
+name: Build Fathom
+
+on:
+  push:
+    branches: [main]
+    paths: ['Fathom/**', '.github/workflows/fathom.yml', '!Fathom/**.md', '!Fathom/supabase/**', '!Fathom/Preview/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fathom-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: Fathom
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate the Xcode project
+        run: |
+          xcodebuild -version
+          brew install xcodegen >/dev/null
+          xcodegen generate
+
+      - name: Build (unsigned)
+        run: |
+          xcodebuild -project Fathom.xcodeproj -target Fathom -configuration Release -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} SYMROOT="$PWD/build" build > build.log 2>&1 || {
+              echo "::group::Errors"; grep -E "error:" build.log | sort -u | head -80; echo "::endgroup::"; exit 1; }
+          grep -E "warning:" build.log | grep -v appintentsmetadataprocessor | sort -u | head -40 || true
+
+      - name: Package .ipa
+        run: |
+          rm -rf Payload && mkdir Payload
+          cp -R build/Release-iphoneos/Fathom.app Payload/
+          # Nothing secret may ship: only the publishable key is allowed in the build.
+          if grep -rIaqE "sb_secret_|service_role|eyJhbGciOi" Payload; then echo "::error::A secret is in the build"; exit 1; fi
+          zip -qry Fathom.ipa Payload
+          ls -lh Fathom.ipa
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: fathom-build-log, path: Fathom/build.log, if-no-files-found: ignore }
+
+      - name: Publish to the "fathom-latest" release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete fathom-latest --yes --cleanup-tag 2>/dev/null || true
+          gh release create fathom-latest Fathom.ipa --title "Fathom (latest build)" \
+            --notes "Unsigned build ${{ github.run_number }} of ${GITHUB_SHA::7}. Install it in LiveContainer or sideload it." --latest=false
+
+  look:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Play it on a simulator
+        run: |
+          brew install xcodegen >/dev/null
+          xcodegen generate
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=[(r,x) for r,v in json.load(sys.stdin)['devices'].items() for x in v if 'iOS-27' in r and 'iPhone' in x['name']]
+          want=['iPhone 16','iPhone 17','iPhone 18','iPhone 18 Pro']
+          d.sort(key=lambda p:(p[0],-(want.index(p[1]['name']) if p[1]['name'] in want else 99)))
+          print(d[-1][1]['udid'])")
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b >/dev/null
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryLevel 100 --batteryState charged
+          (xcrun simctl io "$UDID" recordVideo --codec h264 --force loop.mp4 >/dev/null 2>&1 & echo $! > rec.pid)
+          set +e
+          xcodebuild test -project Fathom.xcodeproj -scheme Fathom -destination "id=$UDID" -resultBundlePath look.xcresult \
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO > test.log 2>&1
+          OK=$?
+          kill -INT "$(cat rec.pid)"; sleep 4
+          mkdir -p shots && xcrun xcresulttool export attachments --path look.xcresult --output-path shots >/dev/null 2>&1
+          grep -E "error:|Test Case.*(passed|failed)|XCTAssert" test.log | sort -u | head -60
+          exit $OK
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fathom-look
+          path: |
+            Fathom/shots
+            Fathom/loop.mp4
+            Fathom/test.log
+          if-no-files-found: ignore

@@ -1,0 +1,151 @@
+import Foundation
+
+/// One synced table row. The same shape lives in Postgres (`fathom.<table>`) with snake_case columns.
+protocol SyncRow: Codable, Identifiable, Equatable, Sendable where ID == UUID {
+    static var table: String { get }
+    /// Where these rows live in the book.
+    static var shelf: WritableKeyPath<Book, [Self]> { get }
+    var id: UUID { get }
+    var deletedAt: Date? { get set }
+}
+
+struct Subject: SyncRow {
+    static let table = "subjects"
+    static var shelf: WritableKeyPath<Book, [Self]> { \.subjects }
+    var id = UUID()
+    var name = ""
+    var color = "#7FD6FF"
+    var sort = 0
+    var deletedAt: Date?
+}
+
+struct Chapter: SyncRow {
+    static let table = "chapters"
+    static var shelf: WritableKeyPath<Book, [Self]> { \.chapters }
+    var id = UUID()
+    var subjectId: UUID
+    var number: Int?
+    var title = ""
+    var sort = 0
+    var doneAt: Date?
+    var deletedAt: Date?
+}
+
+/// A test or exam. In the sea it is a wreck, lying at the depth you'd reach by keeping to the plan.
+struct Exam: SyncRow {
+    static let table = "tests"
+    static var shelf: WritableKeyPath<Book, [Self]> { \.exams }
+    var id = UUID()
+    var subjectId: UUID?
+    var title = ""
+    var heldAt: Date
+    var chapterIds: [UUID] = []
+    var note: String?
+    var doneAt: Date?
+    var deletedAt: Date?
+}
+
+struct Block: SyncRow {
+    static let table = "blocks"
+    static var shelf: WritableKeyPath<Book, [Self]> { \.blocks }
+    enum Status: String, Codable, Sendable { case planned, done, letGo = "let_go" }
+
+    var id = UUID()
+    var subjectId: UUID?
+    var chapterId: UUID?
+    var testId: UUID?
+    var title = ""
+    var note: String?
+    var startAt: Date
+    var endAt: Date
+    var status: Status = .planned
+    /// How many times this block has been put off. It never goes down.
+    var pushCount = 0
+    /// When it was last put off.
+    var pushedAt: Date?
+    var doneAt: Date?
+    var createdAt = Date()
+    var deletedAt: Date?
+
+    var duration: TimeInterval { endAt.timeIntervalSince(startAt) }
+}
+
+/// A focus session: one dive.
+struct Session: SyncRow {
+    static let table = "sessions"
+    static var shelf: WritableKeyPath<Book, [Self]> { \.sessions }
+    enum Outcome: String, Codable, Sendable { case done, more }
+
+    var id = UUID()
+    var blockId: UUID?
+    var subjectId: UUID?
+    var chapterId: UUID?
+    var title = ""
+    var startedAt: Date
+    var endedAt: Date
+    var focusedSeconds = 0
+    var plannedMinutes = 45
+    var driftCount = 0
+    var driftSeconds = 0
+    /// Metres on top of the time itself: starting on the bell, or finally doing a block you'd put off.
+    var bonusM = 0
+    /// How many times the block had been put off when the dive began.
+    var strayPushes = 0
+    var outcome: Outcome?
+    /// The animal that turned up, so the widget and the assistant can mention it.
+    var met: String?
+    var deletedAt: Date?
+
+    var metres: Int { Rules.metres(seconds: focusedSeconds) + bonusM }
+    var minutes: Int { focusedSeconds / 60 }
+}
+
+/// Busy time copied in from Google Calendar by the assistant.
+struct CalendarEvent: SyncRow {
+    static let table = "calendar_events"
+    static var shelf: WritableKeyPath<Book, [Self]> { \.events }
+    var id = UUID()
+    var title = ""
+    var startAt: Date
+    var endAt: Date
+    var allDay = false
+    var deletedAt: Date?
+}
+
+struct Meal: Codable, Equatable, Sendable {
+    var name: String
+    var start: String   // "13:00", local time
+    var end: String
+}
+
+struct Settings: SyncRow {
+    static let table = "settings"
+    static var shelf: WritableKeyPath<Book, [Self]> { \.settingsRows }
+    var id = UUID()
+    var timezone = TimeZone.current.identifier
+    var focusMinutes = 45
+    var breakMinutes = 10
+    var meals: [Meal] = Settings.standardMeals
+    var dayStart = "07:00"
+    var dayEnd = "23:00"
+    /// The dive going on right now, for the widget.
+    var dive: LiveDive?
+    var deletedAt: Date?
+
+    static let standardMeals = [
+        Meal(name: "Breakfast", start: "08:00", end: "09:00"),
+        Meal(name: "Lunch", start: "13:00", end: "14:00"),
+        Meal(name: "Dinner", start: "20:00", end: "21:00"),
+    ]
+}
+
+/// What the widget needs to know about a dive in progress.
+struct LiveDive: Codable, Equatable, Sendable {
+    var title: String
+    var subjectId: UUID?
+    var state: String
+    var startedAt: Date
+    /// When it ends if nothing stops it. Missing while the clock is stopped.
+    var endsAt: Date?
+    var plannedMinutes: Int
+}

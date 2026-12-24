@@ -1,0 +1,76 @@
+import SwiftUI
+
+struct RootView: View {
+    @Environment(Ship.self) private var ship
+    @Environment(Store.self) private var store
+    @Environment(Captain.self) private var captain
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityReduceMotion) private var calm
+
+    var body: some View {
+        @Bindable var ship = ship
+        ZStack {
+            OceanView(world: ship.world, paused: phase == .background)
+            Group {
+                switch captain.dive?.phase {
+                case .down, .paused, .adrift: DiveScreen()
+                case .arrived: LandingScreen()
+                case .resting where ship.place == .now: BreakScreen()
+                default:
+                    switch ship.place {
+                    case .plan: PlanScreen().transition(passage(.top))
+                    case .now: NowScreen()
+                    case .log: LogScreen().transition(passage(.bottom))
+                    }
+                }
+            }
+            .transition(.opacity)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { Dock().padding(.horizontal, 16).padding(.bottom, 6) }
+        .overlay(alignment: .top) { ToastView() }
+        .animation(calm ? .easeInOut(duration: 0.25) : .smooth(duration: 0.55), value: ship.place)
+        .animation(.smooth(duration: 0.6), value: captain.dive?.phase)
+        .sheet(isPresented: $ship.showsSettings) { SettingsScreen() }
+        .onChange(of: captain.landing) { _, l in if let l { ship.landed(l) } }
+        .onChange(of: captain.dive?.phase) { ship.updateSea() }
+        .onChange(of: ship.place) { ship.updateSea() }
+        .onChange(of: store.sea) { ship.updateSea() }
+        .onChange(of: store.chosen) { ship.updateSea() }
+        .task {
+            // Blocks start, slip and swim off by themselves, so look at the clock now and then.
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(captain.dive == nil ? 15 : 2))
+                store.refresh()
+                ship.updateSea()
+            }
+        }
+    }
+
+    private func passage(_ edge: Edge) -> AnyTransition { calm ? .opacity : .move(edge: edge).combined(with: .opacity) }
+}
+
+/// What just happened, with a way back.
+struct ToastView: View {
+    @Environment(Store.self) private var store
+
+    var body: some View {
+        if let t = store.toast {
+            HStack(spacing: 14) {
+                Text(t.text).font(.subheadline).foregroundStyle(Color.foam).fixedSize(horizontal: false, vertical: true)
+                if let undo = t.undo {
+                    Button("Undo") { undo(); Feel.tap(); withAnimation(.snappy) { store.toast = nil } }
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Color.lamp)
+                }
+            }
+            .padding(.horizontal, 18).padding(.vertical, 13)
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24))
+            .padding(.horizontal, 20).padding(.top, 6)
+            .transition(.move(edge: .top).combined(with: .opacity))
+            .task(id: t.id) {
+                try? await Task.sleep(for: .seconds(t.undo == nil ? 4 : 7))
+                withAnimation(.snappy) { if store.toast?.id == t.id { store.toast = nil } }
+            }
+            .id(t.id)
+        }
+    }
+}

@@ -1,0 +1,81 @@
+\set ON_ERROR_STOP on
+create function pg_temp.ok(what text, yes boolean) returns void language plpgsql as $$
+begin if yes is distinct from true then raise exception 'FAILED: %', what; else raise notice 'ok  %', what; end if; end $$;
+create function pg_temp.fails(what text, sql text, pattern text) returns void language plpgsql as $$
+begin
+  begin execute sql; exception when others then
+    if sqlerrm ~* pattern then raise notice 'ok  %', what; return; else raise exception 'FAILED: % (got: %)', what, sqlerrm; end if; end;
+  raise exception 'FAILED: % (nothing was raised)', what;
+end $$;
+create function pg_temp.sync(who text, since bigint, changes jsonb default '[]') returns jsonb language plpgsql as $$
+declare r jsonb;
+begin
+  perform set_config('request.jwt.claim.sub', who, true);
+  set local role authenticated;
+  r := public.fathom_sync(since, changes);
+  reset role;
+  perform set_config('request.jwt.claim.sub', '', true);
+  return r;
+end $$;
+\set A '''00000000-0000-0000-0000-00000000000a'''
+\set B '''00000000-0000-0000-0000-00000000000b'''
+
+begin;
+select pg_temp.fails('nobody signed in cannot sync', 'select public.fathom_sync()', 'sign in');
+select pg_temp.ok('first sync makes settings with the three meals', jsonb_array_length(pg_temp.sync(:A, 0)->'rows'->'settings'->0->'meals') = 3);
+
+-- the assistant, without naming a user
+insert into fathom.subjects (id, name, color) values ('10000000-0000-0000-0000-000000000001', 'Physics', '#5CC8FF');
+insert into fathom.chapters (id, subject_id, number, title) values ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 4, 'Refraction');
+insert into fathom.blocks (id, subject_id, chapter_id, start_at, end_at)
+values ('30000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '2030-01-07 16:00+05:30', '2030-01-07 16:45+05:30');
+select pg_temp.ok('rows made in SQL belong to the only user', (select user_id = :A and created_by = 'assistant' from fathom.blocks));
+select pg_temp.fails('SQL cannot plan over lunch', $$insert into fathom.blocks (start_at, end_at) values ('2030-01-07 12:30+05:30', '2030-01-07 13:15+05:30')$$, 'Lunch');
+select pg_temp.fails('or move into dinner', $$select fathom.push_block('30000000-0000-0000-0000-000000000001', '2030-01-07 20:15+05:30')$$, 'Dinner');
+insert into fathom.blocks (start_at, end_at, title) values ('2030-01-07 12:15+05:30', '2030-01-07 13:00+05:30', 'right up to lunch');
+select pg_temp.ok('touching a meal is fine', count(*) = 2) from fathom.blocks;
+
+-- pushes and moves
+select fathom.push_block('30000000-0000-0000-0000-000000000001', '2030-01-07 17:00+05:30') \g /dev/null
+select fathom.move_block('30000000-0000-0000-0000-000000000001', '2030-01-07 18:00+05:30') \g /dev/null
+select fathom.push_block('30000000-0000-0000-0000-000000000001', '2030-01-07 17:30+05:30') \g /dev/null
+select pg_temp.ok('only putting it off counts', push_count = 1 and pushed_at is not null and end_at - start_at = interval '45 min') from fathom.blocks where id = '30000000-0000-0000-0000-000000000001';
+select pg_temp.ok('every move is on record', array_agg(counted order by id) = '{t,f,f}') from fathom.block_moves;
+
+-- the phone
+select (pg_temp.sync(:A, 0)->>'rev')::bigint as rev \gset
+select pg_temp.ok('nothing new when nothing changed', pg_temp.sync(:A, :rev)->'rows'->'blocks' = '[]');
+select pg_temp.sync(:A, :rev, '[{"table":"blocks","id":"30000000-0000-0000-0000-000000000001","fields":{"title":"Snell''s law","note":null,"user_id":"00000000-0000-0000-0000-00000000000b"}},
+  {"table":"sessions","id":"40000000-0000-0000-0000-000000000001","fields":{"title":"Snell''s law","started_at":"2030-01-07T12:00:00Z","ended_at":"2030-01-07T12:45:00Z","focused_seconds":2700,"bonus_m":20,"stray_pushes":1,"outcome":"done"}},
+  {"table":"blocks","id":"30000000-0000-0000-0000-000000000009","fields":{"title":"no times"}},
+  {"table":"users","id":"30000000-0000-0000-0000-000000000009","fields":{"x":1}}]') as r \gset
+select pg_temp.ok('good changes land and bad ones come back', jsonb_array_length(:'r'::jsonb->'rejected') = 2 and jsonb_array_length(:'r'::jsonb->'rows'->'sessions') = 1);
+select pg_temp.ok('the other columns are untouched', title = 'Snell''s law' and push_count = 1 and user_id = :A and updated_by = 'app') from fathom.blocks where id = '30000000-0000-0000-0000-000000000001';
+select pg_temp.ok('the session log reads well', focused_minutes = 45 and metres = 200 and subject is null) from fathom.session_log;
+select pg_temp.ok('progress adds up', metres_reached = 200 and planned_blocks = 2) from fathom.progress;
+
+-- ticking off, deleting
+update fathom.blocks set status = 'done' where title = 'right up to lunch';
+select pg_temp.ok('done gets a time', done_at is not null) from fathom.blocks where title = 'right up to lunch';
+delete from fathom.blocks where title = 'right up to lunch';
+select pg_temp.ok('delete only hides', deleted_at is not null) from fathom.blocks where title = 'right up to lunch';
+select pg_temp.ok('and the phone hears about it', exists (select 1 from jsonb_array_elements(pg_temp.sync(:A, :rev)->'rows'->'blocks') b where b->>'deleted_at' is not null));
+
+-- open times
+insert into fathom.calendar_events (external_id, title, start_at, end_at) values ('g1', 'School', '2030-01-08 09:00+05:30', '2030-01-08 15:00+05:30')
+  on conflict (user_id, external_id) do update set title = excluded.title;
+select pg_temp.ok('free time skips meals and events', string_agg(local_time, ' ' order by starts) = '07:00–08:00 15:00–20:00 21:00–23:00') from fathom.free_slots('2030-01-08', '2030-01-08');
+
+-- somebody else
+select pg_temp.ok('a second person sees none of it', pg_temp.sync(:B, 0)->'rows'->'blocks' = '[]');
+select pg_temp.ok('and cannot change it', jsonb_array_length(pg_temp.sync(:B, 0, '[{"table":"blocks","id":"30000000-0000-0000-0000-000000000001","fields":{"title":"hacked","start_at":"2030-01-07T12:00:00Z","end_at":"2030-01-07T12:45:00Z"}}]')->'rejected') = 1);
+select pg_temp.ok('really', title = 'Snell''s law') from fathom.blocks where id = '30000000-0000-0000-0000-000000000001';
+select pg_temp.fails('with two people, SQL must say whose', $$insert into fathom.subjects (name) values ('Art')$$, 'user_id');
+set local role anon;
+select pg_temp.fails('the publishable key alone gets nothing', 'select * from fathom.blocks', 'permission denied');
+select pg_temp.fails('not even the sync function', 'select public.fathom_sync()', 'permission denied');
+reset role;
+select pg_temp.ok('row-level security is on everywhere', bool_and(relrowsecurity)) from pg_class where relnamespace = 'fathom'::regnamespace and relkind = 'r';
+delete from auth.users where id = :A;
+select pg_temp.ok('deleting the account deletes everything', (select count(*) from fathom.blocks) + (select count(*) from fathom.sessions) = 0);
+rollback;

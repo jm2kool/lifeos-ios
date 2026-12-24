@@ -1,0 +1,55 @@
+import CoreHaptics
+import UIKit
+
+/// How things feel in the hand. Phones without the haptic engine get the simple taps.
+@MainActor
+enum Feel {
+    private static var engine: CHHapticEngine?
+    private static let able = CHHapticEngine.capabilitiesForHardware().supportsHaptics
+    private static let select = UISelectionFeedbackGenerator()
+
+    static func tick() { select.selectionChanged() }
+    static func tap(_ strength: CGFloat = 0.7) { UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: strength) }
+
+    /// A small tug on the line.
+    static func tug() { play([hit(0, 0.45, 0.3), hit(0.07, 0.75, 0.15)]) { tap() } }
+    /// Letting go: a rush, a thud, then water.
+    static func dive() {
+        play([swell(0, 0.42, 0.55, 0.25), hit(0.42, 1, 0.45), swell(0.45, 1.1, 0.5, 0.05), hit(0.62, 0.4, 0.1), hit(0.85, 0.25, 0.1)], fade: (0.45, 1.1)) { tap(1) }
+    }
+    /// The drop for a block you'd put off. Longer the more it had grown.
+    static func plunge(_ stage: Int) {
+        let n = 4 + stage * 3
+        play((0..<n).map { hit(Double($0) * 0.085, Float(1 - Double($0) / Double(n) * 0.75), Float(0.6 - Double($0) / Double(n) * 0.5)) }) { tap(1) }
+    }
+    static func ping() { play([hit(0, 0.6, 0.95), swell(0.03, 0.8, 0.25, 0.6)], fade: (0.03, 0.8)) { tap(0.5) } }
+    static func arrive() { play([hit(0, 0.8, 0.2), hit(0.18, 0.5, 0.1), hit(0.5, 0.35, 0.5), hit(0.62, 0.55, 0.7)]) { UINotificationFeedbackGenerator().notificationOccurred(.success) } }
+    static func drift() { play([swell(0, 0.7, 0.3, 0.1), hit(0.75, 0.6, 0.2)]) { UINotificationFeedbackGenerator().notificationOccurred(.warning) } }
+
+    private static func hit(_ at: Double, _ strength: Float, _ sharp: Float) -> CHHapticEvent {
+        CHHapticEvent(eventType: .hapticTransient, parameters: [.init(parameterID: .hapticIntensity, value: strength), .init(parameterID: .hapticSharpness, value: sharp)], relativeTime: at)
+    }
+
+    private static func swell(_ at: Double, _ long: Double, _ strength: Float, _ sharp: Float) -> CHHapticEvent {
+        CHHapticEvent(eventType: .hapticContinuous, parameters: [.init(parameterID: .hapticIntensity, value: strength), .init(parameterID: .hapticSharpness, value: sharp)], relativeTime: at, duration: long)
+    }
+
+    private static func play(_ events: [CHHapticEvent], fade: (at: Double, long: Double)? = nil, otherwise: () -> Void) {
+        guard able else { return otherwise() }
+        do {
+            if engine == nil {
+                engine = try CHHapticEngine()
+                engine?.isAutoShutdownEnabled = true
+                engine?.resetHandler = { Task { @MainActor in engine = nil } }
+            }
+            try engine?.start()
+            let curves = fade.map { f in
+                [CHHapticParameterCurve(parameterID: .hapticIntensityControl, controlPoints: [.init(relativeTime: 0, value: 1), .init(relativeTime: f.long, value: 0)], relativeTime: f.at)]
+            } ?? []
+            try engine?.makePlayer(with: CHHapticPattern(events: events, parameterCurves: curves)).start(atTime: CHHapticTimeImmediate)
+        } catch {
+            engine = nil
+            otherwise()
+        }
+    }
+}

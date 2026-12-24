@@ -1,0 +1,72 @@
+name: Fathom
+options:
+  bundleIdPrefix: com.jm2kool
+  deploymentTarget:
+    iOS: "26.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Manual
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Fathom:
+    type: application
+    platform: iOS
+    sources:
+      - path: Core
+      - path: Art
+      - path: App
+      - path: Cloud
+      - path: Sea
+      - path: Screens
+      - path: Assets.xcassets
+      - path: Widget/fathom-widget.js
+        buildPhase: resources
+        optional: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jm2kool.fathom
+        PRODUCT_NAME: Fathom
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: NO
+    info:
+      path: Fathom-Info.plist
+      properties:
+        CFBundleDisplayName: Fathom
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.education
+        ITSAppUsesNonExemptEncryption: false
+        CADisableMinimumFrameDurationOnPhone: true
+        UILaunchScreen:
+          UIColorName: ""
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIUserInterfaceStyle: Dark
+        CFBundleURLTypes:
+          - CFBundleURLName: com.jm2kool.fathom
+            CFBundleURLSchemes: [fathom]
+  FathomUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Fathom
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jm2kool.fathom.uitests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Fathom:
+    build:
+      targets:
+        Fathom: all
+        FathomUITests: [test]
+    test:
+      config: Debug
+      targets: [FathomUITests]

@@ -1,0 +1,44 @@
+import Foundation
+
+/// How Fathom talks: a dry, kind voice on the radio. It teases the strays, never you.
+enum Voice {
+    private static func pick(_ lines: [String], _ id: UUID) -> String { lines[Int((Seed(id).value >> 8) % UInt64(lines.count))] }
+
+    static func time(_ b: Block) -> String {
+        pick(["It's time. The sub's warm and the kettle's on.", "Hatch is open.", "Going down?", "The lamp's lit. Five minutes is enough to start.", "The water's very still. Good time to go."], b.id)
+    }
+
+    static func strayTime(_ b: Block, _ stage: Int) -> String {
+        "\(Strays.name(for: b.id)) is hanging on the line. Do this one and you drop an extra \(Rules.lift(pushes: stage) + Rules.plunge(pushes: stage)) m."
+    }
+
+    static func late(_ b: Block) -> String {
+        let n = Strays.name(for: b.id)
+        return pick(["\(n) is eyeing the line. Quick, before it grabs on.", "Something small called \(n) has turned up. Five minutes would shake it.", "\(n) says there's no rush. \(n) always says that."], b.id)
+    }
+
+    static func drift(_ d: Dive) -> String {
+        pick(["The clock's stopped, nothing's lost. Come back whenever.", "The sub's floating about without you. It's fine. It's humming.", "Lamp's dimmed, clock's stopped. One tap and you're back down."], d.id)
+    }
+
+    static func open(minutesToday: Int, hour: Int) -> String {
+        if minutesToday >= 90 { return "A proper day's diving. More is a bonus." }
+        if hour >= 22 { return "Late, dark, quiet. The sea doesn't mind." }
+        if hour < 9 { return "Nobody else is up. The whole sea's yours." }
+        return "Nothing planned. Open water."
+    }
+
+    static func stray(_ s: Stray) -> String {
+        let how = s.block.pushCount > 0 ? Words.pushes(s.block.pushCount) : "slipped by"
+        return "\(how.prefix(1).uppercased())\(how.dropFirst()). \(s.holding ? "Pulling you up \(s.lift) m." : "Along for the ride.")"
+    }
+
+    static func pointing(_ s: Stray) -> String { "\(s.name) is pointing at something." }
+
+    static func arrived(_ l: Captain.Landing) -> String {
+        if l.plunge > 0 { return "All that weight, gone." }
+        if l.onTheBell { return "Right on the bell." }
+        if l.session.focusedSeconds < 600 { return "Short ones count." }
+        return pick(["Softly down.", "Nice and quiet down here.", "That's you, further than before.", "Good dive."], l.session.id)
+    }
+}
