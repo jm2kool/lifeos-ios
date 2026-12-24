@@ -135,7 +135,8 @@ private func mood(_ patches: [Reef.Patch]) -> String {
     let grown = patches.flatMap(\.corals).filter { $0.state != .bud }
     if patches.allSatisfy({ $0.corals.isEmpty }) { return "Bare rock, good light." }
     if grown.isEmpty { return "All in bud. They open when you say how hard they are." }
-    switch grown.reduce(0) { $0 + $1.glow } / Double(grown.count) {
+    let glow = grown.reduce(0) { $0 + $1.glow } / Double(grown.count)
+    switch glow {
     case 0.8...: return "All lit up."
     case 0.55...: return "Glowing nicely."
     case 0.38...: return "A soft light, here and there."
