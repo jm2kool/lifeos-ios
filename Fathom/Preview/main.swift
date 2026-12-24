@@ -71,6 +71,19 @@ func sheet(_ name: String) -> (Double, Double, [Recorder]) {
         if name == "point" { w.settle() }
         w.draw(b)
         return (w.size.x, w.size.y, [r])
+    // A lot to read, and a lot of strays: `crowd-310-4` is words down to 310 and four of them.
+    case let n where n.hasPrefix("crowd-"):
+        let w = World(), p = n.split(separator: "-").compactMap { Int($0) }
+        w.depth = 2288
+        w.words = Double(p[0])
+        w.invite((0..<p[1]).map { i in
+            let id = UUID(uuid: (UInt8(i * 31 + 7), 2, 3, UInt8(i), 5, 6, 7, 8, 9, 1, 2, 3, 4, 5, 6, 7))
+            return .init(id: id, look: StrayLook(id: id, stage: i % 3 + 1, color: ["#5CC8FF", "#FF7A9C", "#5BE3A1", "#FFB35C", "#C38BFF"][i % 5]))
+        })
+        w.settle()
+        w.draw(b)
+        b.fill(.box(22, Double(p[0] - 60), w.size.x - 44, 60, 18), RGBA("#FFFFFF", 0.16))
+        return (w.size.x, w.size.y, [r])
     // The first screen being played with, and choosing how deep: `choose-45`, `choose-0` for no limit, `-night` for the dark.
     case "swing", "shine", "hold":
         let w = World()

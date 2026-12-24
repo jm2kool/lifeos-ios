@@ -56,7 +56,7 @@ struct NextReward: View {
     var quiet = false
 
     var body: some View {
-        let next = Rewards.next(after: store.focused), n = store.waiting.count
+        let next = Rewards.next(after: store.focused), n = store.unspent.count
         let when = Words.minutes(next.minutes), some = "\(n) reward\(n == 1 ? "" : "s") to use"
         Button { Feel.tick(); ship.showsRewards = true } label: {
             if quiet {
@@ -97,7 +97,7 @@ struct RewardsScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 34) {
                 ahead
-                if !store.waiting.isEmpty { waiting }
+                if !store.unspent.isEmpty { waiting }
                 ForEach(RewardSize.allCases, id: \.self) { section($0) }
                 Text("When they turn up is fixed, so it stays fair. Which one you get is luck, and what's on the list is up to you.").font(.footnote).foregroundStyle(Color.haze)
             }
@@ -105,7 +105,7 @@ struct RewardsScreen: View {
         }
         .overlay(alignment: .top) { ToastView() }
         .animation(.snappy, value: store.rewards)
-        .animation(.snappy, value: store.waiting)
+        .animation(.snappy, value: store.unspent)
         .sheet(item: $editing) { RewardSheet(reward: $0.reward, isNew: $0.isNew) }
     }
 
@@ -127,7 +127,7 @@ struct RewardsScreen: View {
     private var waiting: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Yours to use").label()
-            ForEach(store.waiting) { p in
+            ForEach(store.unspent) { p in
                 HStack(spacing: 12) {
                     ChestView(size: p.size, open: 1, width: 46)
                     VStack(alignment: .leading, spacing: 2) {
@@ -136,7 +136,7 @@ struct RewardsScreen: View {
                     }
                     Spacer(minLength: 8)
                     Button { Feel.arrive(); store.use(p) } label: {
-                        Text("Use it").font(.subheadline.weight(.semibold)).foregroundStyle(Color(hex: "#241503")).padding(.horizontal, 16).frame(height: 44)
+                        Text("Use it").font(.subheadline.weight(.semibold)).foregroundStyle(Color(hex: "#241503")).padding(.horizontal, 16).frame(height: 44).contentShape(Capsule())
                     }
                     .buttonStyle(.plain).lampGlass().accessibilityLabel("Use \(p.title)")
                 }
@@ -246,7 +246,9 @@ struct PrizeSheet: View {
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 2) {
                 SheetButton(title: "Use it now") { store.use(p); next() }
-                Button("Save it for later") { Feel.tick(); next() }.font(.subheadline.weight(.medium)).foregroundStyle(Color.haze).frame(minHeight: 44)
+                Button { Feel.tick(); next() } label: {
+                    Text("Save it for later").font(.subheadline.weight(.medium)).foregroundStyle(Color.haze).padding(.horizontal, 20).frame(minHeight: 44).contentShape(Rectangle())
+                }
             }
             .opacity(open ? 1 : 0).disabled(!open).accessibilityHidden(!open)
         }

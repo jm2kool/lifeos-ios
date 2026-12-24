@@ -36,8 +36,13 @@ enum Voice {
     static func name(_ e: Effort) -> String { switch e { case .easy: "Easy"; case .medium: "Medium"; case .hard: "Hard" } }
 
     static func beenAWhile(_ c: Chapter, at now: Date) -> String {
+        c.daysSince(at: now, .current) < 1 ? "\(c.name), once more" : "\(howLongAgo(c, at: now)) since \(c.name)"
+    }
+
+    /// The same where the chapter's name is already there to read.
+    static func howLongAgo(_ c: Chapter, at now: Date) -> String {
         let n = c.daysSince(at: now, .current)
-        return n < 1 ? "\(c.name), once more" : "It's been \(n == 1 ? "a day" : "\(n) days") since \(c.name)"
+        return n < 1 ? "Fresh from today" : "It's been \(n == 1 ? "a day" : "\(n) days")"
     }
 
     static func onceMore(_ c: Chapter) -> String { "Want to go over it again? \(howLong(c))" }

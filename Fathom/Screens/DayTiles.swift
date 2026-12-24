@@ -78,13 +78,14 @@ struct BlockTile: View {
                         Text(detail).font(.caption).foregroundStyle(growing == nil ? Color.haze : .lamp).lineLimit(tall > 84 ? 2 : 1).contentTransition(.numericText())
                     }
                 }
+                .stays(in: tall)
             }
             Spacer(minLength: 0)
             if done {
                 if tall >= 13 { Image(systemName: "checkmark").font(.system(size: min(13, tall * 0.6), weight: .bold)).foregroundStyle(c) }
             } else if stage > 0, !small {
                 CreatureView(kind: .stray(StrayLook(id: block.id, stage: stage, color: store.colorHex(block.subjectId)), joy: 0), size: min(54, max(36, tall)), moves: growing != nil)
-                    .padding(.vertical, -6).transition(.scale.combined(with: .opacity)).id(stage)
+                    .padding(.vertical, -6).stays(in: tall).transition(.scale.combined(with: .opacity)).id(stage)
             }
         }
         .padding(.horizontal, small ? 8 : 11).padding(.vertical, small ? min(4, tall / 6) : tall < 50 ? 4 : 8)
@@ -140,6 +141,7 @@ struct EventTile: View {
                     Text(event.title).font(.system(size: 14, weight: .medium)).foregroundStyle(Color.foam.opacity(0.85)).lineLimit(tall > 90 ? 3 : tall > 56 ? 2 : 1)
                     Text(Words.span(event.span)).font(.caption).monospacedDigit().foregroundStyle(Color.haze).lineLimit(1).minimumScaleFactor(0.8)
                 }
+                .stays(in: tall)
             }
         }
         .padding(.horizontal, small ? 9 : 12).padding(.vertical, small ? 0 : min(8, tall / 9))
@@ -170,6 +172,7 @@ struct MealTile: View {
             if tall >= 42 { Text(Words.span(meal.span)).font(.caption).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75).opacity(0.85) }
             if clash, tall >= 70 { Text("Sort it out").font(.caption.weight(.semibold)).underline().padding(.top, 2) }
         }
+        .stays(in: tall)
         .foregroundStyle(ink)
         .opacity(tall < 16 ? 0 : 1)
         .padding(.horizontal, 12).padding(.vertical, min(8, tall / 9))
@@ -180,6 +183,15 @@ struct MealTile: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(meal.name), \(Words.span(meal.span))\(clash ? ", something runs into it" : "")")
         .accessibilityAddTraits(clash ? .isButton : [])
+    }
+}
+
+private extension View {
+    /// Zoomed in, a tile can be taller than the screen. Its words slide down it to stay in sight.
+    func stays(in tall: CGFloat) -> some View {
+        visualEffect { words, at in
+            words.offset(y: max(0, min(16 - at.frame(in: .scrollView).minY, tall - 20 - at.size.height)))
+        }
     }
 }
 
