@@ -80,7 +80,10 @@ struct ChapterSheet: View {
             if !isNew, chapter.doneAt != nil, let left = chapter.daysLeft(at: store.now, .current) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("\(Voice.name(chapter.effort ?? .medium)) last time. Again \(Words.again(left)), for \(Words.minutes(chapter.minutes)).").font(.subheadline).foregroundStyle(Color.haze)
-                    Button("Go over it now") { dismiss(); ship.goOver(chapter) }.font(.subheadline.weight(.semibold)).foregroundStyle(Color.lamp).frame(minHeight: 36)
+                    Button { dismiss(); ship.goOver(chapter) } label: {
+                        Text("Go over it now").font(.subheadline.weight(.semibold)).foregroundStyle(Color.lamp).padding(.horizontal, 16).frame(height: 44).key()
+                    }
+                    .buttonStyle(.plain)
                 }
             }
             if !isNew {

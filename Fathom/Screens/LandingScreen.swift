@@ -71,7 +71,7 @@ struct BreakScreen: View {
                 if let c = finishedChapter {
                     if c.doneAt == nil {
                         Button { Feel.tap(); ship.finished(c) } label: {
-                            Label("Tick off \(c.name)", systemImage: "circle").font(.subheadline.weight(.medium)).foregroundStyle(Color.foam).padding(.horizontal, 18).frame(height: 44)
+                            Label("Tick off \(c.name)", systemImage: "circle").font(.subheadline.weight(.medium)).foregroundStyle(Color.foam).padding(.horizontal, 18).frame(height: 44).contentShape(Capsule())
                         }
                         .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule()).padding(.top, 16)
                     } else if let n = c.daysLeft(at: store.now, .current), n > 0 {

@@ -136,7 +136,7 @@ struct ChaptersView: View {
                 if left > 0 {
                     Filling(full: 1 - Double(left) / Double(max(1, c.gap)), color: Color(hex: s?.color ?? "#7FD6FF")).frame(width: 44)
                 } else {
-                    Button { ship.goOver(c) } label: { Text("Once more").font(.subheadline.weight(.semibold)).foregroundStyle(Color.lamp).padding(.horizontal, 12).frame(height: 44) }
+                    Button { ship.goOver(c) } label: { Text("Once more").font(.subheadline.weight(.semibold)).foregroundStyle(Color.lamp).padding(.leading, 12).frame(height: 44).contentShape(Rectangle()) }
                         .buttonStyle(.plain).accessibilityHint("Goes over it again")
                 }
             }
