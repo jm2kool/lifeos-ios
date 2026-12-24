@@ -24,6 +24,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Unit tests
+        run: swift test 2>&1 | tail -40; exit ${PIPESTATUS[0]}
+
       - name: Generate the Xcode project
         run: |
           xcodebuild -version
