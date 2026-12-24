@@ -13,6 +13,8 @@ struct Sea: Equatable, Sendable {
     var pets: [Pet] = []
     /// Every kind of animal met so far, in the order you met them.
     var met: [Species] = []
+    /// Costumes that drifted by on a dive and came home with you, in the order they turned up.
+    var washedUp: [Ware] = []
     var minutesToday = 0
     var minutesThisWeek = 0
 
@@ -37,6 +39,8 @@ struct Sea: Equatable, Sendable {
         var to: Int
         var sighting: Species?
         var firstSighting = false
+        /// Something to wear that came up with you.
+        var washedUp: Ware?
         /// The stray that stopped running, if the dive finished a block you'd put off.
         var tamed: UUID?
         var id: UUID { session.id }
@@ -53,6 +57,10 @@ struct Sea: Equatable, Sendable {
             if d.focusedSeconds >= Rules.sightingNeeds, let s = Species.sighting(at: sea.reached, seed: Seed(d.id), seen: seen) {
                 e.sighting = s
                 e.firstSighting = seen.insert(s.name).inserted
+            }
+            if let w = Drift.find(on: d, reached: sea.reached, had: Set(sea.washedUp.map(\.key))) {
+                e.washedUp = w
+                sea.washedUp.append(w)
             }
             if e.firstSighting, let s = e.sighting { sea.met.append(s) }
             if d.strayPushes > 0, d.outcome == .done, let id = d.blockId {

@@ -51,6 +51,8 @@ final class World {
     /// What time of day it is up there.
     var light = Daylight.day
     var calm = false
+    /// What's on the sub, and round it.
+    var look = Look()
     /// Where the sub is being held, if a finger has it.
     private var grabbed: Pt?
     /// Where the lamp is being pointed.
@@ -521,7 +523,7 @@ final class World {
         for (i, n) in strays.enumerated().reversed() { stray(b, n, i) }
         let pose = SubArt.Pose(lamp: lamp, thrust: thrust, reading: mode == .paused || mode == .adrift || mode == .arrived ? 0 : 1, cone: mode == .drifting ? 0.8 : 1, aim: aim - tilt * focus, focus: focus)
         glow.halo(b, sub, subScale, time)
-        SubArt.draw(b.at(sub, scale: subScale, angle: tilt), time, pose)
+        SubArt.draw(b.at(sub, scale: subScale, angle: tilt), time, pose, look)
         glow.plankton(b, size, around: sub, subScale, time, front: true)
         bubbles.draw(b)
         snow(b, near: true)

@@ -20,7 +20,7 @@ enum SubArt {
     /// Drawn around (0, 0) with a hull of radius 1. The line ties on at `ring`.
     static let ring = Pt(0, -1.34)
 
-    static func draw(_ b: Brush, _ t: Double, _ pose: Pose = Pose()) {
+    static func draw(_ b: Brush, _ t: Double, _ pose: Pose = Pose(), _ look: Look = Look()) {
         let lamp = RGBA.lamp
         let flicker = 0.97 + 0.03 * sin(t * 7.3) * sin(t * 2.1)
         let glow = pose.lamp * flicker

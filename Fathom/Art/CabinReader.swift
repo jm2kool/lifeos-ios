@@ -15,6 +15,13 @@ enum ReaderArt {
         /// Where the eyes go, each way from -1 to 1.
         var look = Pt.zero
         var joy = 0.0
+        /// On a ladder with your back to us, `gait` moving hand over hand.
+        var climb = 0.0
+        /// A hand out to something at shoulder height; bent forward to look into something; dancing.
+        var reach = 0.0, peer = 0.0, dance = 0.0
+        /// How you're settled in the aquarium, and how far into it you are: 0 is still standing, 1 is comfortable.
+        var lounge: Lounge?
+        var rest = 0.0
     }
 
     /// Feet at (0, 0), and up is up: the hair ends at about -2.8.
@@ -24,7 +31,7 @@ enum ReaderArt {
 
     private static let skin = RGBA("#D99A6C"), hair = RGBA("#2C1911"), wool = RGBA("#EDAA45"), cream = RGBA("#FFF0D2"), denim = RGBA("#2E4259"), boot = RGBA("#7A3F26")
 
-    static func draw(_ b: Brush, _ t: Double, _ p: Pose) {
+    static func draw(_ b: Brush, _ t: Double, _ p: Pose, _ look: Look = Look()) {
         let way = p.turn < 0 ? -1.0 : 1.0, side = min(1, abs(p.turn))
         let breath = sin(t * 1.7) * 0.012 * (1 - p.pace)
         let step = 2 * .pi * p.gait

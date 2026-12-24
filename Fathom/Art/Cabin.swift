@@ -7,7 +7,7 @@ final class Cabin {
     struct Guest: Equatable, Sendable { var id: String, who: Who }
     /// Something standing on a shelf.
     struct Trinket: Equatable, Sendable { var id: String, key: String }
-    enum Hit: Equatable { case guest(String), furniture(String), trinket(String), spot(Int), floor }
+    enum Hit: Equatable { case guest(String), furniture(String), trinket(String), spot(Int), gadget(String), ladder(Int), floor }
 
     final class Floater {
         let guest: Guest
@@ -15,6 +15,8 @@ final class Cabin {
         /// 0 is far back, 1 is right up front.
         let depth: Double
         let phase: Double
+        /// Which deck it's floating about on.
+        var deck = CabinDecks.home
         var turn = 1.0, joy = 0.6, startled = 0.0, look = Pt.zero
         var again = 0.0
         var radius: Double { if case .pet(let l) = guest.who { 19 + Double(l.stage) * 2.4 } else { 33 + 7 * depth } }
@@ -31,6 +33,10 @@ final class Cabin {
     /// 0 is out in the sea with your nose against the glass, 1 is inside.
     var inside = 1.0
     private(set) var furniture: Set<String> = []
+    /// What you've got on, the animals you've met and the room things you've bought.
+    var look = Look()
+    var met: [Species] = []
+    var bought: Set<String> = []
     private(set) var treasures: [Trinket] = [], keepsakes: [Trinket] = []
     private(set) var hidden: Set<String> = []
     /// Lights brought home from dives with no limit, in jars.
@@ -39,6 +45,10 @@ final class Cabin {
     var found: ((String) -> Void)?
     var empty: ((CabinSpot) -> Void)?
     var stepped: (() -> Void)?
+    /// Used something aboard, and how many times that makes; got to the other end of a ladder; settled down in the aquarium.
+    var used: ((Gadget, Int) -> Void)?
+    var climbed: ((Int) -> Void)?
+    var settled: ((Lounge) -> Void)?
 
     // You
     private(set) var at = Cabin.helm
@@ -51,6 +61,22 @@ final class Cabin {
     private var idle = 0.0
     private var seat: Pt?
     private var job: CabinSpot?
+    /// Which deck you're on. On a ladder it's the one you're leaving until you're halfway, and `level` is how far between them you are.
+    private(set) var deck = CabinDecks.home
+    private(set) var level = Double(CabinDecks.home)
+    private var climb: (ladder: CabinDecks.Ladder, from: Int, to: Int, q: Double)?
+    var climbing: Bool { climb != nil }
+    /// On your way to use something, or to a ladder.
+    private var errand: Gadget?, rung: CabinDecks.Ladder?
+    /// Using it.
+    private var act: (gadget: Gadget, left: Double)?
+    /// How each gadget is getting on, 1 down to 0, and how often it's been touched.
+    private(set) var on: [String: Double] = [:]
+    private var times: [String: Int] = [:]
+    /// Going to settle in front of the fish, or settled. And on a break, so you go back there by yourself.
+    private(set) var lounging: Lounge?
+    private var lastLounge: Lounge?
+    private var resting = false
     private var digging = 0.0
     private(set) var prize: (key: String, age: Double, from: Pt)?
 
@@ -68,8 +94,9 @@ final class Cabin {
 
     static let body = 48.0
     static let helm = CabinRooms.helm + Pt(-6, -2), chair = CabinRooms.chair + Pt(-4, -4)
-    static let walk = (x: 62.0...(CabinRooms.width - 62), y: 676.0...736.0)
-    static let air = (x: 60.0...(CabinRooms.width - 60), y: 215.0...585.0)
+    /// On the deck you live on. `CabinDecks` has the others.
+    static let walk = CabinDecks.walk(CabinDecks.home), air = CabinDecks.air(CabinDecks.home)
+    private var paths: (x: ClosedRange<Double>, y: ClosedRange<Double>) { CabinDecks.walk(deck) }
 
     /// Where each piece goes, and how big it is there.
     static let places: [String: (at: Pt, scale: Double)] = [
@@ -107,9 +134,48 @@ final class Cabin {
     func settleIn() {
         at = Self.helm; goal = at; speed = .zero; seat = at; facing = 1
         pose = ReaderArt.Pose(turn: 0.4, sit: 1, read: 1)
-        job = nil; prize = nil; digging = 0; idle = 20; finger = nil; last = nil
+        ashore()
+        idle = 20
+        deck = CabinDecks.home; level = Double(deck)
+        for f in floaters { f.deck = deck }
         camera = aim()
     }
+
+    /// Whatever you were in the middle of, you aren't any more.
+    private func ashore() {
+        job = nil; prize = nil; digging = 0; finger = nil; last = nil
+        climb = nil; errand = nil; rung = nil; act = nil; on = [:]
+        lounging = nil; resting = false; seat = nil
+        pose.climb = 0; pose.rest = 0; pose.lounge = nil; pose.reach = 0; pose.peer = 0; pose.dance = 0
+    }
+
+    /// A break: you come into the aquarium and get comfortable in front of the glass. Already there, you just stay there.
+    func rest(_ l: Lounge, there: Bool = false) {
+        ashore()
+        resting = true
+        deck = CabinDecks.below; level = Double(deck)
+        speed = .zero; idle = 0
+        pose = ReaderArt.Pose(turn: 0.9)
+        facing = 1
+        at = there ? CabinDecks.lounge : Pt(CabinDecks.lounge.x - 250, 704)
+        settle(l)
+        if there { at = goal; pose.lounge = l; pose.rest = 1 }
+        // A few of them come down to sit with you.
+        for (i, f) in floaters.enumerated() {
+            f.deck = i < 7 ? deck : CabinDecks.home
+            if i < 7 { f.at = keep(Pt(CabinDecks.lounge.x + (Double(i) - 3) * 96, 300 + Double(i * 5 % 7) * 32), CabinDecks.air(deck)); f.goal = f.at; f.speed = .zero }
+        }
+        camera = aim()
+    }
+
+    private func settle(_ l: Lounge) {
+        lounging = l; lastLounge = l
+        seat = nil
+        goal = CabinDecks.lounge
+    }
+
+    /// The next way of sitting: anything but the last one.
+    private func another() -> Lounge { dice.pick(Lounge.allCases.filter { $0 != lastLounge }) }
 
     // MARK: Touching
 
@@ -121,15 +187,27 @@ final class Cabin {
     func screen(_ p: Pt) -> Pt { Pt((p.x - camera) * k, p.y * k) }
 
     func hit(_ screen: Pt) -> Hit {
+        guard climb == nil else { return .floor }
         let p = place(screen)
-        if let f = floaters.filter({ ($0.at - p).length < $0.radius + 13 }).min(by: { ($0.at - p).length < ($1.at - p).length }) { return .guest(f.guest.id) }
+        if let f = floaters.filter({ $0.deck == deck && ($0.at - p).length < $0.radius + 13 }).min(by: { ($0.at - p).length < ($1.at - p).length }) { return .guest(f.guest.id) }
+        if let l = ladder(p) { return .ladder(l.id) }
+        guard deck == CabinDecks.home else { return gadget(p).map { .gadget($0) } ?? .floor }
         // Something glinting under your finger wins over what it's hidden in.
         let spots = CabinSpot.all.filter { ($0.needs.map(furniture.contains) ?? true) && ($0.mouth - p).length < $0.reach }
         if let s = spots.first(where: { holds($0) != nil && near($0) }) { return .spot(s.id) }
         if let t = shelf(p) { return .trinket(t) }
         if let f = Self.places.filter({ furniture.contains($0.key) && over($0.key, $0.value, p) }).min(by: { ($0.value.at - p).length < ($1.value.at - p).length }) { return .furniture(f.key) }
         if let s = spots.min(by: { ($0.mouth - p).length < ($1.mouth - p).length }) { return .spot(s.id) }
-        return .floor
+        return gadget(p).map { .gadget($0) } ?? .floor
+    }
+
+    private func gadget(_ p: Pt) -> String? {
+        Gadget.on(deck, bought).filter { ($0.touch - p).length < $0.reach }.min { ($0.touch - p).length / $0.reach < ($1.touch - p).length / $1.reach }?.key
+    }
+
+    /// Going up, it's the ladder itself. Going down, it's the hole in the floor and the rails that stick out of it.
+    private func ladder(_ p: Pt) -> CabinDecks.Ladder? {
+        CabinDecks.ladders.first { abs($0.x - p.x) < 36 && ($0.foot == deck ? p.y < 660 : $0.head == deck && p.y > 530 && p.y < 712) }
     }
 
     private func over(_ key: String, _ f: (at: Pt, scale: Double), _ p: Pt) -> Bool {
@@ -152,6 +230,7 @@ final class Cabin {
     /// What a tap does. The app shows the words; everything that moves is seen to here.
     @discardableResult
     func tap(_ screen: Pt) -> Hit {
+        guard climb == nil else { return .floor }
         let h = hit(screen), p = place(screen)
         idle = 0
         switch h {
@@ -159,9 +238,11 @@ final class Cabin {
         case .furniture(let k): nudge(k)
         case .trinket(let id): nudges[id] = 1
         case .spot(let i): look(in: i)
+        case .gadget(let k): use(k)
+        case .ladder(let i): if let l = CabinDecks.ladders.first(where: { $0.id == i }) { take(l) }
         case .floor:
             go(to: p)
-            if let s = [Self.chair, Self.helm].first(where: { abs(p.x - $0.x) < 46 && p.y > 540 && p.y < 684 }) { goal = s; seat = s }
+            if deck == CabinDecks.home, let s = [Self.chair, Self.helm].first(where: { abs(p.x - $0.x) < 46 && p.y > 540 && p.y < 684 }) { goal = s; seat = s }
         }
         return h
     }
@@ -174,9 +255,9 @@ final class Cabin {
     }
 
     func go(to p: Pt) {
-        guard prize.map({ $0.age > 1.3 }) ?? true else { return }
-        prize = nil; job = nil; digging = 0; idle = 0
-        goal = keep(p, Self.walk)
+        guard climb == nil, prize.map({ $0.age > 1.3 }) ?? true else { return }
+        prize = nil; job = nil; digging = 0; idle = 0; errand = nil; rung = nil; act = nil; lounging = nil
+        goal = keep(p, paths)
         // Pointing at the wall or the air means going there, not to the back of the room.
         if p.y < CabinRooms.skirting { goal.y = min(max(at.y, 690), 712) }
         seat = nil
@@ -184,17 +265,36 @@ final class Cabin {
 
     /// Walks towards the finger for as long as it's down.
     func steer(_ screen: Pt?) {
-        if screen == nil, steering { goal = keep(at + speed * 0.12, Self.walk) }
+        if screen == nil, steering { goal = keep(at + speed * 0.12, paths) }
         finger = screen
     }
 
     /// Goes over to a hiding place and has a rummage.
     func look(in id: Int) {
-        guard let s = CabinSpot.all.first(where: { $0.id == id }), prize == nil else { return }
+        guard deck == CabinDecks.home, climb == nil, let s = CabinSpot.all.first(where: { $0.id == id }), prize == nil else { return }
         go(to: s.stand)
-        goal = keep(s.stand, Self.walk)
+        goal = keep(s.stand, paths)
         job = s
     }
+
+    /// Goes over to something and has a go on it.
+    func use(_ key: String) {
+        guard climb == nil, prize == nil, let g = Gadget.on(deck, bought).first(where: { $0.key == key }) else { return }
+        go(to: g.stand)
+        if g.move == .lounge { return settle(another()) }
+        goal = keep(g.stand, paths)
+        errand = g
+    }
+
+    /// Up or down a ladder, to whichever deck you aren't on.
+    func take(_ l: CabinDecks.Ladder) {
+        guard climb == nil, prize == nil, l.foot == deck || l.head == deck else { return }
+        go(to: Pt(l.x, CabinDecks.Ladder.hold))
+        goal = Pt(l.x, CabinDecks.Ladder.hold)
+        rung = l
+    }
+    /// The ladder from this deck to another, for buttons.
+    func climb(to d: Int) { if let l = CabinDecks.ladder(from: deck, to: d) { take(l) } }
 
     private func nudge(_ key: String) {
         nudges[key] = 1
@@ -238,13 +338,14 @@ final class Cabin {
         let dt = min(1 / 20, max(0, raw))
         time += dt
         if let finger { go(to: place(finger)) }
-        walk(dt)
+        if climb != nil { ascend(dt) } else { walk(dt) }
         rummage(dt)
+        tinker(dt)
         for f in floaters { float(f, dt) }
         untilNote -= dt
         if untilNote < 0 {
             untilNote = dice.range(2.2...3.4)
-            for k in ["radio", "gramophone"] where furniture.contains(k) { if let f = Self.places[k] { puff(f.at + Pt(12, -f.scale * 0.8), 1, kind: 2, RGBA("#FFDFA0")) } }
+            if deck == CabinDecks.home { for k in ["radio", "gramophone"] where furniture.contains(k) { if let f = Self.places[k] { puff(f.at + Pt(12, -f.scale * 0.8), 1, kind: 2, RGBA("#FFDFA0")) } } }
         }
         for (k, v) in nudges { nudges[k] = v > dt * 0.7 ? v - dt * 0.7 : nil }
         for i in motes.indices { motes[i].age += dt; if motes[i].age > 0 { motes[i].at = motes[i].at + motes[i].speed * dt + Pt(sin(time * 3 + motes[i].life * 9) * 10 * dt, 0) } }
@@ -254,7 +355,10 @@ final class Cabin {
     }
 
     /// The camera keeps you a little behind the middle, so you see where you're going, and never looks past the hull.
-    private func aim() -> Double { min(CabinRooms.width - across, max(0, at.x + speed.x * 0.32 - across / 2)) }
+    private func aim() -> Double {
+        let s = CabinDecks.spans[deck]
+        return min(s.upperBound - across, max(s.lowerBound, at.x + speed.x * 0.32 - across / 2))
+    }
 
     private func ease(_ v: inout Double, _ to: Double, _ dt: Double, _ rate: Double) { v += (to - v) * min(1, dt * rate) }
 
@@ -262,11 +366,12 @@ final class Cabin {
         var to = goal - at
         // Get up first.
         if pose.sit > 0.35, seat == nil { to = .zero }
+        if pose.rest > 0.12 { to = .zero }
         let far = to.length, top = min(far * 4.2, steering || far > 420 ? 250 : 178)
         let want = to.unit * top
         speed = speed + (want - speed) * min(1, dt * 8)
         if far < 1.5, speed.length < 6 { speed = .zero }
-        at = keep(at + speed * dt, Self.walk)
+        at = keep(at + speed * dt, paths)
         let v = speed.length, moving = v > 14
         if moving { idle = 0; if abs(speed.x) > 6 { facing = speed.x < 0 ? -1 : 1 } } else { idle += dt }
 
@@ -282,21 +387,124 @@ final class Cabin {
         ease(&pose.lift, prize != nil ? 1 : 0, dt, 9)
         ease(&pose.joy, prize != nil ? 1 : 0, dt, 9)
 
+        if let l = rung, !moving, (goal - at).length < 3 {
+            rung = nil; speed = .zero
+            climb = (l, deck, deck == l.foot ? l.head : l.foot, 0)
+        }
+        comfort(dt, moving)
+
         // Left alone, it looks about, and then finds something better to do.
         var turn = moving || digging > 0 ? 0.95 * facing : 0.34 * facing
         var eyes = Pt.zero
         if sitting { turn = 0.42 }
         if prize != nil { turn = 0.12 * facing }
-        if !moving, !sitting, idle > 1.6, prize == nil, digging <= 0 {
+        if let a = act { turn = a.gadget.move == .dance ? 0.7 * sin(time * 4.2) : a.gadget.move == .hop ? 0.1 * facing : 0.9 * facing }
+        if !moving, !sitting, idle > 1.6, prize == nil, digging <= 0, act == nil, pose.rest < 0.1 {
             let glance = sin(time * 0.55) + 0.6 * sin(time * 0.23)
             eyes = Pt(max(-1, min(1, glance)), 0)
             turn = 0.3 * facing + 0.32 * glance
         }
         ease(&pose.turn, turn, dt, 9)
         ease(&pose.look.x, eyes.x, dt, 5)
-        if idle > 6, seat == nil, job == nil, prize == nil, !steering, let s = [Self.chair, Self.helm].min(by: { abs($0.x - at.x) < abs($1.x - at.x) }), abs(s.x - at.x) < 270 {
+        if resting, deck == CabinDecks.below, idle > 7, lounging == nil, act == nil, !steering { settle(another()) }
+        if deck == CabinDecks.home, idle > 6, seat == nil, errand == nil, act == nil, rung == nil, job == nil, prize == nil, !steering, let s = [Self.chair, Self.helm].min(by: { abs($0.x - at.x) < abs($1.x - at.x) }), abs(s.x - at.x) < 270 {
             goal = s
             seat = s
+        }
+    }
+
+    /// Getting down in front of the fish, and up again.
+    private func comfort(_ dt: Double, _ moving: Bool) {
+        let there = lounging != nil && !moving && (goal - at).length < 4
+        if there, pose.rest < 0.02, pose.lounge != lounging { pose.lounge = lounging; if let l = lounging { settled?(l) } }
+        let to = there && pose.lounge == lounging ? 1.0 : 0
+        // Down slowly, up a bit quicker. The same speed all the way, so it reads as one movement.
+        pose.rest = to > pose.rest ? min(to, pose.rest + dt / 1.5) : max(to, pose.rest - dt / 0.8)
+        if pose.rest == 0, lounging == nil { pose.lounge = nil }
+    }
+
+    /// Hand over hand to the next deck.
+    private func ascend(_ dt: Double) {
+        guard var c = climb else { return }
+        idle = 0
+        speed = .zero
+        ease(&pose.climb, 1, dt, 12)
+        for k in [\ReaderArt.Pose.pace, \.sit, \.read, \.dig, \.lift, \.joy, \.reach, \.peer, \.dance] { ease(&pose[keyPath: k], 0, dt, 12) }
+        guard pose.climb > 0.7 else { return }
+        c.q = min(1, c.q + dt / (calm ? 1.2 : 2.3))
+        let was = pose.gait
+        pose.gait = (pose.gait + dt * 1.25).truncatingRemainder(dividingBy: 1)
+        if was > pose.gait || was < 0.5 && pose.gait >= 0.5 { stepped?() }
+        let e = c.q * c.q * (3 - 2 * c.q)
+        level = Double(c.from) + Double(c.to - c.from) * e
+        climb = c
+        guard c.q >= 1 else { return }
+        climb = nil
+        deck = c.to
+        level = Double(deck)
+        at = Pt(c.ladder.x, CabinDecks.Ladder.hold)
+        goal = at + Pt(deck == CabinDecks.below ? -70 : 70, 16)
+        facing = goal.x < at.x ? -1 : 1
+        // Whoever was near comes along, through the same hole.
+        let near = floaters.filter { $0.deck == c.from && abs($0.at.x - at.x) < 420 }.sorted { abs($0.at.x - at.x) < abs($1.at.x - at.x) }.prefix(3)
+        for (i, f) in near.enumerated() {
+            f.deck = deck
+            f.at = keep(Pt(at.x + Double(i) * 30 - 30, c.to < c.from ? 585 : 215), CabinDecks.air(deck))
+            f.goal = keep(f.at + Pt(Double(i - 1) * 120, c.to < c.from ? -170 : 170), CabinDecks.air(deck))
+            f.speed = .zero
+        }
+        climbed?(deck)
+    }
+
+    /// Using things, and how they get on by themselves afterwards.
+    private func tinker(_ dt: Double) {
+        if climb == nil { ease(&pose.climb, 0, dt, 9) }
+        for (k, v) in on { let left = v - dt / (Gadget.named(k)?.long ?? 3); on[k] = left > 0 ? left : nil }
+        if let g = errand, (goal - at).length < 3, speed.length < 20 {
+            errand = nil
+            facing = g.move == .hop || g.move == .ride ? facing : g.touch.x < at.x ? -1 : 1
+            act = (g, g.move.long)
+            on[g.key] = 1
+            times[g.key, default: 0] += 1
+            spark(g)
+            used?(g, times[g.key]!)
+        }
+        if var a = act {
+            idle = 0
+            a.left -= dt
+            act = a.left > 0 ? a : nil
+        }
+        guard climb == nil else { return }
+        let m = act?.gadget.move
+        ease(&pose.reach, m == .touch ? 1 : 0, dt, 11)
+        ease(&pose.peer, m == .peer ? 1 : 0, dt, 7)
+        ease(&pose.dance, m == .dance ? 1 : 0, dt, 7)
+        if m == .ride { ease(&pose.sit, 1, dt, 9); pose.joy = 1 }
+        if m == .hop || m == .dance { pose.joy = 1 }
+    }
+
+    private func spark(_ g: Gadget) {
+        let p = g.touch
+        switch g.key {
+        case "stove": puff(p + Pt(14, -90), 6, kind: 3, RGBA("#F4EEE2"))
+        case "organ", "disco", "tubes", "orrery": puff(p + Pt(0, -30), 6, kind: 2, .lamp)
+        case "kelp": puff(p, 6, kind: 0, RGBA("#9BE08A"))
+        case "octopus", "rocker", "beanbag": puff(p + Pt(0, -40), 4, kind: 1, RGBA("#FF8FA0"))
+        case "wheel2", "engine": puff(p, 6, kind: 3, RGBA("#E6EEF2"))
+        default: puff(p + Pt(0, -24), 5, kind: 0, .lamp)
+        }
+    }
+
+    /// How far off the floor you are: bouncing, or up on something.
+    private var hop: Double {
+        guard let a = act else { return 0 }
+        switch a.gadget.move {
+        case .hop:
+            let t = a.gadget.move.long - a.left, k = min(1, t / 1.2) * min(1, a.left / 0.5)
+            return 12 * min(1, t * 6) + (calm ? 14 : 92) * k * abs(sin(t * .pi / 0.72))
+        case .ride: return 20 * pose.sit
+        case .dance: return 7 * abs(sin(time * 8.4)) * pose.dance
+        default: return 0
         }
     }
 
@@ -337,16 +545,16 @@ final class Cabin {
         f.startled = max(0, f.startled - dt * 0.8)
         ease(&f.joy, 0.75, dt, 0.6)
         f.again -= dt
-        let you = at + Pt(0, -Self.body * 2.2), to = you - f.at, far = to.length
+        let you = at + Pt(0, -Self.body * 2.2), to = you - f.at, far = f.deck == deck ? to.length : .infinity, air = CabinDecks.air(f.deck)
         if f.again <= 0 {
             f.again = dice.range(4...9)
             // Mostly its own business. Whoever is nearby likes to come along.
             let along = far < 420 && dice.unit() < 0.7
             let about = along ? you + Pt(dice.range(-150...150), dice.range(-170...10)) : f.at + Pt(dice.range(-190...190), dice.range(-120...120))
-            f.goal = keep(about, Self.air)
+            f.goal = keep(about, air)
         }
         var push = (f.goal - f.at) * 0.5
-        for o in floaters where o !== f {
+        for o in floaters where o !== f && o.deck == f.deck {
             let d = f.at - o.at, l = d.length, room = f.radius + o.radius + 16
             if l < room { push = push + (l < 0.5 ? Pt(1, 0) : d.unit) * ((room - l) * 3.2) }
         }
@@ -357,7 +565,7 @@ final class Cabin {
         let most = calm ? 22.0 : 60
         if f.speed.length > most { f.speed = f.speed.unit * most }
         f.at = f.at + f.speed * dt
-        let safe = keep(f.at, Self.air)
+        let safe = keep(f.at, air)
         if safe != f.at { f.speed = f.speed * 0.5; f.at = safe }
         let eyes = far < 460 ? to.unit : (f.goal - f.at).unit
         f.look = f.look + (eyes - f.look) * min(1, dt * 3)
@@ -389,27 +597,75 @@ final class Cabin {
         let from = max(0, camera - 10), to = camera + across + 10
         func seen(_ x: Double, _ r: Double) -> Bool { x + r > from && x - r < to }
 
+        for d in 0..<3 where abs(Double(d) - level) < 0.999 && d != CabinDecks.home { storey(b.at(Pt(0, (Double(d) - level) * CabinRooms.high)), d, from, to, seen) }
+        if abs(level - Double(CabinDecks.home)) < 0.999 { home(b.at(Pt(0, (Double(CabinDecks.home) - level) * CabinRooms.high)), from, to, seen) }
+        // On a ladder you're between decks, so you go on last of all.
+        if climb != nil { you(b) }
+        if let p = prize { reveal(b, p) }
+        for m in motes where m.age > 0 { mote(b, m) }
+    }
+
+    /// You, and whatever you're sitting on.
+    private func you(_ b: Brush) {
+        let up = hop
+        if climb == nil { CabinRooms.shadow(b, at + Pt(0, 1), 34 + 20 * pose.rest, 7, 0.8 - 0.4 * pose.sit - min(0.4, up * 0.004)) }
+        let n = b.at(at + Pt(0, -4 * pose.sit - up), scale: Self.body, angle: act?.gadget.move == .ride ? 0.1 * sin(time * 5) * pose.sit : 0)
+        if let l = pose.lounge { LoungeArt.behind(n, l, time, pose.rest) }
+        ReaderArt.draw(n, time, pose, look)
+        if let l = pose.lounge { LoungeArt.front(n, l, time, pose.rest) }
+    }
+
+    private func scene() -> CabinDecks.Scene {
+        .init(depth: depth, daylight: daylight, calm: calm, met: met, water: tint, on: on, times: times, bought: bought, you: at, deck: deck)
+    }
+
+    /// The top deck or the bottom one, and everything on it.
+    private func storey(_ b: Brush, _ d: Int, _ from: Double, _ to: Double, _ seen: (Double, Double) -> Bool) {
+        let s = scene(), here = d == deck && climb == nil
+        if d == CabinDecks.top { CabinUpper.draw(b, from: from, to: to, time, s) } else { CabinLower.draw(b, from: from, to: to, time, s) }
+        for l in CabinDecks.ladders where seen(l.x, 100) { if l.foot == d { CabinDecks.foot(b, l) } else if l.head == d { CabinDecks.head(b, l) } }
+        gadgets(b, d, s, seen, near: false)
+        for f in floaters where f.deck == d && f.depth <= 0.5 && seen(f.at.x, 90) { floater(b, f) }
+        if here { you(b) }
+        gadgets(b, d, s, seen, near: true)
+        for f in floaters where f.deck == d && f.depth > 0.5 && seen(f.at.x, 90) { floater(b, f) }
+        if d == CabinDecks.top { CabinUpper.front(b, from: from, to: to, time, s) } else { CabinLower.front(b, from: from, to: to, time, s) }
+        gloom(b, from, to, here)
+    }
+
+    /// Behind you, or in front if its foot is nearer than yours.
+    private func gadgets(_ b: Brush, _ d: Int, _ s: CabinDecks.Scene, _ seen: (Double, Double) -> Bool, near: Bool) {
+        for g in Gadget.on(d, bought) where !g.built && g.move != .lounge && seen(g.at.x, 200) {
+            let ahead = d == deck && g.at.y > at.y + 6 && g.move != .hop && g.move != .ride
+            if ahead == near { GadgetArt.draw(b.at(g.at), g.key, time, on: on[g.key] ?? 0, times: times[g.key] ?? 0, s) }
+        }
+    }
+
+    /// The deck you live on.
+    private func home(_ b: Brush, _ from: Double, _ to: Double, _ seen: (Double, Double) -> Bool) {
+        let here = deck == CabinDecks.home && climb == nil, s = scene()
         sea(b, from, to)
         CabinRooms.draw(b, from: from, to: to, time)
         if furniture.contains("rug"), seen(868, 200) { rug(b) }
         for (key, f) in Self.places where key != "rug" && key != "lights" && furniture.contains(key) && seen(f.at.x, f.scale * 1.4) { piece(b, key, f) }
         shelves(b, seen)
+        for l in CabinDecks.ladders where seen(l.x, 100) { if l.foot == CabinDecks.home { CabinDecks.foot(b, l) } else if l.head == CabinDecks.home { CabinDecks.head(b, l) } }
+        gadgets(b, CabinDecks.home, s, seen, near: false)
         if seen(CabinRooms.helm.x, 60) { CabinRooms.pilotSeat(b) }
         for s in CabinSpot.all where !s.front && seen(s.at.x, 160) { s.draw(b, open: lids[s.id] ?? 0, shake: job?.id == s.id ? min(1, digging * 4) : 0, time) }
         if furniture.contains("lights"), from < 1220, to > 540 { fairyLights(b) }
-        for f in floaters where f.depth <= 0.5 && seen(f.at.x, 90) { floater(b, f) }
+        for f in floaters where f.deck == CabinDecks.home && f.depth <= 0.5 && seen(f.at.x, 90) { floater(b, f) }
 
-        CabinRooms.shadow(b, at + Pt(0, 1), 34, 7, 0.8 - 0.4 * pose.sit)
-        ReaderArt.draw(b.at(at + Pt(0, -4 * pose.sit), scale: Self.body), time, pose)
-        if pose.sit > 0.3, (at - Self.chair).length < 12 { CabinRooms.armrest(b) }
+        if here { you(b) }
+        gadgets(b, CabinDecks.home, s, seen, near: true)
+        if here, pose.sit > 0.3, (at - Self.chair).length < 12 { CabinRooms.armrest(b) }
 
         for s in CabinSpot.all where s.front && seen(s.at.x, 60) { s.draw(b, open: lids[s.id] ?? 0, shake: job?.id == s.id ? min(1, digging * 4) : 0, time) }
-        for s in CabinSpot.all where holds(s) != nil && near(s) && job?.id != s.id && seen(s.at.x, 40) { glint(b, s) }
-        for f in floaters where f.depth > 0.5 && seen(f.at.x, 90) { floater(b, f) }
+        if here { for s in CabinSpot.all where holds(s) != nil && near(s) && job?.id != s.id && seen(s.at.x, 40) { glint(b, s) } }
+        for f in floaters where f.deck == CabinDecks.home && f.depth > 0.5 && seen(f.at.x, 90) { floater(b, f) }
         front(b)
-        gloom(b, from, to)
-        if let p = prize { reveal(b, p) }
-        for m in motes where m.age > 0 { mote(b, m) }
+        if to > 1900 { b.fill(.box(1900, 0, CabinRooms.width - 1900, 852, 0), .linear([Stop(RGBA("#05060A", 0), 0), Stop(RGBA("#05060A", 0.2), 1)], from: Pt(1900, 0), to: Pt(2100, 0))) }
+        gloom(b, from, to, here)
     }
 
     /// The water, as it is at this depth. The same colours as `World`'s.
@@ -418,10 +674,15 @@ final class Cabin {
         (1_500, RGBA("#071D31"), RGBA("#020B14")), (4_000, RGBA("#070D1C"), RGBA("#02040A")), (6_500, RGBA("#0A0714"), RGBA("#020207")),
     ]
 
-    private func sea(_ b: Brush, _ from: Double, _ to: Double) {
+    private var tint: (RGBA, RGBA) {
         let w = Self.water, i = w.firstIndex { $0.0 > depth } ?? w.count - 1
         let a = w[max(0, i - 1)], z = w[i], q = max(0, min(1, (depth - a.0) / max(1, z.0 - a.0))), night = 0.55 * (1 - daylight) * max(0, 1 - depth / 900)
-        b.fill(.box(from, 180, to - from, 330, 0), .linear([Stop(a.1.mix(z.1, q).darker(night), 0), Stop(a.2.mix(z.2, q).darker(night), 1)], from: Pt(0, 200), to: Pt(0, 510)))
+        return (a.1.mix(z.1, q).darker(night), a.2.mix(z.2, q).darker(night))
+    }
+
+    private func sea(_ b: Brush, _ from: Double, _ to: Double) {
+        let water = tint
+        b.fill(.box(from, 180, to - from, 330, 0), .linear([Stop(water.0, 0), Stop(water.1, 1)], from: Pt(0, 200), to: Pt(0, 510)))
         guard CabinRooms.ports.contains(where: { $0.c.x + $0.r > from && $0.c.x - $0.r < to }) else { return }
         // Far away, so it slides past more slowly than the wall does.
         let shift = camera * 0.35, wide = to - from
@@ -603,13 +864,11 @@ final class Cabin {
         }
     }
 
-    /// Lamplight only reaches so far.
-    private func gloom(_ b: Brush, _ from: Double, _ to: Double) {
+    /// Lamplight only reaches so far, and it's a little warmer wherever you are.
+    private func gloom(_ b: Brush, _ from: Double, _ to: Double, _ here: Bool) {
         let c = RGBA("#05060A")
         b.fill(.box(from, 0, to - from, 200, 0), .linear([Stop(c.alpha(0.8), 0), Stop(c.alpha(0.25), 0.55), Stop(c.alpha(0), 1)], from: .zero, to: Pt(0, 200)))
         b.fill(.box(from, 690, to - from, 162, 0), .linear([Stop(c.alpha(0), 0), Stop(c.alpha(0.55), 0.6), Stop(c.alpha(0.85), 1)], from: Pt(0, 690), to: Pt(0, 852)))
-        if to > 1900 { b.fill(.box(1900, 0, CabinRooms.width - 1900, 852, 0), .linear([Stop(c.alpha(0), 0), Stop(c.alpha(0.2), 1)], from: Pt(1900, 0), to: Pt(2100, 0))) }
-        let mid = Pt(at.x, at.y - 130)
-        b.light(mid, 230, RGBA("#FFB860", 0.13))
+        if here { b.light(Pt(at.x, at.y - 130), 230, RGBA("#FFB860", 0.13)) }
     }
 }

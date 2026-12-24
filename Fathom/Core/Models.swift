@@ -230,6 +230,8 @@ struct Settings: SyncRow {
     var dayEnd = "23:00"
     /// What to pack for a test. Nil until you change the usual list.
     var pack: [String]?
+    /// What's on: costume, hull and aura, by slot. See `Look`.
+    var look: [String: String]?
     /// The dive going on right now, for the widget.
     var dive: LiveDive?
     var deletedAt: Date?

@@ -388,6 +388,46 @@ func sheet(_ name: String) -> (Double, Double, [Recorder]) {
         w.draw(b)
         c.draw(b.at(.zero, strength: h.cabin))
         return (393, 852, [r])
+    // The other decks: `deck-0-600` stands at 600 up top, `deck-2-1540` down below. `deck-0` is the whole deck at once. `-on` has everything going,
+    // `-shop` everything bought, `-climb` halfway up a ladder.
+    case let n where n.hasPrefix("deck-"):
+        let c = Cabin(), p = n.split(separator: "-").map(String.init), d = Int(p[1]) ?? 0, x = p.count > 2 ? Double(p[2]) : nil
+        c.depth = 640
+        c.met = Array(Species.all.prefix(14))
+        c.look = Look(p)
+        if n.contains("shop") { c.bought = Set(Ware.all.filter { $0.slot == .room }.map(\.key)) }
+        c.furnish(Thing.furniture.map(\.key))
+        c.settleIn()
+        func wait(_ s: Double) { for _ in 0..<Int(s * 60) { c.step(1 / 60) } }
+        if d != 1 { c.climb(to: d); wait(14) }
+        if x == nil { c.size = Pt(CabinDecks.spans[d].upperBound - CabinDecks.spans[d].lowerBound, 852); wait(4) }
+        if let x { c.go(to: Pt(x, 706)); wait(12) }
+        if n.hasSuffix("climb") { c.climb(to: 1); wait(3.6) }
+        if n.contains("on") { for g in Gadget.on(d, c.bought) where !g.built && g.move == .touch && abs(g.at.x - (x ?? g.at.x)) < 190 { c.use(g.key); wait(1.6) } }
+        c.draw(b)
+        return (c.size.x, c.size.y, [r])
+    // A break in the aquarium: `rest-nap`, or all of them side by side.
+    case let n where n.hasPrefix("rest"):
+        let all = n == "rest" ? Lounge.allCases : [Lounge(rawValue: String(n.dropFirst(5))) ?? .crossed]
+        for (i, l) in all.enumerated() {
+            let c = Cabin()
+            c.depth = 640
+            c.met = Array(Species.all.prefix(14))
+            c.invite(Species.all.prefix(5).map { .init(id: $0.name, who: .animal($0)) })
+            c.rest(l)
+            for _ in 0..<420 { c.step(1 / 60) }
+            c.draw(b.at(Pt(Double(i % 5) * 405, Double(i / 5) * 864)))
+        }
+        return (Double(min(5, all.count)) * 405 - 12, all.count > 5 ? 1716 : 852, [r])
+    // Everything in the shop, by aisle: `wares-costume`, `wares-sub`, `wares-dive`, `wares-room`.
+    case let n where n.hasPrefix("wares-"):
+        let list = Ware.all.filter { $0.slot.aisle.rawValue == n.dropFirst(6) }
+        for (i, w) in list.enumerated() {
+            let at = Pt(90 + Double(i % 6) * 180, 90 + Double(i / 6) * 180)
+            b.fill(.box(at.x - 84, at.y - 84, 168, 168, 20), RGBA("#10283A"))
+            WareArt.draw(b.at(at, scale: 58), w.key, 1.7)
+        }
+        return (1080, Double((list.count + 5) / 6) * 180, [r])
     case "breath":
         let who: [Cabin.Who] = [.animal(Species.all[0]), .animal(Species.all[14]), .pet(StrayLook(id: UUID(uuid: (7, 2, 3, 0, 5, 6, 7, 8, 9, 1, 2, 3, 4, 5, 6, 7)), stage: 3, color: "#FF7A9C"))]
         for (i, open) in [0, 0.5, 1].enumerated() { for (j, w) in who.enumerated() {
