@@ -296,6 +296,24 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(old.notToday(at: at(9), cal).daysLeft(at: at(9), cal), 1, "however late it was")
     }
 
+    func testWhatGoesToClaudeForAPlan() {
+        let old = chapter("Lenses", done: at(17, day: -9), .medium), hard = chapter("Force", done: at(17), .hard), easy = chapter("Machines", done: at(17), .easy)
+        let sameDay = chapter("Spectrum", done: at(17, day: -2), .medium), open = chapter("Calorimetry")
+        func list(_ b: [Block] = []) -> [Chapter] { Revision.toPlan([easy, open, sameDay, old, hard], blocks: b, now: at(18), calendar: cal) }
+        XCTAssertEqual(list().map(\.title), ["Lenses", "Force", "Spectrum", "Machines"], "soonest first, the harder one first on the same day, and nothing unfinished")
+        var b = block(18, day: 2); b.chapterId = hard.id
+        XCTAssertEqual(list([b]).map(\.title), ["Lenses", "Spectrum", "Machines"], "that one has a time already")
+        XCTAssertNil(open.felt)
+        var elsewhere = chapter("Sound"); elsewhere.doneAt = at(9)
+        XCTAssertEqual(elsewhere.felt, .medium)
+
+        let text = Revision.request([old, hard, elsewhere], subject: { _ in "Physics" }, note: "Not on Sunday.", now: at(18), calendar: cal).components(separatedBy: "\n")
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.calendar = cal; f.timeZone = cal.timeZone; f.dateFormat = "EEE d MMM"
+        XCTAssertEqual(text, ["Please plan when I go over these again.", "- Lenses (Physics): medium, was due \(f.string(from: at(0, day: -5))), 25 min",
+                              "- Force (Physics): hard, due \(f.string(from: at(0, day: 2))), 40 min", "- Sound (Physics): medium, due \(f.string(from: at(0, day: 4))), 25 min", "Not on Sunday."])
+        XCTAssertTrue(Revision.request([hard], subject: { _ in nil }, now: at(18), calendar: cal).hasPrefix("Please plan when I go over this again.\n- Force: hard"))
+    }
+
     func testRemindersComeOnceADayWhenThereIsRoom() {
         let plan = DaySchedule(settings: Settings(), calendar: cal)
         let a = chapter("Force", done: at(17, day: -2), .hard), b = chapter("Lenses", done: at(17, day: -2), .medium)
