@@ -43,6 +43,8 @@ final class Ship {
     var aboard = false
     /// A test's wreck being explored.
     var exploring: Exam?
+    /// The one to go to as soon as the sheet about how it went has closed.
+    @ObservationIgnored var exploreNext: Exam?
     /// The last test is over: this is the one it was.
     var partying: Exam?
     /// Someone to breathe with for a minute.

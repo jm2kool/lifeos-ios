@@ -141,7 +141,7 @@ struct AskSheet: View {
     }
 }
 
-/// One line when a meal is being run into, when Claude has written back, or when a chapter is due again.
+/// One line when a meal is being run into, when Claude has written back, when a chapter is due again, or when a wreck is waiting.
 struct Notices: View {
     @Environment(Ship.self) private var ship
     @Environment(Store.self) private var store
@@ -162,11 +162,14 @@ struct Notices: View {
                 line("arrow.counterclockwise", store.color(c.subjectId), "\(Voice.beenAWhile(c, at: store.now)). Go over it again?", "Let's", id: "again") { ship.goOver(c) }
             } else if day == nil, !eating, let y = Year.news(store.sea.log, now: store.now, calendar: .current), y != yearTold {
                 YearNotice { withAnimation(.snappy) { yearTold = y } }
+            } else if day == nil, store.again == nil, !eating, let e = store.wreckToMention {
+                line("flashlight.on.fill", .lamp, "Lamps are on in the wreck of \(e.title).", "Look", id: "wreck") { ship.explore(e) }
             }
         }
         .animation(.snappy, value: store.news.count + open.count)
         .animation(.snappy, value: store.due.first?.id)
         .animation(.snappy, value: store.toDebrief.first?.id)
+        .animation(.snappy, value: store.wreckToMention?.id)
     }
 
     private var eating: Bool { if case .meal = store.focus { true } else { false } }

@@ -10,7 +10,7 @@ struct RootView: View {
     var body: some View {
         @Bindable var ship = ship
         ZStack {
-            OceanView(world: ship.world, paused: phase == .background || ship.rating != nil || ship.showsYear, tips: phase == .active && ship.place == .now && ship.rating == nil && captain.dive == nil)
+            OceanView(world: ship.world, paused: phase == .background || ship.rating != nil || ship.showsYear || ship.exploring != nil || ship.partying != nil || ship.calming != nil, tips: phase == .active && ship.place == .now && ship.rating == nil && captain.dive == nil)
             Group {
                 switch captain.dive?.phase {
                 case .down, .paused, .adrift: DiveScreen()
@@ -33,7 +33,7 @@ struct RootView: View {
         .animation(.smooth(duration: 0.6), value: captain.dive?.phase)
         .sheet(isPresented: $ship.showsSettings) { SettingsScreen() }
         .sheet(item: $ship.asking) { AskSheet(clash: $0.clash, revise: $0.revise) }
-        .sheet(item: $ship.debriefing) { DebriefSheet(exam: $0) }
+        .sheet(item: $ship.debriefing, onDismiss: { ship.debriefed() }) { DebriefSheet(exam: $0) }
         .sheet(isPresented: $ship.showsRewards) { RewardsScreen().presentationDetents([.large]).presentationDragIndicator(.visible) }
         .sheet(isPresented: $ship.showsAir) { AirSheet() }
         .fullScreenCover(isPresented: $ship.showsYear) { YearScreen() }

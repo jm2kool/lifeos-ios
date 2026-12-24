@@ -20,6 +20,13 @@ struct TestsView: View {
                     Text("Add a test and it settles on the seabed, as deep as your plan will take you.").font(.subheadline).foregroundStyle(Color.haze).multilineTextAlignment(.center)
                 }
                 .padding(.horizontal, 40).padding(.top, 120)
+                if let e = store.partyAgain {
+                    Button { Feel.tick(); ship.partying = e } label: {
+                        Label("The party, once more", systemImage: "sparkles").font(.subheadline.weight(.semibold)).foregroundStyle(Color.lamp).padding(.horizontal, 18).frame(height: 46).contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule()).padding(.top, 22)
+                    .accessibilityIdentifier("party")
+                }
             }
             VStack(spacing: 34) {
                 ForEach(ahead) { e in
@@ -31,15 +38,18 @@ struct TestsView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Behind you").label(.deep).padding(.bottom, 4)
                     ForEach(Array(behind)) { e in
-                        Button { Feel.tick(); ship.debriefing = e } label: {
-                            HStack {
-                                Text(e.title).foregroundStyle(Color.haze).multilineTextAlignment(.leading)
-                                Spacer(minLength: 10)
-                                Text(Mark.words(e.score, e.outOf) ?? Words.day(e.heldAt)).monospacedDigit().foregroundStyle(e.score == nil ? Color.deep : .foam)
+                        HStack(spacing: 2) {
+                            Button { Feel.tick(); ship.debriefing = e } label: {
+                                HStack {
+                                    Text(e.title).foregroundStyle(Color.haze).multilineTextAlignment(.leading)
+                                    Spacer(minLength: 10)
+                                    Text(Mark.words(e.score, e.outOf) ?? Words.day(e.heldAt)).monospacedDigit().foregroundStyle(e.score == nil ? Color.deep : .foam)
+                                }
+                                .font(.subheadline).frame(minHeight: 44).contentShape(Rectangle())
                             }
-                            .font(.subheadline).frame(minHeight: 44).contentShape(Rectangle())
+                            .buttonStyle(.plain).accessibilityHint("Change the score")
+                            WreckMark(exam: e)
                         }
-                        .buttonStyle(.plain).accessibilityHint("Change the score")
                     }
                 }
                 .padding(.horizontal, 22).padding(.bottom, 40)
