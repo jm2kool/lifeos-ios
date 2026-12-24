@@ -9,6 +9,7 @@ struct LandingScreen: View {
     @State private var step = 0
     @State private var chest = false
     @State private var marking: Session?
+    @State private var noting: NoteSheet?
 
     var body: some View {
         if let l = captain.landing {
@@ -49,6 +50,7 @@ struct LandingScreen: View {
                         }
                         .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule()).opacity(step > 0 ? 1 : 0).accessibilityIdentifier("add-score")
                     }
+                    NotePills(after: l.session, open: $noting).padding(.top, 12).opacity(step > 0 ? 1 : 0)
                 }
             }
             .animation(.smooth(duration: 0.5), value: asks)
@@ -62,10 +64,13 @@ struct LandingScreen: View {
                 withAnimation(.smooth(duration: 0.8)) { step = 2 }
                 // Whoever turned up goes first, then whatever came up with you.
                 try? await Task.sleep(for: .milliseconds(1600))
+                // Two sheets can't be up at once, and yours was first.
+                while !l.prizes.isEmpty, noting != nil || marking != nil, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(600)) }
                 if !l.prizes.isEmpty, !Task.isCancelled { chest = true }
             }
             .accessibilityElement(children: .contain)
             .sheet(item: $marking) { ScoreSheet(paper: $0) }
+            .sheet(item: $noting) { NoteSheetView(sheet: $0) }
             .sheet(isPresented: $chest) { PrizeSheet(prizes: l.prizes) }
         }
     }
@@ -117,6 +122,7 @@ private struct HowHard: View {
 struct BreakScreen: View {
     @Environment(Store.self) private var store
     @Environment(Captain.self) private var captain
+    @State private var noting: NoteSheet?
 
     var body: some View {
         if let d = captain.dive, let end = d.restEndsAt {
@@ -130,10 +136,12 @@ struct BreakScreen: View {
                     Text("Then \(store.title(b)) at \(Words.time(b.startAt))").font(.subheadline).foregroundStyle(Color.haze).padding(.top, 4)
                 }
                 HowHard().padding(.top, 16)
+                NotePills(open: $noting).padding(.top, 14)
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 30).padding(.top, 18).padding(.bottom, 24)
             .shadow(color: .black.opacity(0.6), radius: 8)
+            .sheet(item: $noting) { NoteSheetView(sheet: $0) }
         }
     }
 

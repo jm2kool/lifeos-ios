@@ -5,6 +5,12 @@ struct DiveScreen: View {
     @Environment(Ship.self) private var ship
     @Environment(Captain.self) private var captain
     @State private var note: String?
+    /// What there is to say, one at a time.
+    @State private var lines: [String] = []
+    @State private var bottle: Note?
+    @State private var parked: Note?
+    @AppStorage("parkHint") private var hinted = false
+    @Environment(Store.self) private var store
 
     var body: some View {
         if let d = captain.dive {
@@ -22,13 +28,15 @@ struct DiveScreen: View {
                         Text(Zone.at(d.depth(at: captain.now)).name).label()
                     }
                     Spacer()
-                    Text(line(d) ?? " ").font(.story(18)).italic().foregroundStyle(Color.haze).multilineTextAlignment(.center)
-                        .id(line(d)).transition(.opacity).padding(.bottom, 18)
+                    Text(ship.writing ? " " : line(d) ?? " ").font(.story(18)).italic().foregroundStyle(Color.haze).multilineTextAlignment(.center)
+                        .id(line(d)).transition(.opacity).padding(.horizontal, 32).padding(.bottom, 18)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 24).padding(.top, 18)
                 .shadow(color: .black.opacity(0.6), radius: 8)
                 .allowsHitTesting(false)
+                afloat
+                parking
             }
             .animation(.smooth(duration: 0.8), value: line(d))
             .onChange(of: focused >= Double(Rules.shakesThemOff)) { _, off in
@@ -43,9 +51,64 @@ struct DiveScreen: View {
                 Feel.tug()
                 say("\(Words.minutes(m)) down. \(Voice.mark(d, m))")
             }
-            .onAppear { if let away = captain.welcomeBack { back(away) } }
+            .onChange(of: d.depth(at: captain.now)) { was, now in pass(was, now) }
+            .onAppear {
+                if let away = captain.welcomeBack { back(away) }
+                bottle = store.bottle(for: d.subjectId)
+            }
+            .task { await hint() }
             .onChange(of: captain.welcomeBack) { _, away in if let away { back(away) } }
         }
+    }
+
+    /// Things floating about: a note from last time, or a thought on its way.
+    private var afloat: some View {
+        GeometryReader { g in
+            let W = g.size.width, H = g.size.height
+            if let b = bottle, !ship.writing {
+                FloatingBottle(note: b, width: min(320, W * 0.84), from: H * 0.36) {
+                    Feel.tick()
+                    withAnimation(.smooth(duration: 0.9)) { bottle = nil }
+                    store.opened(b)
+                }
+                .id(b.id).transition(.opacity).position(x: W / 2, y: H * 0.7)
+            }
+            if let p = parked {
+                ThoughtBubble(text: p.text, rise: H * 0.24) { if parked?.id == p.id { parked = nil } }
+                    .id(p.id).position(x: W / 2, y: H * 0.62)
+            }
+        }
+        .ignoresSafeArea()
+    }
+
+    /// The one small button down here, or the line it opens.
+    @ViewBuilder private var parking: some View {
+        if ship.writing {
+            VStack {
+                Spacer()
+                ParkField { parked = ship.park() }
+            }
+            .transition(.opacity)
+        } else {
+            Button { ship.write() } label: {
+                Image(systemName: "text.bubble").font(.system(size: 16, weight: .medium)).foregroundStyle(Color.haze).frame(width: 44, height: 44).contentShape(Circle())
+            }
+            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Circle()).opacity(0.8)
+            .accessibilityLabel("Park a thought").accessibilityHint("It waits for you until you land").accessibilityIdentifier("park")
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            .padding(.trailing, 16).padding(.bottom, 14)
+            .transition(.opacity)
+        }
+    }
+
+    /// Said once, on the first dive there's a quiet moment in.
+    private func hint() async {
+        guard !hinted else { return }
+        try? await Task.sleep(for: .seconds(20))
+        while !Task.isCancelled, bottle != nil || ship.writing || !lines.isEmpty || captain.dive?.phase != .down { try? await Task.sleep(for: .seconds(2)) }
+        guard !Task.isCancelled, !hinted else { return }
+        hinted = true
+        say("Something on your mind? Swipe up to park it.")
     }
 
     private func line(_ d: Dive) -> String? {
@@ -61,11 +124,26 @@ struct DiveScreen: View {
         say("Welcome back. \(Words.away(away).capitalizedFirst) away, nothing lost.")
     }
 
+    /// Only what goes by while you're here, so opening the app again repeats nothing. After a long time with the phone locked,
+    /// just the last one.
+    private func pass(_ was: Int, _ now: Int) {
+        guard let l = Landmarks.passed(from: was, to: now).last else { return }
+        Feel.tick()
+        say("\(now - was < 9 ? "You just passed" : "On the way you passed") \(l.name), \(l.place).")
+    }
+
+    /// One after the other, never on top of each other.
     private func say(_ text: String) {
-        note = text
+        lines.append(text)
+        guard lines.count == 1 else { return }
         Task {
-            try? await Task.sleep(for: .seconds(9))
-            if note == text { note = nil }
+            while let next = lines.first {
+                note = next
+                try? await Task.sleep(for: .seconds(lines.count > 1 ? 6 : 9))
+                note = nil
+                try? await Task.sleep(for: .milliseconds(900))
+                lines.removeFirst()
+            }
         }
     }
 }

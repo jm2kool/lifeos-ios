@@ -130,6 +130,22 @@ func sheet(_ name: String) -> (Double, Double, [Recorder]) {
         for (i, m) in [0, 3, 10, 25, 60].enumerated() { TankArt.draw(b.at(Pt(130 + Double(i) * 230, 170), scale: 120), full: TankArt.fill(m), 1.7) }
         for (i, m) in [0, 3, 10, 25, 60].enumerated() { TankArt.draw(b.at(Pt(130 + Double(i) * 230, 350), scale: 11), full: TankArt.fill(m), 1.7) }
         return (1200, 400, [r])
+    // Out, half in and corked, then two sizes of bubble.
+    case "bottle":
+        b.fill(.box(0, 0, 1200, 760, 0), RGBA("#06202F"))
+        for (i, k) in [0, 0.5, 1].enumerated() { BottleArt.draw(b.at(Pt(200 + Double(i) * 390, 170), scale: 54, angle: -0.06), cork: k, 1.7 + Double(i) * 1.6) }
+        BottleArt.draw(b.at(Pt(430, 490), scale: 130, angle: -0.06), 3.1)
+        BottleArt.bubble(b.at(Pt(1010, 380)), half: Pt(70, 34), 1.7)
+        BottleArt.bubble(b.at(Pt(1010, 540)), half: Pt(140, 46), 2.7)
+        return (1200, 760, [r])
+    case "bottle-dive":
+        let w = World()
+        w.depth = 640
+        w.mode = .diving
+        w.settle()
+        w.draw(b)
+        BottleArt.draw(b.at(Pt(196, 852 * 0.71), scale: 54, angle: -0.06), 1.7)
+        return (w.size.x, w.size.y, [r])
     // The widget's pictures, each on clear: the sub at 60 points a radius, and one per species.
     case "sub-art": SubArt.draw(b.at(Pt(220, 180), scale: 60), 1.3); return (440, 600, [r])
     case "sub-dim-art": SubArt.draw(b.at(Pt(220, 180), scale: 60), 1.3, .init(lamp: 0.25)); return (440, 600, [r])
