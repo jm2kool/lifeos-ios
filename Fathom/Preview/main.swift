@@ -26,6 +26,21 @@ final class Recorder: Pen {
     func stroke(_ o: Outline, _ p: Paint, width: Double, glow: Bool) { ops.append(["s", path(o), paint(p), glow, n(width)]) }
 }
 
+func madeUpYear() -> Year {
+    let colors = ["#5CC8FF", "#5BE3A1", "#FFB35C", "#C38BFF"], id = UUID(uuid: (69, 2, 3, 2, 5, 6, 7, 8, 9, 1, 2, 3, 4, 5, 6, 7))
+    var y = Year()
+    y.number = 2026; y.dives = 52; y.seconds = 38 * 3600; y.reached = 9_120; y.sunk = 9_120
+    y.beads = (0..<52).map { .init(minutes: [45, 25, 60, 12, 90, 45][$0 % 6], color: colors[($0 * 7) % 4]) }
+    y.deepest = Session(title: "Force", startedAt: Date(timeIntervalSince1970: 1_790_000_000), endedAt: Date(timeIntervalSince1970: 1_790_005_400), focusedSeconds: 5400)
+    y.longest = y.deepest
+    y.stray = .init(id: id, title: "Lenses", pushes: 5, stage: 3, color: "#FF7A9C", tamed: true)
+    y.favourite = .init(name: "Biology", color: "#5BE3A1", seconds: 15 * 3600, share: 0.39)
+    y.met = [0, 3, 5, 7, 8, 11, 12, 14, 19].map { Species.all[$0] }
+    y.star = Species.all[14]
+    y.when = .init(bars: [3, 2, 5, 9, 4, 0, 1, 6, 12, 8, 7, 5].map { .init(name: "x", seconds: $0 * 3600) }, best: 8, monthly: true, part: .evening, dives: 31)
+    return y
+}
+
 func sheet(_ name: String) -> (Double, Double, [Recorder]) {
     let r = Recorder(), b = Brush(r)
     switch name {
@@ -133,6 +148,18 @@ func sheet(_ name: String) -> (Double, Double, [Recorder]) {
     // The widget's pictures, each on clear: the sub at 60 points a radius, and one per species.
     case "sub-art": SubArt.draw(b.at(Pt(220, 180), scale: 60), 1.3); return (440, 600, [r])
     case "sub-dim-art": SubArt.draw(b.at(Pt(220, 180), scale: 60), 1.3, .init(lamp: 0.25)); return (440, 600, [r])
+    // The year's pages, each a few seconds in: `year-hours`, `year-stray-1` for a second, `year-0` for the whole strip.
+    case let n where n.hasPrefix("year-"):
+        let p = n.split(separator: "-").map(String.init), y = madeUpYear()
+        if p[1] == "poster" { YearScene.poster(b, Pt(360, 640), y); return (360, 640, [r]) }
+        let list = Year.Page(rawValue: p[1]).map { [$0] } ?? y.pages
+        for (i, page) in list.enumerated() {
+            let s = YearScene(y)
+            if p.last == "calm" { s.calm = true }
+            s.jump(to: page, after: p.count > 2 ? (Double(p[2]) ?? 30) / 10 : 3.2)
+            s.draw(b.at(Pt(Double(i) * 410, 0)))
+        }
+        return (Double(list.count) * 410 - 17, 852, [r])
     default:
         if let s = Species.all.first(where: { $0.name.lowercased().split(whereSeparator: { !($0.isASCII && $0.isLetter) }).joined(separator: "-") == name }) {
             SpeciesArt.draw(b.at(Pt(100, 100), scale: 50), s, 1.7)

@@ -7,6 +7,12 @@ enum Demo {
 
     static func id(_ n: UInt8) -> UUID { UUID(uuid: (n &* 37 &+ 11, 2, 3, n, 5, 6, 7, 8, 9, 1, 2, 3, 4, 5, 6, 7)) }
 
+    /// `FATHOM_EVE=1` pretends it's seven the evening before a test, `late` half past eleven, and `morning` seven on the day.
+    static var evening: Date {
+        let how = ProcessInfo.processInfo.environment["FATHOM_EVE"], today = Calendar.current.startOfDay(for: Date())
+        return today.addingTimeInterval(how == "late" ? 23.5 * 3600 : how == "morning" ? 7 * 3600 : 19 * 3600)
+    }
+
     @MainActor static func fill(_ store: Store) {
         let env = ProcessInfo.processInfo.environment
         let now = Date(), cal = Calendar.current, day = cal.startOfDay(for: now)
@@ -72,6 +78,13 @@ enum Demo {
                 b.chapters[0] = b.chapters[0].goneOver(.medium, at: now.addingTimeInterval(-5 * 86_400))
                 b.chapters[1] = b.chapters[1].unrated().goneOver(.hard, at: now)
                 b.chapters[6] = b.chapters[6].unrated().goneOver(.easy, at: now)
+            }
+            if env["FATHOM_EVE"] != nil {
+                // A test at nine tomorrow, or today for the morning, with two hard chapters on it.
+                b.exams[0].heldAt = cal.date(bySettingHour: 9, minute: 0, second: 0, of: evening.addingTimeInterval(env["FATHOM_EVE"] == "morning" ? 0 : 86_400)) ?? evening
+                b.exams[0].chapterIds = [id(120), id(121), id(122)]
+                b.chapters[0] = b.chapters[0].unrated().goneOver(.hard, at: now.addingTimeInterval(-3 * 86_400))
+                b.chapters[1] = b.chapters[1].unrated().goneOver(.hard, at: now.addingTimeInterval(-6 * 86_400))
             }
             b.events = [CalendarEvent(id: id(80), title: "Tuition", startAt: now.addingTimeInterval(8400), endAt: now.addingTimeInterval(11_400))]
             b.sessions = (0..<14).map { i in

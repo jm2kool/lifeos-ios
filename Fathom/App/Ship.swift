@@ -377,6 +377,7 @@ final class Ship {
             Alerts.plan(store.blocks.map { ($0, store.title($0), store.revision($0) == nil ? nil : store.chapter($0.chapterId)) }, diving: captain.dive?.blockId, now: Date())
             Alerts.clashes(store.openClashes, now: Date())
             Alerts.again(Revision.reminders(store.rated, blocks: store.book.blocks, tests: store.book.exams, schedule: store.schedule, busy: store.busy(), now: Date()), diving: captain.dive?.isUnderway == true, now: Date())
+            Alerts.bedtime(Eve.nextBed(store.exams, now: Date(), calendar: .current), now: Date())
         }
     }
 

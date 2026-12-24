@@ -147,6 +147,8 @@ struct Notices: View {
     @Environment(Store.self) private var store
     /// Only this day's. Without one, whatever's coming up by tomorrow night.
     var day: Date?
+    /// The last year whose story you've seen or waved away.
+    @AppStorage("yearTold") private var yearTold = 0
 
     var body: some View {
         Group {
@@ -158,6 +160,8 @@ struct Notices: View {
                 line("flag.checkered", store.color(e.subjectId), "\(e.title) is over. How did it go?", "Say", id: "debrief") { ship.debriefing = e }
             } else if day == nil, store.again == nil, !eating, let c = store.due.first {
                 line("arrow.counterclockwise", store.color(c.subjectId), "\(Voice.beenAWhile(c, at: store.now)). Go over it again?", "Let's", id: "again") { ship.goOver(c) }
+            } else if day == nil, !eating, let y = Year.news(store.sea.log, now: store.now, calendar: .current), y != yearTold {
+                YearNotice { withAnimation(.snappy) { yearTold = y } }
             }
         }
         .animation(.snappy, value: store.news.count + open.count)
