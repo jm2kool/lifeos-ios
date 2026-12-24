@@ -20,7 +20,8 @@ struct LogScreen: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                Week().padding(.horizontal, 22).padding(.top, 14).padding(.bottom, 30)
+                Week().padding(.horizontal, 22).padding(.top, 14).padding(.bottom, 20)
+                NextReward().frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 22).padding(.bottom, 24)
                 ForEach(rows) { r in
                     switch r {
                     case .zone(let z): zone(z)

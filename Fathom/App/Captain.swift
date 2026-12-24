@@ -22,6 +22,8 @@ final class Captain {
         var plunge = 0
         var onTheBell = false
         var block: Block?
+        /// The chests it reached.
+        var prizes: [Prize] = []
     }
 
     @ObservationIgnored let store: Store
@@ -95,7 +97,7 @@ final class Captain {
         s.met = entry?.sighting?.name
         store.put(s)
         landing = Landing(session: s, from: entry?.from ?? 0, to: entry?.to ?? 0, met: entry?.sighting, firstTime: entry?.firstSighting ?? false,
-                          stray: s.strayPushes > 0 ? s.blockId : nil, plunge: s.strayPushes > 0 ? s.bonusM : 0, onTheBell: s.strayPushes == 0 && s.bonusM > 0, block: block)
+                          stray: s.strayPushes > 0 ? s.blockId : nil, plunge: s.strayPushes > 0 ? s.bonusM : 0, onTheBell: s.strayPushes == 0 && s.bonusM > 0, block: block, prizes: store.award(for: s))
         if s.strayPushes > 0, s.bonusM > 0 { Feel.plunge(s.strayPushes) } else { Feel.arrive() }
         diveAlerts()
     }

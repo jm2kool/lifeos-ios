@@ -87,6 +87,11 @@ func sheet(_ name: String) -> (Double, Double, [Recorder]) {
             t.draw(b.at(Pt(Double(i) * 410, 0)))
         }
         return (1213, 852, [r])
+    case "chest":
+        for (i, z) in RewardSize.allCases.enumerated() { for (j, k) in [0, 0.4, 1].enumerated() {
+            ChestArt.draw(b.at(Pt(170 + Double(i) * 300, 150 + Double(j) * 290), scale: 85), z, open: k, 1.7)
+        } }
+        return (1240, 860, [r])
     // The widget's pictures, each on clear: the sub at 60 points a radius, and one per species.
     case "sub-art": SubArt.draw(b.at(Pt(220, 180), scale: 60), 1.3); return (440, 600, [r])
     case "sub-dim-art": SubArt.draw(b.at(Pt(220, 180), scale: 60), 1.3, .init(lamp: 0.25)); return (440, 600, [r])

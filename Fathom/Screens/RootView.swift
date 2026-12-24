@@ -32,6 +32,7 @@ struct RootView: View {
         .animation(.smooth(duration: 0.6), value: captain.dive?.phase)
         .sheet(isPresented: $ship.showsSettings) { SettingsScreen() }
         .sheet(item: $ship.asking) { AskSheet(clash: $0.clash) }
+        .sheet(isPresented: $ship.showsRewards) { RewardsScreen().presentationDetents([.large]).presentationDragIndicator(.visible) }
         .fullScreenCover(item: $ship.rating) { DepthScreen(rating: $0) }
         .onChange(of: captain.landing) { _, l in if let l { ship.landed(l) } }
         .onChange(of: captain.dive?.phase) { ship.updateSea() }

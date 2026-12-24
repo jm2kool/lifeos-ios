@@ -7,6 +7,7 @@ struct LandingScreen: View {
     @Environment(\.accessibilityReduceMotion) private var calm
     @State private var shown = 0
     @State private var step = 0
+    @State private var chest = false
 
     var body: some View {
         if let l = captain.landing {
@@ -45,8 +46,12 @@ struct LandingScreen: View {
                 withAnimation(.smooth(duration: 1.3)) { shown = l.to; step = 1 }
                 try? await Task.sleep(for: .milliseconds(900))
                 withAnimation(.smooth(duration: 0.8)) { step = 2 }
+                // Whoever turned up goes first, then whatever came up with you.
+                try? await Task.sleep(for: .milliseconds(1600))
+                if !l.prizes.isEmpty, !Task.isCancelled { chest = true }
             }
             .accessibilityElement(children: .combine)
+            .sheet(isPresented: $chest) { PrizeSheet(prizes: l.prizes) }
         }
     }
 }

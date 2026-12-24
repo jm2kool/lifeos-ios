@@ -33,6 +33,7 @@ final class Ship {
         var clash: Clash?
     }
     var asking: Asking?
+    var showsRewards = false
     /// A chapter just finished, or gone over again. Its next time is already set; this asks how hard it was.
     struct Rating: Identifiable {
         let id = UUID()
@@ -74,6 +75,7 @@ final class Ship {
         guard captain.dive == nil || captain.dive?.phase == .resting else { return }
         place = .now
         showsSettings = false
+        showsRewards = false
         touched = nil
         world.drop(0.9)
         let target = subject == nil ? block ?? store.target : block

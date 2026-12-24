@@ -62,6 +62,18 @@ enum Demo {
                 return Session(id: id(UInt8(20 + i)), subjectId: id(UInt8(100 + i % 4)), title: titles[i % 4][0], startedAt: start, endedAt: start.addingTimeInterval(Double(mins * 60)),
                                focusedSeconds: mins * 60, bonusM: i % 5 == 0 ? 60 : 0, strayPushes: i == 7 ? 2 : 0, outcome: .done)
             }
+            // Nine hours so far: four chests, two of them used.
+            b.prizes = Rewards.won(by: b.sessions[13], sessions: b.sessions, prizes: [], rewards: []).map { p in
+                var p = p
+                p.wonAt = now.addingTimeInterval(Double(p.mark - 5) * 90_000)
+                p.usedAt = p.mark < 3 ? now.addingTimeInterval(-80_000) : nil
+                return p
+            }
+            // One more minute and the next one's yours.
+            if env["FATHOM_PRIZE"] != nil {
+                let start = now.addingTimeInterval(-9000)
+                b.sessions.append(Session(id: id(40), subjectId: id(101), title: titles[1][0], startedAt: start, endedAt: start.addingTimeInterval(3240), focusedSeconds: 3240, outcome: .done))
+            }
         }
         store.refresh()
     }

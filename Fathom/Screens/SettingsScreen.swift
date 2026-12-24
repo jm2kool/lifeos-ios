@@ -22,6 +22,9 @@ struct SettingsScreen: View {
                     }
                 } header: { Text("Breaks you earn") } footer: { Text("It's the time you really spent down that counts, whatever you'd planned.") }
                 Section {
+                    NavigationLink { RewardsScreen().navigationTitle("Rewards") } label: { Label("Rewards", systemImage: "gift") }
+                } footer: { Text("Bigger than a break: every \(Rewards.hours(.nice)) hours of focus brings one up.") }
+                Section {
                     Stepper("New blocks are \(store.settings.focusMinutes) min", value: bind(\.focusMinutes), in: 10...180, step: 5)
                 }
                 Section {

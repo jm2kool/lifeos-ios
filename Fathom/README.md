@@ -17,7 +17,7 @@ Changes reach the open app within a second or two, or the next time it's opened.
 - Always take times from `free_slots`. It keeps clear of meals, the calendar and other blocks.
 - If a block slipped, don't quietly re-plan it. Its stray is waiting, and doing it late is the best-paid thing in the game.
 - Look at `session_log` before planning a week, and plan what actually happens, not what should.
-- Never add to `sessions`: only real focus counts.
+- Never add to `sessions` or `prizes`: only real focus counts. If they'd like rewards sooner, that's fixed on purpose.
 
 **Look in every 15 to 20 minutes.** The app can't call you, so it leaves notes in `requests`:
 
@@ -47,6 +47,8 @@ If something came from Google Calendar, change it there as well, or the next cop
 | `calendar_events` | Your copy of Google Calendar, apart from study. Grey in the app, and can't be started | `external_id`, `title`, `start_at`, `end_at`, `all_day` |
 | `requests` | What they asked you for in the app. `wish` is `move_meal`, `move_study` or `decide`; `item_ids` are the blocks or events it's about | Use `answer()` |
 | `settings` | One row: timezone, meals (`meals` every day, `meal_days` for single days; use `set_meal()`), day range, `focus_minutes` (length of a new block), `dive_minutes` (where the dial was left, 0 is no limit) | |
+| `rewards` | What focusing can win them, by `size`: `nice`, `great`, `intense`, `super_intense`. Rows with an `idea` replace one that comes with the app | `title`, `size` |
+| `prizes` | What they've won, one per two hours of focus (`mark`). `used_at` null means it's still waiting. Read only | |
 | `widget_keys` | A hash of the widget's key. Leave it alone | |
 
 Views to read: `agenda` (the plan, in words and local time), `session_log` (how each session went), `progress` (one line),
@@ -134,6 +136,9 @@ values ('<google event id>', 'Piano', '2027-01-04 17:00+05:30', '2027-01-04 18:0
 on conflict (user_id, external_id) do update
 set title = excluded.title, start_at = excluded.start_at, end_at = excluded.end_at, all_day = excluded.all_day, deleted_at = null;
 
+-- Something new to win. The app has ideas of its own (Core/Rewards.swift), which aren't rows until they're changed.
+insert into fathom.rewards (title, size) values ('An hour at the climbing wall', 'great');
+
 -- One that was cancelled in Google Calendar
 delete from fathom.calendar_events where external_id = '<google event id>';
 ```
@@ -152,6 +157,13 @@ sit, the harder it was. Harder comes back sooner and gets longer. After each rev
 The steps are 2, 4, 7, 12, 20, 35 and 60 days (`Core/Revision.swift`). What's due shows on the first screen and under
 Chapters, and there's one notification a day at most, at a free time after 16:00, for three days. A chapter Claude has
 planned is left to its block.
+
+## Rewards
+
+Every two hours of focus, all dives together, brings up a chest: a nice one, a great one every 8 hours, an intense one every
+20 and a super intense one every 40. What's in it is drawn from the person's own list for that size. They can change the list and
+how big each reward is, but the app never offers a way to change when chests come, because they asked for it to be fair. Only
+time counts, not bonus metres. It's all in `Core/Rewards.swift`.
 
 ## The widget
 

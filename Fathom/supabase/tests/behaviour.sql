@@ -143,7 +143,22 @@ select pg_temp.ok('the new one shows the sea', (:'w2'::jsonb->>'reached')::int =
 select pg_temp.ok('and no more than it draws', not :'w2' ~ :A);
 select pg_temp.ok('only a hash of the key is kept', not exists (select 1 from fathom.widget_keys where key_hash = :'key2'));
 
+-- rewards
+select (pg_temp.sync(:A, 0)->>'rev')::bigint as rev \gset
+select pg_temp.sync(:A, :rev, '[{"table":"rewards","id":"60000000-0000-0000-0000-000000000001","fields":{"title":"Fries","size":"super_intense","idea":"snack"}},
+  {"table":"prizes","id":"70000000-0000-0000-0000-000000000001","fields":{"mark":1,"title":"Fries","size":"nice","session_id":"40000000-0000-0000-0000-000000000001","won_at":"2030-01-07T12:45:00Z"}}]') as r \gset
+select pg_temp.ok('a reward and a prize travel', jsonb_array_length(:'r'::jsonb->'rejected') = 0 and :'r'::jsonb->'rows'->'rewards'->0->>'size' = 'super_intense' and :'r'::jsonb->'rows'->'prizes'->0->>'mark' = '1');
+select pg_temp.ok('one chest is given once, whichever phone asks', jsonb_array_length(pg_temp.sync(:A, 0, '[{"table":"prizes","id":"70000000-0000-0000-0000-000000000002","fields":{"mark":1,"title":"Again","size":"nice"}}]')->'rejected') = 1);
+select pg_temp.sync(:A, 0, '[{"table":"rewards","id":"60000000-0000-0000-0000-000000000001","fields":{"title":"Chips"}},{"table":"prizes","id":"70000000-0000-0000-0000-000000000001","fields":{"used_at":"2030-01-08T12:00:00Z"}}]') \g /dev/null
+select pg_temp.ok('changing the list never changes what was won', (select title from fathom.prizes) = 'Fries' and (select title from fathom.rewards) = 'Chips');
+insert into fathom.rewards (title, size) values ('An afternoon at the beach', 'intense');
+select pg_temp.ok('the assistant can add one', count(*) = 2 and bool_and(user_id = :A)) from fathom.rewards;
+select pg_temp.fails('in one of the four sizes', $$insert into fathom.rewards (title, size) values ('A yacht', 'huge')$$, 'size');
+delete from fathom.rewards where title = 'An afternoon at the beach';
+select pg_temp.ok('deleting one only hides it', deleted_at is not null) from fathom.rewards where title = 'An afternoon at the beach';
+
 -- somebody else
+select pg_temp.ok('nor their rewards', pg_temp.sync(:B, 0)->'rows'->'prizes' = '[]' and pg_temp.sync(:B, 0)->'rows'->'rewards' = '[]');
 select pg_temp.ok('a second person sees none of it', pg_temp.sync(:B, 0)->'rows'->'blocks' = '[]');
 select pg_temp.ok('and cannot change it', jsonb_array_length(pg_temp.sync(:B, 0, '[{"table":"blocks","id":"30000000-0000-0000-0000-000000000001","fields":{"title":"hacked","start_at":"2030-01-07T12:00:00Z","end_at":"2030-01-07T12:45:00Z"}}]')->'rejected') = 1);
 select pg_temp.ok('really', title = 'Snell''s law') from fathom.blocks where id = '30000000-0000-0000-0000-000000000001';
