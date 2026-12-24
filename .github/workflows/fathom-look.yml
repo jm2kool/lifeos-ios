@@ -22,6 +22,16 @@ jobs:
   look:
     runs-on: macos-26
     timeout-minutes: 52
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: first
+            only: -only-testing:FathomUITests/LoopTests/testABusyDay -only-testing:FathomUITests/LoopTests/testAReward -only-testing:FathomUITests/LoopTests/testFirstLaunch -only-testing:FathomUITests/LoopTests/testGoingOverItAgain
+          - part: rest
+            only: -skip-testing:FathomUITests/LoopTests/testABusyDay -skip-testing:FathomUITests/LoopTests/testAReward -skip-testing:FathomUITests/LoopTests/testFirstLaunch -skip-testing:FathomUITests/LoopTests/testGoingOverItAgain
+          - part: chest
+            only: -only-testing:FathomUITests/LoopTests/testAReward -test-iterations 6
     steps:
       - uses: actions/checkout@v4
 
@@ -52,7 +62,7 @@ jobs:
           set +e
           # Stopped after twenty-one minutes, so there's always a log to read.
           perl -e 'alarm shift; exec @ARGV' 1260 xcodebuild test-without-building -project Fathom.xcodeproj -scheme Fathom -derivedDataPath dd -destination "id=$UDID" \
-            -resultBundlePath look.xcresult -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 240 CODE_SIGNING_ALLOWED=NO > test.log 2>&1
+            -resultBundlePath look.xcresult -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 240 ${{ matrix.only }} CODE_SIGNING_ALLOWED=NO > test.log 2>&1
           OK=$?
           kill -INT "$(cat rec.pid)"; sleep 4
           mkdir -p shots && xcrun xcresulttool export attachments --path look.xcresult --output-path shots >/dev/null 2>&1
@@ -62,10 +72,15 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: fathom-look
+          name: look-${{ matrix.part }}
           path: |
             Fathom/shots
-            Fathom/loop.mp4
             Fathom/test.log
             Fathom/compile.log
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: video-${{ matrix.part }}
+          path: Fathom/loop.mp4
           if-no-files-found: ignore
