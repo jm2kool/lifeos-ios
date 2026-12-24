@@ -402,7 +402,7 @@ func sheet(_ name: String) -> (Double, Double, [Recorder]) {
         if d != 1 { c.climb(to: d); wait(14) }
         if x == nil { c.size = Pt(CabinDecks.spans[d].upperBound - CabinDecks.spans[d].lowerBound, 852); wait(4) }
         if let x { c.go(to: Pt(x, 706)); wait(12) }
-        if n.hasSuffix("climb") { c.climb(to: 1); wait(3.6) }
+        if n.hasSuffix("climb") { c.climb(to: d == 1 ? 0 : 1); wait(3.6) }
         if n.contains("on") { for g in Gadget.on(d, c.bought) where !g.built && g.move == .touch && abs(g.at.x - (x ?? g.at.x)) < 190 { c.use(g.key); wait(1.6) } }
         c.draw(b)
         return (c.size.x, c.size.y, [r])
