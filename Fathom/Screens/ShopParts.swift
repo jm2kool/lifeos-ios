@@ -222,3 +222,12 @@ struct WareButton: View {
         .buttonStyle(.plain).lampGlass(lit)
     }
 }
+
+/// What's on the shelves goes dark before it gets to the counter, so the words and buttons there can be read.
+struct ShelfShade: View {
+    var body: some View {
+        let dark = Color(hex: "#040D16")
+        LinearGradient(stops: [.init(color: dark.opacity(0), location: 0), .init(color: dark, location: 0.3), .init(color: dark, location: 1)], startPoint: .top, endPoint: .bottom)
+            .padding(.top, -20).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+    }
+}

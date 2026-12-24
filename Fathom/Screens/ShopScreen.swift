@@ -22,7 +22,7 @@ struct ShopScreen: View {
             }
             .padding(.horizontal, 18).padding(.top, 18)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { till.padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 8) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { till.padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 8).background { ShelfShade() } }
         .background(LinearGradient(colors: [Color(hex: "#0A2236"), Color(hex: "#040D16")], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
         .preferredColorScheme(.dark)
         .presentationDragIndicator(.visible)

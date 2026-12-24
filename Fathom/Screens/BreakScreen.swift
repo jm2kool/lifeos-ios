@@ -19,6 +19,7 @@ struct BreakScreen: View {
                     Text(Words.clock(end.timeIntervalSince(captain.now))).font(.dial(50)).foregroundStyle(Color.foam).contentTransition(.numericText(countsDown: true))
                         .animation(.smooth(duration: 0.35), value: Int(end.timeIntervalSince(captain.now)))
                     Text(told ?? advice(end)).font(.story(17)).foregroundStyle(Color.foam).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity).contentTransition(.opacity)
                     if let b = Now.after(.open, blocks: store.blocks, now: store.now, calendar: .current) {
                         Text("Then \(store.title(b)) at \(Words.time(b.startAt))").font(.footnote).foregroundStyle(Color.haze).lineLimit(1)
                     }
