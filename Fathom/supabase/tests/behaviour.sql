@@ -239,7 +239,20 @@ select pg_temp.sync(:A, 0, '[{"table":"air","id":"80000000-0000-0000-0000-000000
 select pg_temp.ok('ending one early puts the rest back', sum(minutes) = 6 and count(*) = 2) from fathom.air;
 select pg_temp.ok('and rewards still travel', jsonb_array_length(pg_temp.sync(:A, 0)->'rows'->'prizes') = 1);
 
+-- notes to yourself, and things found
+select pg_temp.sync(:A, 0, '[{"table":"notes","id":"90000000-0000-0000-0000-000000000001","fields":{"kind":"thought","text":"reply to Sam","at":"2030-01-07T12:30:00Z"}},
+  {"table":"notes","id":"90000000-0000-0000-0000-000000000002","fields":{"kind":"bottle","text":"start at question 7","at":"2030-01-07T12:46:00Z"}},
+  {"table":"finds","id":"a0000000-0000-0000-0000-000000000001","fields":{"kind":"treasure","key":"compass","at":"2030-01-07T13:00:00Z"}},
+  {"table":"finds","id":"a0000000-0000-0000-0000-000000000002","fields":{"kind":"keepsake","key":"bell","test_id":"b0000000-0000-0000-0000-000000000001","at":"2030-01-07T13:00:00Z"}}]') as r \gset
+select pg_temp.ok('notes and finds travel', jsonb_array_length(:'r'::jsonb->'rejected') = 0 and jsonb_array_length(:'r'::jsonb->'rows'->'notes') = 2 and jsonb_array_length(:'r'::jsonb->'rows'->'finds') = 2);
+select pg_temp.ok('a treasure is found once, whichever phone finds it', jsonb_array_length(pg_temp.sync(:A, 0, '[{"table":"finds","id":"a0000000-0000-0000-0000-000000000003","fields":{"kind":"treasure","key":"compass"}}]')->'rejected') = 1);
+select pg_temp.ok('and a wreck gives up one keepsake', jsonb_array_length(pg_temp.sync(:A, 0, '[{"table":"finds","id":"a0000000-0000-0000-0000-000000000004","fields":{"kind":"keepsake","key":"wheel","test_id":"b0000000-0000-0000-0000-000000000001"}}]')->'rejected') = 1);
+select pg_temp.ok('the same keepsake can come from another', jsonb_array_length(pg_temp.sync(:A, 0, '[{"table":"finds","id":"a0000000-0000-0000-0000-000000000005","fields":{"kind":"keepsake","key":"bell","test_id":"b0000000-0000-0000-0000-000000000002"}}]')->'rejected') = 0);
+select pg_temp.sync(:A, 0, '[{"table":"prizes","id":"70000000-0000-0000-0000-000000000001","fields":{"other":"A nap"}},{"table":"settings","id":"00000000-0000-0000-0000-000000000001","fields":{"pack":["Pens","Water"]}}]') as r \gset
+select pg_temp.ok('a mystery chest keeps both, and the packing list travels', jsonb_array_length(:'r'::jsonb->'rejected') = 0 and (select other from fathom.prizes where mark = 1) = 'A nap' and (select pack from fathom.settings where user_id = :A) = array['Pens', 'Water']);
+
 -- somebody else
+select pg_temp.ok('nor their notes or finds', pg_temp.sync(:B, 0)->'rows'->'notes' = '[]' and pg_temp.sync(:B, 0)->'rows'->'finds' = '[]');
 select pg_temp.ok('nor their saved breaks', pg_temp.sync(:B, 0)->'rows'->'air' = '[]');
 select pg_temp.ok('nor their rewards', pg_temp.sync(:B, 0)->'rows'->'prizes' = '[]' and pg_temp.sync(:B, 0)->'rows'->'rewards' = '[]');
 select pg_temp.ok('a second person sees none of it', pg_temp.sync(:B, 0)->'rows'->'blocks' = '[]');
