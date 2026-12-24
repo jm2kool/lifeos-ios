@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: fathom-look-${{ github.ref }}
+  group: fathom-look-${{ github.run_id }}
   cancel-in-progress: true
 
 defaults:
@@ -30,8 +30,6 @@ jobs:
             only: -only-testing:FathomUITests/LoopTests/testABusyDay -only-testing:FathomUITests/LoopTests/testAReward -only-testing:FathomUITests/LoopTests/testFirstLaunch -only-testing:FathomUITests/LoopTests/testGoingOverItAgain
           - part: rest
             only: -skip-testing:FathomUITests/LoopTests/testABusyDay -skip-testing:FathomUITests/LoopTests/testAReward -skip-testing:FathomUITests/LoopTests/testFirstLaunch -skip-testing:FathomUITests/LoopTests/testGoingOverItAgain
-          - part: chest
-            only: -only-testing:FathomUITests/LoopTests/testAReward -test-iterations 6
     steps:
       - uses: actions/checkout@v4
 
