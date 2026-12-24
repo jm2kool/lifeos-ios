@@ -60,10 +60,12 @@ If something came from Google Calendar, change it there as well, or the next cop
 | `sessions` | What was really focused on, written by the app. `planned_minutes` 0 means a dive with no limit. `test_id` means a past paper for that test, with `score` and `out_of` once it's marked. Read only | |
 | `calendar_events` | Your copy of Google Calendar, apart from study. Grey in the app, and can't be started | `external_id`, `title`, `start_at`, `end_at`, `all_day` |
 | `requests` | What they asked you for in the app. `wish` is `move_meal`, `move_study`, `decide` or `plan_revision`; `item_ids` are the blocks or events it's about, or the chapters for `plan_revision` | Use `answer()` |
-| `settings` | One row: timezone, meals (`meals` every day, `meal_days` for single days; use `set_meal()`), day range, `focus_minutes` (length of a new block), `dive_minutes` (the length they last chose, 0 is no limit) | |
+| `settings` | One row: timezone, meals (`meals` every day, `meal_days` for single days; use `set_meal()`), day range, `focus_minutes` (length of a new block), `dive_minutes` (the length they last chose), `pack` (what goes in the bag for a test; null is the usual list) | |
 | `rewards` | What focusing can win them, by `size`: `nice`, `great`, `intense`, `super_intense`. Rows with an `idea` replace one that comes with the app | `title`, `size` |
-| `prizes` | What they've won, one per two hours of focus (`mark`). `used_at` null means it's still waiting. Read only | |
+| `prizes` | What they've won, one per two hours of focus (`mark`). `used_at` null means it's still waiting. `other` is the second thing in a mystery chest until they pick one. Read only | |
 | `air` | Breaks they've saved. `minutes` in from a dive, or below zero for a break taken since; the sum is what's in the tank. Read only | |
+| `notes` | Lines they wrote to themselves: `kind` is `thought` (parked mid-dive) or `bottle` (left on landing, for the next dive on that subject). `seen_at` null means it's still waiting. Read only | |
+| `finds` | What's aboard the sub: `kind` is `treasure`, `keepsake` (one per test's wreck) or `party` (the last-test party has been). Read only | |
 | `widget_keys` | A hash of the widget's key. Leave it alone | |
 
 Views to read: `agenda` (the plan, in words and local time; `chapter` is every chapter, with commas, or null if nobody has said), `session_log` (how each session went), `progress` (one line),
@@ -243,12 +245,33 @@ fit. `Widget/preview/art.sh` redraws the pictures in `Widget/art` from the app's
 - **Dive** asks how deep (`LengthScreen`). The water over the sub is the dive: slide it up for longer, over the top for no limit.
   Lengths and levels are in `Core/Length.swift`, the surface is `Art/Swell.swift`. The water that asks how hard a chapter was is `Art/Tide.swift`; up is
   deeper in both.
-- **Holding Dive** goes straight down with no limit. The line lets go and the deep lights up (`Art/Glow.swift`).
+- **No limit** can't be tapped. Three clamps hold the line, and Dive has to be held while they open (`DiveButton`); let go early and they shut. Links, Shortcuts and VoiceOver start it directly.
 - When not diving, the sea can be played with (`SeaTouch`): drag or throw the sub, point the lamp with a finger, touch whoever swims past, tip the phone.
   Pulling the sub down to the dock also asks how deep. Playing never starts a dive by itself.
 - The water follows the clock (`Core/Daylight.swift`): dawn, day, dusk, moonlight, and plankton that glows late at night wherever something moves.
 - The three newest strays you won over trail behind the sub in their hats (`World.keep`). Touch one and it turns a somersault.
 - Settings → Ocean sound, off to begin with. `Core/Drone.swift` makes it up live and `App/Hum.swift` plays it, darker and quieter the deeper you are.
+
+## No limit
+
+It should feel like something you decide to do, and be worth it all the way down, not only at the start. It's never remembered as the usual length.
+
+- You fall faster the longer you stay (`Rules.fall`): half as fast again after 30 minutes, twice as fast after an hour. It's saved in `bonus_m`.
+- A light grows above the sub (`Core/Light.swift`, `Art/LightArt.swift`): a spark at 20 minutes, then a glow, a halo, a crown, and a midnight sun at 3 hours.
+  It's worked out from the session's id and length, so nothing is stored. They're kept in the logbook.
+- When chests come doesn't change. That's by hours of focus alone, so it stays fair.
+
+## The rest of the sea
+
+- **Aboard**: tap the sub when nothing's going on. Furniture turns up by depth, treasures have to be found, keepsakes come from wrecks (`Core/Things.swift`, `Art/ThingArt.swift`). None of it can be bought.
+- **Notes**: swipe up mid-dive to park a thought; it waits on landing. A bottle left on landing floats up on the next dive on that subject (`Screens/Notes.swift`).
+- **Landmarks** (`Core/Landmarks.swift`) are said as you pass them. Only facts that are certain, and "about" where they're rounded.
+- **Wrecks** (`Core/Wreck.swift`): every test that's over can be explored once for a keepsake, whatever the score. After the last test there's a party, once.
+- **The reef** (`Core/Reef.swift`): in Plan → Chapters, each chapter is a coral that glows when it was gone over lately and dims, but never dies, as it's forgotten.
+- **Captain's log** (`Core/CaptainsLog.swift`): one line a day, always the same for the same day, and never cross about an empty one.
+- **Night before** (`Core/Eve.swift`): from five in the evening before a test the first screen is only the hard chapters, the bag and a bedtime.
+- **Year in the deep** (`Core/Year.swift`): from the logbook, after three dives.
+- **Mystery chests**: some chests hold a choice of two, decided by the chest's number. When they come stays the same.
 
 ## Links
 
