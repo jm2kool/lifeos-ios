@@ -42,12 +42,15 @@ function iiEmblem(){const k='ii'+(++IIN),g=`url(#${k})`;return `<svg viewBox="0 
 <g transform="translate(100 98) scale(.86)" fill="${g}"><path d="${CROWN}"/><circle cx="-40" cy="-18" r="4"/><circle cx="0" cy="-29" r="4.6"/><circle cx="40" cy="-18" r="4"/><rect x="-34" y="22" width="68" height="4.5" rx="2"/></g></svg>`}
 const iiCrownI=()=>`<svg class="ii-cr" viewBox="-46 -36 92 66" role="img" aria-label="${CLUB}"><path fill="currentColor" d="${CROWN}"/><rect fill="currentColor" x="-34" y="21" width="68" height="6"/></svg>`;
 function iiSince(){const a=loy().att[INNER_N-1],d=a&&toDate(a.attendedAt);return (d||new Date()).toLocaleDateString('en-IN',{month:'short',year:'numeric'}).toUpperCase()}
-const iiRings=Array.from({length:15},(_,i)=>`<circle cx="318" cy="100" r="${26+i*17}"/>`).join('');
-function iiCard(name,since,n){return `<div class="iic"><div class="iic-f"><svg class="iic-gu" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="#E9C98C" stroke-width=".5">${iiRings}</g></svg><div class="iic-wm">${iiEmblem()}</div>
-<div class="iic-t"><span>INNER CIRCLE</span>${iiCrownI()}</div>
+/* the card is set like a black-tie invitation: a stepped double frame and a fine sunburst behind the crown */
+const iiStep=(m,k)=>{const a=m,b=m+k,W=320,H=200;return `M${b} ${a}H${W-b}V${b}H${W-a}V${H-b}H${W-b}V${H-a}H${b}V${H-b}H${a}V${b}H${b}Z`};
+const iiFrame=`<path d="${iiStep(8,8)}"/><path d="${iiStep(11.5,8)}" opacity=".45"/>`;
+const iiRays=Array.from({length:48},(_,i)=>{const t=i*Math.PI/24,r=i%2?25:i%4?31:37,c=Math.cos(t),n=Math.sin(t);return `<path d="M${(160+c*18).toFixed(1)} ${(44+n*18).toFixed(1)}L${(160+c*r).toFixed(1)} ${(44+n*r).toFixed(1)}"/>`}).join('');
+const iiArt=x=>`<svg class="iic-gu" viewBox="0 0 320 200" aria-hidden="true"><g fill="none" stroke="#C9A35B" stroke-width=".7">${iiFrame}${x}</g></svg>`;
+function iiCard(name,since,n){return `<div class="iic"><div class="iic-f">${iiArt(iiRays)}<div class="iic-t">${iiCrownI()}</div>
 <div class="iic-c"><div class="iic-m">${CLUB}</div><p>There is always a chair with your name on it.</p></div>
-<div class="iic-b"><span class="nm"><i>HELD BY</i><b>${esc(name)}</b></span><span><i>EVENINGS</i>${n}</span><span><i>SINCE</i>${esc(since)}</span></div><div class="iic-sw"></div></div></div>`}
-const iiBack=()=>`<div class="iic iic-k"><div class="iic-f"><div class="iic-t"><span>YOUR PRIVILEGES</span>${iiCrownI()}</div>${iiPerks()}</div></div>`;
+<div class="iic-b"><span><i>SINCE</i>${esc(since)}</span><span class="nm"><i>HELD BY</i><b style="font-size:${Math.max(3.2,Math.min(4.8,46/String(name).length)).toFixed(2)}cqw">${esc(name)}</b></span><span><i>EVENINGS</i>${n}</span></div><div class="iic-sw"></div></div></div>`}
+const iiBack=()=>`<div class="iic iic-k"><div class="iic-f">${iiArt('')}<div class="iic-t"><span>YOUR PRIVILEGES</span></div>${iiPerks()}</div></div>`;
 const PERKS=[['One in every four','Every four evenings, one is on the house.'],['By invitation only','Evenings kept for this circle alone.'],['First to the table','Apply before an evening opens to everyone.']];
 const iiPerks=()=>`<div class="iip">${PERKS.map((p,i)=>`<div><em>${ROMAN[i]}</em><p><b>${p[0]}</b>${p[1]}</p></div>`).join('')}</div>`;
 /* Account tab, above the Circle Card */
@@ -157,15 +160,20 @@ function iiPill(e){const f=FREE()?' · Free':'';return iiWait(e)?`<span class="p
 function iiDock(e){if(iiWait(e))return `<button class="btn" disabled>Opens ${esc(iiWhen(e.earlyUntil))}</button><div class="nexttime">${CLUB.toLowerCase()} members are choosing their seats first.</div>`;
  if(e.inner)return `<button class="btn" onclick="applyClick()">Accept your invitation</button>`;
  if(iiEarly(e)&&isInner())return `<button class="btn" onclick="applyClick()">Apply before everyone else</button>`;return ''}
-function iiSealed(e,i){const g=`go('event','${esc(e.id)}')`;return `<div class="card iiz" role="link" tabindex="0" style="animation-delay:${i*.12}s" onclick="${g}" onkeydown="if(event.key==='Enter'){${g}}"><div class="iiz-e">${iiEmblem()}</div><div class="iiz-t"><small>${CLUB.toUpperCase()}</small><h3>By invitation only</h3><p>An evening kept for a smaller table.</p></div></div>`}
+/* one crowned card on Events stands for every invitation-only evening; what is behind it depends on who opens it */
+const iiKept=()=>EVS().filter(e=>e.inner&&!isPast(e));
+const iiDoor=i=>`<div class="card iiz" role="link" tabindex="0" style="animation-delay:${i*.12}s" onclick="go('door')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();go('door')}"><div class="iiz-e">${iiEmblem()}</div><div class="iiz-t"><small>${CLUB.toUpperCase()}</small><h3>By invitation only</h3><p>An evening kept for a smaller table.</p></div></div>`;
+function doorView(){if(!S.loaded||!S.authReady||(S.user&&!S.myLoaded))return loading();const L=iiKept().filter(iiFree);
+ if(!L.length&&!isInner()&&!isAdmin())return iiSealedPage();
+ return `<div class="iizp iidr"><div class="iiz-e">${iiEmblem()}</div><small>${CLUB.toUpperCase()}</small><h1>By invitation only</h1><p>${L.length?(L.length===1?'One evening is':`${WORD[L.length]||L.length} evenings are`)+' being kept for you.':'Nothing behind this door just yet. The next one will be waiting here.'}</p><div class="iidr-l">${L.map(evCard).join('')}</div>${L.length?'':`<button class="lbtn ghost" onclick="go('home')">See active events</button>`}</div>`}
 function iiSealedPage(){const n=S.user?Math.min(INNER_N,loy().att.length):0,left=INNER_N-n;return `<div class="iizp"><div class="iiz-e">${iiEmblem()}</div><small>${CLUB.toUpperCase()}</small><h1>By invitation only</h1><p>This evening is kept for guests who have been to six. ${S.user?(n?`You have ${n} stamp${n===1?'':'s'}. ${WORD[left]} more and this door opens.`:'Your first stamp starts the count.'):'If that is you, sign in.'}</p>
- <div class="sfx-prog">${Array.from({length:INNER_N},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}</div>${S.user||!S.authReady?'':`<button class="lbtn" onclick="login({v:'event',id:S.id})">Sign in</button>`}<button class="lbtn ghost" onclick="go('home')">See active events</button></div>`}
+ <div class="sfx-prog">${Array.from({length:INNER_N},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}</div>${S.user||!S.authReady?'':`<button class="lbtn" onclick="login({v:S.view,id:S.id})">Sign in</button>`}<button class="lbtn ghost" onclick="go('home')">See active events</button></div>`}
 /* an early window that closes while the page is open updates by itself */
 let iiKey='';setInterval(()=>{const k=EVS().filter(iiEarly).map(e=>e.id).join();if(k!==iiKey){iiKey=k;refresh()}},30000);
 
 /* ---------- admin: event options, member badge ---------- */
 const iiLocal=ms=>{if(!ms)return '';const d=new Date(ms);return new Date(ms-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)};
-const iiEditor=d=>`<label class="lab">${CLUB}</label><div class="fld soonfld"><label><input type="checkbox" ${d.inner?'checked':''} onchange="D().inner=this.checked"> <span><b>Invitation only</b><small>Only guests with six stamps can open it and apply. Everyone else sees a sealed card without its name, date or poster.</small></span></label></div>
+const iiEditor=d=>`<label class="lab">${CLUB}</label><div class="fld soonfld"><label><input type="checkbox" ${d.inner?'checked':''} onchange="D().inner=this.checked"> <span><b>Invitation only</b><small>Only guests with six stamps can open it and apply. It waits behind the “By invitation only” card on Events. Everyone else finds that door sealed, with no name, date or poster.</small></span></label></div>
  <label class="lab">Early access until (optional)</label><input class="note-in" type="datetime-local" value="${iiLocal(Number(d.earlyUntil)||0)}" oninput="D().earlyUntil=this.value?new Date(this.value).getTime():0"><p style="font-size:12px;opacity:.65;margin-top:6px">Members can apply straight away. Everyone else can look, and apply from this time.</p>`;
 const iiTags=e=>(e.inner?'<span class="st off">Invitation only</span>':'')+(iiEarly(e)?`<span class="st off">Members first until ${esc(iiWhen(e.earlyUntil,1))}</span>`:'');
 const iiCount=uid=>S.allApps.filter(x=>x.uid===uid&&x.attended&&!isFreeApp(x)).length+ownStamps(uid).length;
@@ -202,6 +210,7 @@ async function aniRun(L){if(S.ani||S.fx)return;S.ani=1;if(L.length>1){const b=do
 
 /* ---------- ?inner=… : made-up guest, nothing is saved ---------- */
 const iiDemoEv=()=>IPREV?[{...STARTER,id:'demo-invite',tag:'By invitation',title:'The Thirteenth Chair',head:'The Thirteenth Chair',sub:'One table. Twelve guests. One seat kept back.',date:'Date shared with guests',short:'Date with your invitation',poster:'',acc:'#6b4a1e',inner:true,order:-2},
+  {...STARTER,id:'demo-invite2',tag:'By invitation',title:'After the Last Course',head:'After the Last Course',sub:'The part of the night nobody posts about.',date:'Date shared with guests',short:'Date with your invitation',poster:'',acc:'#4a2030',inner:true,order:-2},
  {...STARTER,id:'demo-early',tag:'Early access',title:'First Light Supper',head:'First Light Supper',sub:'Dinner that ends at dawn.',date:'Date to be announced',short:'Soon',poster:'',acc:'#1f4d5a',earlyUntil:Date.now()+3*864e5,order:-1}]:[];
 function innerDemo(){const T=[['Graze & Bluff','31 OCT 2026','#8E2733'],['Supper & Vinyl','7 NOV 2026','#1f4d5a'],['The Blind Pour','14 NOV 2026','#4b2a63'],['Garden Party','28 NOV 2026','#2f5a34'],['Monsoon Table','5 DEC 2026','#28486e'],['Candlelight','19 DEC 2026','#9a5a1c']];
  S.user={uid:'preview',email:'',name:'Aarav Khanna',photo:'',verified:false};S.myApps=T.slice(0,IPREV==='guest'?2:6).map(([t,d,acc],i)=>({id:'pv'+i,eventId:'pv'+i,eventTitle:t,status:'approved',attended:true,attendedAt:new Date(2026,9,31+i*8),createdAt:new Date(2026,9,20+i*8),stamp:{t,d,acc}}));
