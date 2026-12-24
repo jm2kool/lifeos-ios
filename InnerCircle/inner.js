@@ -1,5 +1,5 @@
 /* =====================================================================
-   THE INNER INNER CIRCLE — six stamps open it.
+   INNER CIRCLE RESERVE — six stamps open it.
    Membership = 6 attended evenings on the guest's own applications (only admins can mark those), so nothing extra is stored.
    users/{uid}.stampsSeen has 'inner:1'   once the welcome moment has been watched; the glow starts then
    events/{id}.inner                      true = only members can open and apply
@@ -9,7 +9,7 @@
    Look at it without signing in: ?inner=preview (the welcome) · ?inner=opening (a member's opening) · ?inner=guest (not a member)
    ===================================================================== */
 /* the club's name: change it here and it changes everywhere */
-const CLUB='Inner Inner Circle';
+const CLUB='Inner Circle Reserve';
 document.documentElement.style.setProperty('--club','"'+CLUB.toUpperCase()+'"');
 const INNER_N=6,INNER_M=4,INNER_KEY='ic_inner',INNER_SEEN='inner:1';
 const IPREV=(p=>['preview','opening','guest'].includes(p)?p:'')(new URLSearchParams(location.search).get('inner'));
@@ -48,6 +48,8 @@ function iiCard(name,since,n){return `<div class="iic"><div class="iic-f"><svg c
 <div class="iic-c"><div class="iic-m">${CLUB}</div><p>There is always a chair with your name on it.</p></div>
 <div class="iic-b"><span class="nm"><i>HELD BY</i><b style="font-size:${Math.max(3.3,Math.min(5,50/String(name).length)).toFixed(2)}cqw">${esc(name)}</b></span><span><i>EVENINGS</i>${n}</span><span><i>SINCE</i>${esc(since)}</span></div><div class="iic-sw"></div></div></div>`}
 const iiBack=()=>`<div class="iic iic-k"><div class="iic-f"><div class="iic-t"><span>YOUR PRIVILEGES</span>${iiCrownI()}</div>${iiPerks()}</div></div>`;
+/* the printed ticket always fits the screen, however long the event's details are */
+function tktFit(){const p=$('.printer');if(!p)return;const fit=()=>{const d=p.parentNode;if(d)d.style.setProperty('--k',Math.min(1,(d.clientHeight-56)/p.offsetHeight).toFixed(3))};fit();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit)}
 const PERKS=[['One in every four','Every four evenings, one is on the house.'],['By invitation only','Evenings kept for this circle alone.'],['First to the table','Apply before an evening opens to everyone.']];
 const iiPerks=()=>`<div class="iip">${PERKS.map((p,i)=>`<div><em>${ROMAN[i]}</em><p><b>${p[0]}</b>${p[1]}</p></div>`).join('')}</div>`;
 /* Account tab, above the Circle Card */
@@ -108,7 +110,7 @@ function innerFx(replay,demo){
  ${six.map(a=>`<div class="iix-s">${stampSVG(stampOf(a))}</div>`).join('')}<div class="iix-em">${iiEmblem()}</div><i class="iix-w"></i><i class="iix-w"></i><div class="iix-fl"></div></div>
  <p class="iix-l">Six evenings.</p><p class="iix-l">There is a circle within the circle.</p><p class="iix-l">And you are in it.</p>
  <div class="iix-end"><div class="iix-c3"><div class="iix-c"><div class="iix-ff">${iiCard(S.user&&S.user.name||'Member',iiSince(),Math.max(INNER_N,loy().att.length))}</div><div class="iix-bk">${iiEmblem()}</div></div></div>
- <div class="iix-x"><small>WELCOME TO THE</small><h2>${CLUB}</h2></div>${iiPerks()}<div class="iix-x"><button class="lbtn" data-a="go">Enter</button></div></div><div class="iix-sk">TAP TO SKIP</div>`;
+ <div class="iix-x"><small>WELCOME TO</small><h2>${CLUB}</h2></div>${iiPerks()}<div class="iix-x"><button class="lbtn" data-a="go">Enter</button></div></div><div class="iix-sk">TAP TO SKIP</div>`;
  document.body.appendChild(el);
  const q=s=>el.querySelector(s),Q=s=>[...el.querySelectorAll(s)],runs=[],T=[];
  const A=(n,k,o)=>{if(!n||!n.animate)return;try{runs.push(n.animate(k,Object.assign({fill:'both'},o)))}catch(err){console.warn('inner animation',err)}};
@@ -154,7 +156,7 @@ const iiShut=e=>iiLocked(e)||iiWait(e);
 const iiWhen=(ms,short)=>new Date(ms).toLocaleString('en-IN',short?{day:'numeric',month:'short'}:{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
 const iiCls=e=>e.inner||(iiEarly(e)&&isInner())?' iig':'';
 function iiPill(e){const f=FREE()?' · Free':'';return iiWait(e)?`<span class="pill soon">Opens ${esc(iiWhen(e.earlyUntil,1))}</span>`:e.inner?`<span class="pill iipl">You’re invited${f}</span>`:iiEarly(e)&&isInner()?`<span class="pill iipl">Early access${f}</span>`:''}
-function iiDock(e){if(iiWait(e))return `<button class="btn" disabled>Opens ${esc(iiWhen(e.earlyUntil))}</button><div class="nexttime">${CLUB.toLowerCase()} members are choosing their seats first.</div>`;
+function iiDock(e){if(iiWait(e))return `<button class="btn" disabled>Opens ${esc(iiWhen(e.earlyUntil))}</button><div class="nexttime">${CLUB} members are choosing their seats first.</div>`;
  if(e.inner)return `<button class="btn" onclick="applyClick()">Accept your invitation</button>`;
  if(iiEarly(e)&&isInner())return `<button class="btn" onclick="applyClick()">Apply before everyone else</button>`;return ''}
 /* one crowned card on Events stands for every invitation-only evening; what is behind it depends on who opens it */
