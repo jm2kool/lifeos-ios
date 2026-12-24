@@ -1,0 +1,176 @@
+/* =====================================================================
+   THE INNER INNER CIRCLE — six stamps open it.
+   Membership = 6 attended evenings on the guest's own applications (only admins can mark those), so nothing extra is stored.
+   users/{uid}.stampsSeen has 'inner:1'   once the welcome moment has been watched; the glow starts then
+   events/{id}.inner                      true = only members can open and apply
+   events/{id}.earlyUntil                 ms; until then only members can apply, everyone else sees when it opens
+   appAdmin/stamps_{uid}                  {list,claims} stamps an admin gave themselves (guests can't read or write this)
+   Card: 6 evenings then a free one; for members, every 4 evenings then a free one.
+   Look at it without signing in: ?inner=preview (the welcome) · ?inner=opening (a member's opening) · ?inner=guest (not a member)
+   ===================================================================== */
+const INNER_N=6,INNER_M=4,INNER_KEY='ic_inner',INNER_SEEN='inner:1';
+const IPREV=(p=>['preview','opening','guest'].includes(p)?p:'')(new URLSearchParams(location.search).get('inner'));
+const INTRO_HTML=(i=>{const c=i.cloneNode(true);c.classList.remove('ii');return c.outerHTML})(document.getElementById('intro'));
+const iiCalm=()=>!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+const iiLS=v=>{try{if(v===undefined)return localStorage.getItem(INNER_KEY)||'';v?localStorage.setItem(INNER_KEY,v):localStorage.removeItem(INNER_KEY)}catch(_){}return ''};
+if(IPREV)try{localStorage.removeItem('ic_seen_preview')}catch(_){}
+
+/* ---------- membership ---------- */
+const freeCost=k=>k>0?INNER_N+(k-1)*INNER_M:0;            /* stamps used up by k free evenings */
+const ownDoc=uid=>(S.meta||{})['stamps_'+uid]||{};
+const ownStamps=uid=>(ownDoc(uid).list||[]).map(x=>({id:x.id,eventId:x.ev||'',eventTitle:x.t,uid,status:'approved',attended:true,attendedAt:new Date(x.at),stamp:{t:x.t,d:x.d,acc:x.acc}}));
+const innerReady=()=>S.myLoaded&&S.profileReady&&(!isAdmin()||S.metaOk||S.rulesOld);
+const isInner=()=>!!S.user&&(innerReady()?loy().att.length>=INNER_N:iiLS()===S.user.uid);
+const iiSeal=()=>loy().used?'V':'VII';
+/* the glow: on once the welcome has been watched. Remembered on the phone so the next opening knows straight away */
+function syncInner(){if(!S.authReady||(S.user&&!innerReady()))return;const on=isInner()&&seenSet().has(INNER_SEEN);
+ document.documentElement.classList.toggle('inner',on);if(!IPREV)iiLS(on?S.user.uid:null)}
+function unseeInner(){const p=S.profile;if(p&&p.stampsSeen)p.stampsSeen=p.stampsSeen.filter(x=>x!==INNER_SEEN);
+ try{const k='ic_seen_'+S.user.uid;localStorage.setItem(k,JSON.stringify(JSON.parse(localStorage.getItem(k)||'[]').filter(x=>x!==INNER_SEEN)))}catch(_){}
+ if(db&&!IPREV)db.collection('users').doc(S.user.uid).set({stampsSeen:firebase.firestore.FieldValue.arrayRemove(INNER_SEEN)},{merge:true}).catch(()=>{})}
+
+/* ---------- artwork ---------- */
+let IIN=0;
+const iiGold=id=>`<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF3D2"/><stop offset=".35" stop-color="#E9C98C"/><stop offset=".62" stop-color="#A97842"/><stop offset=".82" stop-color="#F3DDB2"/><stop offset="1" stop-color="#B98A4E"/></linearGradient>`;
+const CROWN='M-34 17 L-40 -14 L-20 2 L0 -24 L20 2 L40 -14 L34 17Z';
+function iiEmblem(){const k='ii'+(++IIN),g=`url(#${k})`;return `<svg viewBox="0 0 200 200" aria-hidden="true"><defs>${iiGold(k)}</defs>
+<circle cx="100" cy="100" r="97" fill="none" stroke="${g}" stroke-width="1.6"/><g class="r1">${segRing(100,86,9,8,8,g,1)}</g><circle cx="100" cy="100" r="76" fill="none" stroke="${g}" stroke-width=".8" stroke-opacity=".7"/>
+<g class="r2">${segRing(100,63,6,8,9,g,.95)}</g><circle cx="100" cy="100" r="55.5" fill="none" stroke="${g}" stroke-width=".8" stroke-opacity=".7"/>
+<g transform="translate(100 98) scale(.86)" fill="${g}"><path d="${CROWN}"/><circle cx="-40" cy="-18" r="4"/><circle cx="0" cy="-29" r="4.6"/><circle cx="40" cy="-18" r="4"/><rect x="-34" y="22" width="68" height="4.5" rx="2"/></g></svg>`}
+const iiCrownI=()=>`<svg class="ii-cr" viewBox="-46 -36 92 66" role="img" aria-label="Inner Inner Circle"><path fill="currentColor" d="${CROWN}"/><rect fill="currentColor" x="-34" y="21" width="68" height="6"/></svg>`;
+function iiSince(){const a=loy().att[INNER_N-1],d=a&&toDate(a.attendedAt);return (d||new Date()).toLocaleDateString('en-IN',{month:'short',year:'numeric'}).toUpperCase()}
+function iiCard(name,since){return `<div class="iic"><div class="iic-f"><div class="iic-wm">${iiEmblem()}</div><div class="iic-t"><span>INNER CIRCLE</span>${iiCrownI()}</div>
+<div class="iic-m">Inner Inner Circle</div><div class="iic-b"><b>${esc(name)}</b><span><i>SINCE</i>${esc(since)}</span></div><div class="iic-sw"></div></div></div>`}
+const PERKS=[['One in every four','For every four evenings you attend, one is on the house.'],['By invitation only','Evenings kept for this circle, and no one else.'],['First to the table','Apply to new evenings before they open to everyone.']];
+const iiPerks=()=>`<div class="iip">${PERKS.map((p,i)=>`<div><em>${ROMAN[i]}</em><p><b>${p[0]}</b>${p[1]}</p></div>`).join('')}</div>`;
+/* Account tab, above the Circle Card */
+function iiMember(){if(!isInner()||!seenSet().has(INNER_SEEN))return '';
+ return `<div class="iim"><button class="iim-c" onclick="iiReplay()" aria-label="Watch your welcome again">${iiCard(S.user.name||'Member',iiSince())}</button>${iiPerks()}<button class="iim-r" onclick="iiReplay()">Relive the moment</button></div>`}
+function iiReplay(){if(S.fx)return;S.fx={inner:1};try{innerFx(true)}catch(err){iiFail(err)}}
+
+/* ---------- gold dust (canvas) ---------- */
+function iiDust(c,n){const x=c.getContext('2d');if(!x||iiCalm())return {burst(){},stop(){}};
+ const k=Math.min(2,devicePixelRatio||1),sp=document.createElement('canvas');sp.width=sp.height=32;const s=sp.getContext('2d'),g=s.createRadialGradient(16,16,0,16,16,16);
+ g.addColorStop(0,'rgba(255,246,220,1)');g.addColorStop(.25,'rgba(240,208,146,.75)');g.addColorStop(1,'rgba(200,150,80,0)');s.fillStyle=g;s.fillRect(0,0,32,32);
+ let W=0,H=0,on=true,last=0;const R=Math.random,fit=()=>{W=c.clientWidth;H=c.clientHeight;c.width=W*k;c.height=H*k};fit();
+ const P=Array.from({length:n},()=>({x:R()*W,y:R()*H,vx:(R()-.5)*8,vy:-4-R()*12,r:.8+R()*2,p:R()*6.3,l:Infinity}));
+ const fr=t=>{if(!on||!c.isConnected)return;const d=Math.min(.05,(t-last)/1000||0);last=t;if(c.clientWidth!==W||c.clientHeight!==H)fit();
+  x.setTransform(k,0,0,k,0,0);x.clearRect(0,0,W,H);x.globalCompositeOperation='lighter';
+  for(let i=P.length;i--;){const p=P[i];p.x+=p.vx*d;p.y+=p.vy*d;
+   if(p.l===Infinity){if(p.y<-8){p.y=H+8;p.x=R()*W}}else{p.l-=d;p.vx*=1-1.5*d;p.vy=p.vy*(1-1.5*d)+16*d;if(p.l<=0){P.splice(i,1);continue}}
+   x.globalAlpha=(.35+.4*Math.sin(t/700+p.p))*(p.l===Infinity?.8:Math.min(1,p.l))+.05;const z=p.r*(p.l===Infinity?3:4);x.drawImage(sp,p.x-z,p.y-z,z*2,z*2)}
+  requestAnimationFrame(fr)};requestAnimationFrame(fr);
+ return {burst(cx,cy){for(let i=0;i<130;i++){const a=R()*6.283,v=60+R()*420;P.push({x:cx,y:cy,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:.7+R()*1.9,p:R()*6.3,l:1.4+R()*2.4})}},stop(){on=false}}}
+
+/* ---------- a member's opening: the usual one, on black and gold, with light running round the ring ---------- */
+function iiIntro(){const s=document.querySelector('#intro.ii .sc1');if(!s||s.querySelector('canvas'))return;const c=document.createElement('canvas');c.className='ii-dust';s.prepend(c);iiDust(c,46)}
+iiIntro();
+
+/* ---------- the welcome: six stamps gather, become one circle within the circle, and turn into a black card ---------- */
+function iiFail(err){console.error('inner circle',err);document.querySelectorAll('.iix').forEach(n=>n.remove());S.fx=null}
+function innerCheck(){if(!innerReady()||!isInner()||seenSet().has(INNER_SEEN))return;S.fx={inner:1};try{innerFx(false)}catch(err){iiFail(err)}}
+function innerFx(replay,demo){
+ const six=(demo||loy().att).slice(0,INNER_N),el=document.createElement('div');el.className='iix';el.setAttribute('role','dialog');el.setAttribute('aria-label','Welcome to the Inner Inner Circle');
+ el.innerHTML=`<div class="iix-bg"></div><canvas></canvas><div class="iix-st"><div class="iix-halo"></div><svg class="iix-rg" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="99" fill="none" stroke="#E6CF9F" stroke-width=".7" pathLength="1" stroke-dasharray="1 1.1"/></svg>
+ ${six.map(a=>`<div class="iix-s">${stampSVG(stampOf(a))}</div>`).join('')}<div class="iix-em">${iiEmblem()}</div><i class="iix-w"></i><i class="iix-w"></i><div class="iix-fl"></div></div>
+ <p class="iix-l">Six evenings.</p><p class="iix-l">There is a circle within the circle.</p><p class="iix-l">And you are in it.</p>
+ <div class="iix-end"><div class="iix-c3"><div class="iix-c"><div class="iix-ff">${iiCard(S.user&&S.user.name||'Member',iiSince())}</div><div class="iix-bk">${iiEmblem()}</div></div></div>
+ <div class="iix-x"><small>WELCOME TO THE</small><h2>Inner Inner Circle</h2></div>${iiPerks()}<div class="iix-x"><button class="lbtn" data-a="go">Enter</button></div></div><div class="iix-sk">TAP TO SKIP</div>`;
+ document.body.appendChild(el);
+ const q=s=>el.querySelector(s),Q=s=>[...el.querySelectorAll(s)],runs=[],T=[];
+ const A=(n,k,o)=>{if(!n||!n.animate)return;try{runs.push(n.animate(k,Object.assign({fill:'both'},o)))}catch(err){console.warn('inner animation',err)}};
+ const soft='cubic-bezier(.22,.7,.2,1)',glide='cubic-bezier(.6,0,.18,1)',st=q('.iix-st'),R=st.clientWidth/2,dust=iiDust(q('canvas'),44);
+ const HIT=4700,CARD=6900,END=8500,at=(t,f)=>T.push(setTimeout(f,t));
+ A(el,[{opacity:0},{opacity:1}],{duration:900});
+ A(q('.iix-rg circle'),[{strokeDashoffset:1,opacity:0},{opacity:1,offset:.1},{strokeDashoffset:0,opacity:1}],{delay:500,duration:2000,easing:glide});
+ A(q('.iix-rg'),[{transform:'scale(1)',opacity:1},{transform:'scale(.1)',opacity:0}],{delay:3500,duration:1200,easing:'cubic-bezier(.6,0,.9,.4)'});
+ /* the stamps take their places, drift round, then spiral into the middle */
+ Q('.iix-s').forEach((n,i)=>{const a=i*60,f=(r,d,s)=>`rotate(${r}deg) translateY(${-d}px) rotate(${-r}deg) scale(${s})`,t0=600+i*220,D=HIT-t0,o=t=>(t-t0)/D;
+  A(n,[{offset:0,opacity:0,transform:f(a-30,R*1.35,.7),easing:soft},{offset:Math.min(.5,900/D),opacity:1,transform:f(a+12,R,1),easing:'cubic-bezier(.4,0,.7,.6)'},{offset:o(3300),opacity:1,transform:f(a+70,R*1.03,1),easing:'cubic-bezier(.6,0,.9,.45)'},{offset:.97,opacity:1,transform:f(a+500,R*.05,.22)},{offset:1,opacity:0,transform:f(a+520,0,.1)}],{delay:t0,duration:D})});
+ A(q('.iix-halo'),[{opacity:.15,transform:'scale(.6)'},{opacity:.4,transform:'scale(.9)',offset:.45},{opacity:1,transform:'scale(1.25)',offset:.56},{opacity:.75,transform:'scale(1.1)'}],{delay:600,duration:9000});
+ /* the flash, and the circle within the circle */
+ A(q('.iix-fl'),[{opacity:0,transform:'scale(.1)'},{opacity:1,transform:'scale(1)',offset:.22},{opacity:0,transform:'scale(1.9)'}],{delay:HIT-180,duration:1300,easing:'ease-out'});
+ Q('.iix-w').forEach((n,i)=>A(n,[{opacity:.9,transform:'scale(.1)'},{opacity:0,transform:'scale(2.7)'}],{delay:HIT+i*220,duration:1900,easing:'cubic-bezier(.1,.6,.3,1)',fill:'forwards'}));
+ A(q('.iix-em'),[{opacity:0,transform:'scale(.12)',easing:soft},{opacity:1,transform:'scale(1)',offset:.52},{opacity:1,transform:'scale(1.03)',offset:.8,easing:glide},{opacity:0,transform:'scale(.3)'}],{delay:HIT,duration:CARD-HIT+500});
+ A(q('.iix-em .r1'),[{transform:'rotate(-200deg)'},{transform:'rotate(0)'}],{delay:HIT,duration:2000,easing:soft});A(q('.iix-em .r2'),[{transform:'rotate(260deg)'},{transform:'rotate(0)'}],{delay:HIT,duration:2000,easing:soft});
+ [[700,1900],[2700,1900],[HIT+500,1700]].forEach(([d,t],i)=>A(Q('.iix-l')[i],[{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none',offset:.3},{opacity:1,transform:'none',offset:.75},{opacity:0,transform:'translateY(-6px)'}],{delay:d,duration:t}));
+ /* the card */
+ A(q('.iix-c3'),[{opacity:0,transform:'translateY(46vh) scale(.7)'},{opacity:1,offset:.25},{opacity:1,transform:'none'}],{delay:CARD,duration:1700,easing:soft});
+ A(q('.iix-c'),[{transform:'rotateX(28deg) rotateY(-540deg)'},{transform:'rotateX(0deg) rotateY(0deg)'}],{delay:CARD,duration:2100,easing:'cubic-bezier(.2,.65,.2,1)'});
+ A(q('.iix-end .iic-sw'),[{transform:'translateX(-160%) skewX(-18deg)'},{transform:'translateX(420%) skewX(-18deg)'}],{delay:CARD+1700,duration:1500,easing:glide});
+ [...Q('.iix-x').slice(0,1),...Q('.iix-end .iip>div'),Q('.iix-x')[1]].forEach((n,i)=>A(n,[{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{delay:END+i*170,duration:1000,easing:soft}));
+ A(q('.iix-sk'),[{opacity:0},{opacity:.5}],{delay:1400,duration:800});
+ const hit=()=>{const r=st.getBoundingClientRect();dust.burst(r.left+r.width/2,r.top+r.height/2);try{navigator.vibrate&&navigator.vibrate([12,60,30])}catch(_){}};
+ at(HIT-80,hit);at(END+1200,()=>shown());
+ let ready=0,done=false;const shown=()=>{if(ready)return;ready=Date.now()+450;q('.iix-sk').remove();el.dataset.shown=1};
+ const skip=()=>{T.forEach(clearTimeout);runs.slice(1).forEach(a=>{try{a.finish()}catch(_){}});shown()};
+ if(iiCalm())skip();
+ /* same promise as a stamp: it only counts once the card has been seen, and starts again if the guest leaves before that */
+ const seen=()=>{if(!replay)markSeen(INNER_SEEN)},end=()=>{done=true;T.forEach(clearTimeout);dust.stop();document.removeEventListener('visibilitychange',onVis)};
+ const onVis=()=>{if(document.visibilityState!=='hidden'||done)return;if(ready)return seen();end();el.remove();S.fx=null};document.addEventListener('visibilitychange',onVis);
+ el.addEventListener('click',ev=>{if(done)return;if(!ready)return skip();if(Date.now()<ready)return;end();seen();S.fx=null;syncInner();
+  if(!replay&&!demo&&ev.target.closest('[data-a]')&&S.view!=='acct')go('acct');else if(!demo)refresh();
+  const f=el.animate?el.animate([{opacity:1},{opacity:0}],{duration:700,easing:'ease-in-out',fill:'both'}):null,rm=()=>el.remove();if(f)f.onfinish=rm;setTimeout(rm,f?900:0)})}
+
+/* ---------- invitation-only evenings and early access ---------- */
+const iiFree=e=>isInner()||isAdmin()||!!mine(e.id);
+const iiLocked=e=>!!(e&&e.inner)&&!iiFree(e);
+const iiEarly=e=>(Number(e&&e.earlyUntil)||0)>Date.now();
+const iiWait=e=>iiEarly(e)&&!iiFree(e);
+const iiShut=e=>iiLocked(e)||iiWait(e);
+const iiWhen=(ms,short)=>new Date(ms).toLocaleString('en-IN',short?{day:'numeric',month:'short'}:{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+const iiCls=e=>e.inner||(iiEarly(e)&&isInner())?' iig':'';
+function iiPill(e){const f=FREE()?' · Free':'';return iiWait(e)?`<span class="pill soon">Opens ${esc(iiWhen(e.earlyUntil,1))}</span>`:e.inner?`<span class="pill iipl">You’re invited${f}</span>`:iiEarly(e)&&isInner()?`<span class="pill iipl">Early access${f}</span>`:''}
+function iiDock(e){if(iiWait(e))return `<button class="btn" disabled>Opens ${esc(iiWhen(e.earlyUntil))}</button><div class="nexttime">the inner inner circle is choosing its seats first.</div>`;
+ if(e.inner)return `<button class="btn" onclick="applyClick()">Accept your invitation</button>`;
+ if(iiEarly(e)&&isInner())return `<button class="btn" onclick="applyClick()">Apply before everyone else</button>`;return ''}
+function iiSealed(e,i){const g=`go('event','${esc(e.id)}')`;return `<div class="card iiz" role="link" tabindex="0" style="animation-delay:${i*.12}s" onclick="${g}" onkeydown="if(event.key==='Enter'){${g}}"><div class="iiz-e">${iiEmblem()}</div><div class="iiz-t"><small>INNER INNER CIRCLE</small><h3>By invitation only</h3><p>An evening kept for a smaller table.</p></div></div>`}
+function iiSealedPage(){const n=S.user?Math.min(INNER_N,loy().att.length):0,left=INNER_N-n;return `<div class="iizp"><div class="iiz-e">${iiEmblem()}</div><small>INNER INNER CIRCLE</small><h1>By invitation only</h1><p>This evening is kept for guests who have been to six. ${S.user?(n?`You have ${n} stamp${n===1?'':'s'}. ${WORD[left]} more and this door opens.`:'Your first stamp starts the count.'):'If that is you, sign in.'}</p>
+ <div class="sfx-prog">${Array.from({length:INNER_N},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}</div>${S.user||!S.authReady?'':`<button class="lbtn" onclick="login({v:'event',id:S.id})">Sign in</button>`}<button class="lbtn ghost" onclick="go('home')">See active events</button></div>`}
+/* an early window that closes while the page is open updates by itself */
+let iiKey='';setInterval(()=>{const k=EVS().filter(iiEarly).map(e=>e.id).join();if(k!==iiKey){iiKey=k;refresh()}},30000);
+
+/* ---------- admin: event options, member badge ---------- */
+const iiLocal=ms=>{if(!ms)return '';const d=new Date(ms);return new Date(ms-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)};
+const iiEditor=d=>`<label class="lab">Inner Inner Circle</label><div class="fld soonfld"><label><input type="checkbox" ${d.inner?'checked':''} onchange="D().inner=this.checked"> <span><b>Invitation only</b><small>Only guests with six stamps can open it and apply. Everyone else sees a sealed card without its name, date or poster.</small></span></label></div>
+ <label class="lab">Early access until (optional)</label><input class="note-in" type="datetime-local" value="${iiLocal(Number(d.earlyUntil)||0)}" oninput="D().earlyUntil=this.value?new Date(this.value).getTime():0"><p style="font-size:12px;opacity:.65;margin-top:6px">Members can apply straight away. Everyone else can look, and apply from this time.</p>`;
+const iiTags=e=>(e.inner?'<span class="st off">Invitation only</span>':'')+(iiEarly(e)?`<span class="st off">Members first until ${esc(iiWhen(e.earlyUntil,1))}</span>`:'');
+const iiCount=uid=>S.allApps.filter(x=>x.uid===uid&&x.attended&&!isFreeApp(x)).length+ownStamps(uid).length;
+const iiMark=uid=>iiCount(uid)>=INNER_N?iiCrownI()+' ':'';
+
+/* ---------- admin: your own stamps, without applying ---------- */
+function iiAdmin(){const own=ownDoc(S.user.uid).list||[],n=loy().att.length;
+ const row=(k,t,s)=>`<button class="olde" aria-expanded="${!!S[k]}" onclick="S.${k}=!S.${k};render(true)"><span><b>${t}</b><small>${s}</small></span><i aria-hidden="true">›</i></button>`;
+ return row('ownOpen','My stamps',`${n} on your card · add them without applying`)+(S.ownOpen?`<div class="box">${S.metaOk||IPREV?`<small>These go on your own Circle Card only. No application is made, and event numbers don’t change.</small>
+ <select class="note-in" id="ownev" style="margin-top:12px">${S.adminEvents.map(e=>`<option value="${esc(e.id)}">${esc(e.title)}</option>`).join('')}</select>
+ <div class="btns"><button class="chip" onclick="ownAdd(1)">Add stamp</button>${n<INNER_N?`<button class="chip" onclick="ownAdd(${INNER_N-n})">Fill to six</button>`:''}<button class="chip" onclick="go('acct')">View my card</button>${own.length?`<button class="chip red" onclick="ownSet([])">Remove all ${own.length}</button>`:''}</div>
+ ${own.map(x=>`<div class="ownr"><span>${esc(x.t)}</span><button class="chip red" onclick="ownSet((ownDoc(S.user.uid).list||[]).filter(y=>y.id!=='${esc(x.id)}'))">Remove</button></div>`).join('')}`:'<small>Loading…</small>'}</div>`:'')+
+ row('aniOpen','Animations','Play any of them, or all in a row')+(S.aniOpen?`<div class="box"><div class="btns" style="margin-top:0"><button class="chip fill" onclick="aniRun(ANIS.map((_,i)=>i))">Play all</button>${ANIS.map((a,i)=>`<button class="chip" onclick="aniRun([${i}])">${a[0]}</button>`).join('')}</div><small style="display:block;margin-top:12px">Nothing is saved. Finish or close one to move to the next.</small></div>`:'')}
+function ownAdd(k){const s=$('#ownev'),E=S.adminEvents,at=E.findIndex(e=>e.id===(s&&s.value));if(at<0)return toast('Add an event first');const t=Date.now();
+ ownSet([...(ownDoc(S.user.uid).list||[]),...Array.from({length:k},(_,i)=>{const e=E[(at+i)%E.length];return {id:'own-'+(t+i).toString(36),ev:e.id,t:stampName(e),d:stampDate(e),acc:e.acc||'#8E2733',at:t+i}})])}
+function ownSet(list){const u=S.user.uid,k='stamps_'+u,was=S.meta[k],doc=list.length?{list,claims:ownDoc(u).claims||0}:{list:[],claims:0},add=list.length>((was&&was.list)||[]).length;
+ S.meta={...S.meta,[k]:{...doc,id:k}};if(loy().att.length<INNER_N&&seenSet().has(INNER_SEEN))unseeInner();render(true);
+ db.collection('appAdmin').doc(k).set(doc).then(()=>toast(add?'Added. Leave the admin panel to watch it land':'Removed')).catch(err=>{console.error(err);S.meta={...S.meta,[k]:was};render(true);toast(rulesMsg(err))})}
+
+/* ---------- admin: play the animations ---------- */
+const iiSix=()=>{const E=S.adminEvents.length?S.adminEvents:[STARTER];return Array.from({length:6},(_,i)=>{const e=E[i%E.length];return {id:'demo'+i,eventId:e.id,attended:true,stamp:{t:stampName(e),d:stampDate(e),acc:e.acc}}})};
+const aniGone=s=>new Promise(r=>{const t=setInterval(()=>{if(!document.querySelector(s)){clearInterval(t);r()}},150)});
+function aniIntro(ii){const o=$('#intro');if(o)o.remove();window.scrollTo(0,0);document.body.insertAdjacentHTML('afterbegin',INTRO_HTML);const i=$('#intro');if(ii)i.classList.add('ii');document.documentElement.classList.toggle('inner',!!ii);
+ iiIntro();i.addEventListener('click',endIntro);startIntro();return aniGone('#intro')}
+function aniStamp(i){S.fxAt=i;S.fx={q:[]};stampFx(iiSix()[i],0,null,false);S.fxAt=null;return aniGone('.sfx')}
+const ANIS=[['Opening',()=>aniIntro(0)],['Members’ opening',()=>aniIntro(1)],['New stamp',()=>aniStamp(0)],['Sixth stamp',()=>aniStamp(5)],
+ ['Inner Inner Circle welcome',()=>{S.fx={inner:1};innerFx(true,iiSix());return aniGone('.iix')}],['Free evening claimed',()=>{claimSheet();return aniGone('#ov .sheet')}],
+ ['Envelope',()=>{const e=S.adminEvents[0]||STARTER,v={...envDefaults(e),...((S.invAll||{})[e.id]||{})};S.fx={env:1};return new Promise(r=>envOpen({v,e,name:S.user.name||'Guest',replay:true,onClose:()=>{S.fx=null;r()}}).catch(x=>{envFail(x);r()}))}],
+ ['Printed ticket',()=>{const e=S.adminEvents[0]||STARTER;S.lastApp={name:S.user.name||'Guest',tier:tiersOf(e)[0]||null,ticketNo:123456};go('done',e.id);return aniGone('.done')}]];
+async function aniRun(L){if(S.ani||S.fx)return;S.ani=1;if(L.length>1){const b=document.createElement('button');b.className='ani-stop';b.textContent='Stop after this';b.onclick=()=>{S.ani=2;b.remove()};document.body.appendChild(b)}
+ for(const i of L){if(S.ani===2)break;try{await ANIS[i][1]()}catch(err){console.error('animation',err);S.fx=null;document.querySelectorAll('.sfx,.iix').forEach(n=>n.remove())}
+  if(S.view!=='admin')go('admin');await new Promise(r=>setTimeout(r,250))}
+ S.ani=0;const b=$('.ani-stop');if(b)b.remove();syncInner()}
+
+/* ---------- ?inner=… : made-up guest, nothing is saved ---------- */
+const iiDemoEv=()=>IPREV?[{...STARTER,id:'demo-invite',tag:'By invitation',title:'The Thirteenth Chair',head:'The Thirteenth Chair',sub:'One table. Twelve guests. One seat kept back.',date:'Date shared with guests',short:'Date with your invitation',poster:'',acc:'#6b4a1e',inner:true,order:-2},
+ {...STARTER,id:'demo-early',tag:'Early access',title:'First Light Supper',head:'First Light Supper',sub:'Dinner that ends at dawn.',date:'Date to be announced',short:'Soon',poster:'',acc:'#1f4d5a',earlyUntil:Date.now()+3*864e5,order:-1}]:[];
+function innerDemo(){const T=[['Graze & Bluff','31 OCT 2026','#8E2733'],['Supper & Vinyl','7 NOV 2026','#1f4d5a'],['The Blind Pour','14 NOV 2026','#4b2a63'],['Garden Party','28 NOV 2026','#2f5a34'],['Monsoon Table','5 DEC 2026','#28486e'],['Candlelight','19 DEC 2026','#9a5a1c']];
+ S.user={uid:'preview',email:'',name:'Aarav Khanna',photo:'',verified:false};S.myApps=T.slice(0,IPREV==='guest'?2:6).map(([t,d,acc],i)=>({id:'pv'+i,eventId:'pv'+i,eventTitle:t,status:'approved',attended:true,attendedAt:new Date(2026,9,31+i*8),createdAt:new Date(2026,9,20+i*8),stamp:{t,d,acc}}));
+ S.profile={phone:'+91 98765 43210',stampsSeen:[...S.myApps.map(a=>a.id),...(IPREV==='opening'?[INNER_SEEN]:[])]};S.authReady=S.profileReady=S.myLoaded=true;
+ setTimeout(()=>{document.body.insertAdjacentHTML('beforeend','<div class="preview-pill">Preview · made-up guest, nothing is saved</div>');render(true);schedStamps()},0)}
