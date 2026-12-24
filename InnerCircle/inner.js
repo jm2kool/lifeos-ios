@@ -199,7 +199,7 @@ function camsView(){const top='<h1 class="hero-t" style="margin-top:4px">Your ca
 /* where a camera leads: the viewfinder or its countdown, or the album once the film is developed */
 function camEnter(eid){const x=camsList().find(y=>y.eid===eid);if(!x)return;
  if((x.st==='done'||x.st==='dark')&&IPREV)return toast('A made-up camera, so there are no photos in it');
- if(x.st==='done'||x.st==='dark'||!(S.rolls||{})[eid])openAlbum(x.r.token);else go('cam',eid)}
+ if(x.st==='done'||x.st==='dark')openAlbum(x.r.token);else go('cam',eid)}
 /* the camera flies up, you go in through the lens, and the aperture opens on what's inside. Only transform and opacity move */
 let czOn=false;
 async function camZoom(btn,eid){if(czOn)return;const x=camsList().find(y=>y.eid===eid),svg=btn.querySelector('svg');if(!x)return;
