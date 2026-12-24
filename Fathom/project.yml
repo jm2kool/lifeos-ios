@@ -48,6 +48,7 @@ targets:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIUserInterfaceStyle: Dark
+        UIRequiresFullScreen: true
         CFBundleURLTypes:
           - CFBundleURLName: com.jm2kool.fathom
             CFBundleURLSchemes: [fathom]

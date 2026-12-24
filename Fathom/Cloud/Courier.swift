@@ -123,15 +123,19 @@ private final class Radio {
             socket = s
             s.resume()
             say("phx_join", topic, ["config": ["postgres_changes": [["event": "*", "schema": "fathom"]]], "access_token": token])
-            beat = Task { [weak self] in
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(25))
-                    guard let self, !Task.isCancelled else { return }
-                    self.say("heartbeat", "phoenix", [:])
-                    if let t = await self.account.accessToken() { self.say("access_token", self.topic, ["access_token": t]) }
-                }
-            }
+            keepAlive()
             await listen(s)
+        }
+    }
+
+    private func keepAlive() {
+        beat = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(25))
+                guard let self, !Task.isCancelled else { return }
+                self.say("heartbeat", "phoenix", [:])
+                if let t = await self.account.accessToken() { self.say("access_token", self.topic, ["access_token": t]) }
+            }
         }
     }
 
