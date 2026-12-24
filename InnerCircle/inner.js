@@ -8,6 +8,9 @@
    Card: 6 evenings then a free one; for members, every 4 evenings then a free one.
    Look at it without signing in: ?inner=preview (the welcome) · ?inner=opening (a member's opening) · ?inner=guest (not a member)
    ===================================================================== */
+/* the club's name: change it here and it changes everywhere */
+const CLUB='Inner Inner Circle';
+document.documentElement.style.setProperty('--club','"'+CLUB.toUpperCase()+'"');
 const INNER_N=6,INNER_M=4,INNER_KEY='ic_inner',INNER_SEEN='inner:1';
 const IPREV=(p=>['preview','opening','guest'].includes(p)?p:'')(new URLSearchParams(location.search).get('inner'));
 const INTRO_HTML=(i=>{const c=i.cloneNode(true);c.classList.remove('ii');return c.outerHTML})(document.getElementById('intro'));
@@ -37,15 +40,29 @@ function iiEmblem(){const k='ii'+(++IIN),g=`url(#${k})`;return `<svg viewBox="0 
 <circle cx="100" cy="100" r="97" fill="none" stroke="${g}" stroke-width="1.6"/><g class="r1">${segRing(100,86,9,8,8,g,1)}</g><circle cx="100" cy="100" r="76" fill="none" stroke="${g}" stroke-width=".8" stroke-opacity=".7"/>
 <g class="r2">${segRing(100,63,6,8,9,g,.95)}</g><circle cx="100" cy="100" r="55.5" fill="none" stroke="${g}" stroke-width=".8" stroke-opacity=".7"/>
 <g transform="translate(100 98) scale(.86)" fill="${g}"><path d="${CROWN}"/><circle cx="-40" cy="-18" r="4"/><circle cx="0" cy="-29" r="4.6"/><circle cx="40" cy="-18" r="4"/><rect x="-34" y="22" width="68" height="4.5" rx="2"/></g></svg>`}
-const iiCrownI=()=>`<svg class="ii-cr" viewBox="-46 -36 92 66" role="img" aria-label="Inner Inner Circle"><path fill="currentColor" d="${CROWN}"/><rect fill="currentColor" x="-34" y="21" width="68" height="6"/></svg>`;
+const iiCrownI=()=>`<svg class="ii-cr" viewBox="-46 -36 92 66" role="img" aria-label="${CLUB}"><path fill="currentColor" d="${CROWN}"/><rect fill="currentColor" x="-34" y="21" width="68" height="6"/></svg>`;
 function iiSince(){const a=loy().att[INNER_N-1],d=a&&toDate(a.attendedAt);return (d||new Date()).toLocaleDateString('en-IN',{month:'short',year:'numeric'}).toUpperCase()}
-function iiCard(name,since){return `<div class="iic"><div class="iic-f"><div class="iic-wm">${iiEmblem()}</div><div class="iic-t"><span>INNER CIRCLE</span>${iiCrownI()}</div>
-<div class="iic-m">Inner Inner Circle</div><div class="iic-b"><b>${esc(name)}</b><span><i>SINCE</i>${esc(since)}</span></div><div class="iic-sw"></div></div></div>`}
-const PERKS=[['One in every four','For every four evenings you attend, one is on the house.'],['By invitation only','Evenings kept for this circle, and no one else.'],['First to the table','Apply to new evenings before they open to everyone.']];
+const iiRings=Array.from({length:15},(_,i)=>`<circle cx="318" cy="100" r="${26+i*17}"/>`).join('');
+function iiCard(name,since,n){return `<div class="iic"><div class="iic-f"><svg class="iic-gu" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="#E9C98C" stroke-width=".5">${iiRings}</g></svg><div class="iic-wm">${iiEmblem()}</div>
+<div class="iic-t"><span>INNER CIRCLE</span>${iiCrownI()}</div>
+<div class="iic-c"><div class="iic-m">${CLUB}</div><p>There is always a chair with your name on it.</p></div>
+<div class="iic-b"><span class="nm"><i>HELD BY</i><b>${esc(name)}</b></span><span><i>EVENINGS</i>${n}</span><span><i>SINCE</i>${esc(since)}</span></div><div class="iic-sw"></div></div></div>`}
+const iiBack=()=>`<div class="iic iic-k"><div class="iic-f"><div class="iic-t"><span>YOUR PRIVILEGES</span>${iiCrownI()}</div>${iiPerks()}</div></div>`;
+const PERKS=[['One in every four','Every four evenings, one is on the house.'],['By invitation only','Evenings kept for this circle alone.'],['First to the table','Apply before an evening opens to everyone.']];
 const iiPerks=()=>`<div class="iip">${PERKS.map((p,i)=>`<div><em>${ROMAN[i]}</em><p><b>${p[0]}</b>${p[1]}</p></div>`).join('')}</div>`;
 /* Account tab, above the Circle Card */
 function iiMember(){if(!isInner()||!seenSet().has(INNER_SEEN))return '';
- return `<div class="iim"><button class="iim-c" onclick="iiReplay()" aria-label="Watch your welcome again">${iiCard(S.user.name||'Member',iiSince())}</button>${iiPerks()}<button class="iim-r" onclick="iiReplay()">Relive the moment</button></div>`}
+ return `<div class="iim"><div class="iim-c" id="iimc" role="button" tabindex="0" aria-label="Your ${CLUB} card. Tap or spin it to see your privileges"><div class="iim-3" style="transform:rotateY(${S.cardTurn||0}deg)"><div class="iim-f">${iiCard(S.user.name||'Member',iiSince(),loy().att.length)}</div><div class="iim-k">${iiBack()}</div></div></div>
+ <div class="iim-r"><span>Spin the card for your privileges</span><button onclick="iiReplay()">Relive the moment</button></div></div>`}
+/* tap to turn, or drag sideways to spin; it always settles flat on one side */
+function turnMount(){const c=$('#iimc'),d=c&&c.firstElementChild;if(!d)return;let a=S.cardTurn||0,x0=0,y0=0,a0=0,on=false,mv=false,lx=0,lt=0,v=0;
+ const put=(t,ms)=>{d.style.transition=ms&&!iiCalm()?`transform ${ms}ms cubic-bezier(.2,.75,.2,1)`:'none';d.style.transform=`rotateY(${t}deg)`};
+ const rest=t=>{const ms=Math.min(1500,650+Math.abs(t-a)*1.6);a=S.cardTurn=t;put(t,ms)};
+ c.addEventListener('pointerdown',e=>{on=true;mv=false;x0=lx=e.clientX;y0=e.clientY;lt=e.timeStamp;v=0;a0=a});
+ c.addEventListener('pointermove',e=>{if(!on)return;const dx=e.clientX-x0;if(!mv){if(Math.abs(dx)<7)return;mv=true;try{c.setPointerCapture(e.pointerId)}catch(_){}}v=.6*v+.4*(e.clientX-lx)/Math.max(1,e.timeStamp-lt);lx=e.clientX;lt=e.timeStamp;a=a0+dx*.62;put(a)});
+ const up=e=>{if(!on)return;on=false;if(!mv){if(e.type==='pointerup')rest(a0+180);return}const g=Math.abs(v)>.25?Math.max(-540,Math.min(540,v*230)):0;let t=Math.round((a+g)/180)*180;if(t===a0&&Math.abs(v)>.25)t+=v>0?180:-180;rest(t)};
+ c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
+ c.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();rest(a+180)}})}
 function iiReplay(){if(S.fx)return;S.fx={inner:1};try{innerFx(true)}catch(err){iiFail(err)}}
 
 /* ---------- every Circle Card, side by side: finished ones, the current one, and one already started after it ---------- */
@@ -60,7 +77,7 @@ function loyaltyCard(){const {L,out}=allCards(),many=out.length>1;if(S.cardN!==o
  ${many?`<div class="lcd">${out.map((c,i)=>`<button class="${i===S.cardAt?'on':''}" onclick="cardGo(${i})" aria-label="Card ${i+1} of ${out.length}"><i></i></button>`).join('')}</div>`:''}${L.used?`<p class="fine" style="margin-top:4px;text-align:center">${L.att.length} evenings stamped · ${L.used} free evening${L.used===1?'':'s'} enjoyed</p>`:''}`}
 const cardX=(w,n)=>n.offsetLeft-(w.clientWidth-n.offsetWidth)/2;
 function cardGo(i){const w=$('#lcs');if(w&&w.children[i])w.scrollTo({left:cardX(w,w.children[i]),behavior:iiCalm()?'auto':'smooth'})}
-function cardMount(){const w=$('#lcs');if(!w||w.children.length<2)return;const K=[...w.children],D=[...document.querySelectorAll('.lcd button')];w.scrollLeft=cardX(w,K[S.cardAt]);let f=0;
+function cardMount(){turnMount();const w=$('#lcs');if(!w||w.children.length<2)return;const K=[...w.children],D=[...document.querySelectorAll('.lcd button')];w.scrollLeft=cardX(w,K[S.cardAt]);let f=0;
  w.addEventListener('scroll',()=>{if(f)return;f=requestAnimationFrame(()=>{f=0;if(!w.isConnected)return;let b=0,m=1e9;K.forEach((n,i)=>{const d=Math.abs(cardX(w,n)-w.scrollLeft);if(d<m){m=d;b=i}});if(b!==S.cardAt){S.cardAt=b;K.forEach((n,i)=>n.classList.toggle('at',i===b));D.forEach((n,i)=>n.classList.toggle('on',i===b))}})},{passive:true});
  K.forEach((n,i)=>n.addEventListener('click',ev=>{if(i!==S.cardAt){ev.stopPropagation();ev.preventDefault();cardGo(i)}},true))}
 
@@ -86,12 +103,12 @@ iiIntro();
 function iiFail(err){console.error('inner circle',err);document.querySelectorAll('.iix').forEach(n=>n.remove());S.fx=null}
 function innerCheck(){if(!innerReady()||!isInner()||seenSet().has(INNER_SEEN))return;S.fx={inner:1};try{innerFx(false)}catch(err){iiFail(err)}}
 function innerFx(replay,demo){
- const six=(demo||loy().att).slice(0,INNER_N),el=document.createElement('div');el.className='iix';el.setAttribute('role','dialog');el.setAttribute('aria-label','Welcome to the Inner Inner Circle');
+ const six=(demo||loy().att).slice(0,INNER_N),el=document.createElement('div');el.className='iix';el.setAttribute('role','dialog');el.setAttribute('aria-label','Welcome to '+CLUB);
  el.innerHTML=`<div class="iix-bg"></div><canvas></canvas><div class="iix-st"><div class="iix-halo"></div><svg class="iix-rg" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="99" fill="none" stroke="#E6CF9F" stroke-width=".7" pathLength="1" stroke-dasharray="1 1.1"/></svg>
  ${six.map(a=>`<div class="iix-s">${stampSVG(stampOf(a))}</div>`).join('')}<div class="iix-em">${iiEmblem()}</div><i class="iix-w"></i><i class="iix-w"></i><div class="iix-fl"></div></div>
  <p class="iix-l">Six evenings.</p><p class="iix-l">There is a circle within the circle.</p><p class="iix-l">And you are in it.</p>
- <div class="iix-end"><div class="iix-c3"><div class="iix-c"><div class="iix-ff">${iiCard(S.user&&S.user.name||'Member',iiSince())}</div><div class="iix-bk">${iiEmblem()}</div></div></div>
- <div class="iix-x"><small>WELCOME TO THE</small><h2>Inner Inner Circle</h2></div>${iiPerks()}<div class="iix-x"><button class="lbtn" data-a="go">Enter</button></div></div><div class="iix-sk">TAP TO SKIP</div>`;
+ <div class="iix-end"><div class="iix-c3"><div class="iix-c"><div class="iix-ff">${iiCard(S.user&&S.user.name||'Member',iiSince(),Math.max(INNER_N,loy().att.length))}</div><div class="iix-bk">${iiEmblem()}</div></div></div>
+ <div class="iix-x"><small>WELCOME TO THE</small><h2>${CLUB}</h2></div>${iiPerks()}<div class="iix-x"><button class="lbtn" data-a="go">Enter</button></div></div><div class="iix-sk">TAP TO SKIP</div>`;
  document.body.appendChild(el);
  const q=s=>el.querySelector(s),Q=s=>[...el.querySelectorAll(s)],runs=[],T=[];
  const A=(n,k,o)=>{if(!n||!n.animate)return;try{runs.push(n.animate(k,Object.assign({fill:'both'},o)))}catch(err){console.warn('inner animation',err)}};
@@ -137,18 +154,18 @@ const iiShut=e=>iiLocked(e)||iiWait(e);
 const iiWhen=(ms,short)=>new Date(ms).toLocaleString('en-IN',short?{day:'numeric',month:'short'}:{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
 const iiCls=e=>e.inner||(iiEarly(e)&&isInner())?' iig':'';
 function iiPill(e){const f=FREE()?' · Free':'';return iiWait(e)?`<span class="pill soon">Opens ${esc(iiWhen(e.earlyUntil,1))}</span>`:e.inner?`<span class="pill iipl">You’re invited${f}</span>`:iiEarly(e)&&isInner()?`<span class="pill iipl">Early access${f}</span>`:''}
-function iiDock(e){if(iiWait(e))return `<button class="btn" disabled>Opens ${esc(iiWhen(e.earlyUntil))}</button><div class="nexttime">the inner inner circle is choosing its seats first.</div>`;
+function iiDock(e){if(iiWait(e))return `<button class="btn" disabled>Opens ${esc(iiWhen(e.earlyUntil))}</button><div class="nexttime">${CLUB.toLowerCase()} members are choosing their seats first.</div>`;
  if(e.inner)return `<button class="btn" onclick="applyClick()">Accept your invitation</button>`;
  if(iiEarly(e)&&isInner())return `<button class="btn" onclick="applyClick()">Apply before everyone else</button>`;return ''}
-function iiSealed(e,i){const g=`go('event','${esc(e.id)}')`;return `<div class="card iiz" role="link" tabindex="0" style="animation-delay:${i*.12}s" onclick="${g}" onkeydown="if(event.key==='Enter'){${g}}"><div class="iiz-e">${iiEmblem()}</div><div class="iiz-t"><small>INNER INNER CIRCLE</small><h3>By invitation only</h3><p>An evening kept for a smaller table.</p></div></div>`}
-function iiSealedPage(){const n=S.user?Math.min(INNER_N,loy().att.length):0,left=INNER_N-n;return `<div class="iizp"><div class="iiz-e">${iiEmblem()}</div><small>INNER INNER CIRCLE</small><h1>By invitation only</h1><p>This evening is kept for guests who have been to six. ${S.user?(n?`You have ${n} stamp${n===1?'':'s'}. ${WORD[left]} more and this door opens.`:'Your first stamp starts the count.'):'If that is you, sign in.'}</p>
+function iiSealed(e,i){const g=`go('event','${esc(e.id)}')`;return `<div class="card iiz" role="link" tabindex="0" style="animation-delay:${i*.12}s" onclick="${g}" onkeydown="if(event.key==='Enter'){${g}}"><div class="iiz-e">${iiEmblem()}</div><div class="iiz-t"><small>${CLUB.toUpperCase()}</small><h3>By invitation only</h3><p>An evening kept for a smaller table.</p></div></div>`}
+function iiSealedPage(){const n=S.user?Math.min(INNER_N,loy().att.length):0,left=INNER_N-n;return `<div class="iizp"><div class="iiz-e">${iiEmblem()}</div><small>${CLUB.toUpperCase()}</small><h1>By invitation only</h1><p>This evening is kept for guests who have been to six. ${S.user?(n?`You have ${n} stamp${n===1?'':'s'}. ${WORD[left]} more and this door opens.`:'Your first stamp starts the count.'):'If that is you, sign in.'}</p>
  <div class="sfx-prog">${Array.from({length:INNER_N},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}</div>${S.user||!S.authReady?'':`<button class="lbtn" onclick="login({v:'event',id:S.id})">Sign in</button>`}<button class="lbtn ghost" onclick="go('home')">See active events</button></div>`}
 /* an early window that closes while the page is open updates by itself */
 let iiKey='';setInterval(()=>{const k=EVS().filter(iiEarly).map(e=>e.id).join();if(k!==iiKey){iiKey=k;refresh()}},30000);
 
 /* ---------- admin: event options, member badge ---------- */
 const iiLocal=ms=>{if(!ms)return '';const d=new Date(ms);return new Date(ms-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)};
-const iiEditor=d=>`<label class="lab">Inner Inner Circle</label><div class="fld soonfld"><label><input type="checkbox" ${d.inner?'checked':''} onchange="D().inner=this.checked"> <span><b>Invitation only</b><small>Only guests with six stamps can open it and apply. Everyone else sees a sealed card without its name, date or poster.</small></span></label></div>
+const iiEditor=d=>`<label class="lab">${CLUB}</label><div class="fld soonfld"><label><input type="checkbox" ${d.inner?'checked':''} onchange="D().inner=this.checked"> <span><b>Invitation only</b><small>Only guests with six stamps can open it and apply. Everyone else sees a sealed card without its name, date or poster.</small></span></label></div>
  <label class="lab">Early access until (optional)</label><input class="note-in" type="datetime-local" value="${iiLocal(Number(d.earlyUntil)||0)}" oninput="D().earlyUntil=this.value?new Date(this.value).getTime():0"><p style="font-size:12px;opacity:.65;margin-top:6px">Members can apply straight away. Everyone else can look, and apply from this time.</p>`;
 const iiTags=e=>(e.inner?'<span class="st off">Invitation only</span>':'')+(iiEarly(e)?`<span class="st off">Members first until ${esc(iiWhen(e.earlyUntil,1))}</span>`:'');
 const iiCount=uid=>S.allApps.filter(x=>x.uid===uid&&x.attended&&!isFreeApp(x)).length+ownStamps(uid).length;
@@ -175,7 +192,7 @@ function aniIntro(ii){const o=$('#intro');if(o)o.remove();window.scrollTo(0,0);d
  iiIntro();i.addEventListener('click',endIntro);startIntro();return aniGone('#intro')}
 function aniStamp(i){S.fxAt=i;S.fx={q:[]};stampFx(iiSix()[i],0,null,false);S.fxAt=null;return aniGone('.sfx')}
 const ANIS=[['Opening',()=>aniIntro(0)],['Members’ opening',()=>aniIntro(1)],['New stamp',()=>aniStamp(0)],['Sixth stamp',()=>aniStamp(5)],
- ['Inner Inner Circle welcome',()=>{S.fx={inner:1};innerFx(true,iiSix());return aniGone('.iix')}],['Free evening claimed',()=>{claimSheet();return aniGone('#ov .sheet')}],
+ [CLUB+' welcome',()=>{S.fx={inner:1};innerFx(true,iiSix());return aniGone('.iix')}],['Free evening claimed',()=>{claimSheet();return aniGone('#ov .sheet')}],
  ['Envelope',()=>{const e=S.adminEvents[0]||STARTER,v={...envDefaults(e),...((S.invAll||{})[e.id]||{})};S.fx={env:1};return new Promise(r=>envOpen({v,e,name:S.user.name||'Guest',replay:true,onClose:()=>{S.fx=null;r()}}).catch(x=>{envFail(x);r()}))}],
  ['Printed ticket',()=>{const e=S.adminEvents[0]||STARTER;S.lastApp={name:S.user.name||'Guest',tier:tiersOf(e)[0]||null,ticketNo:123456};go('done',e.id);return aniGone('.done')}]];
 async function aniRun(L){if(S.ani||S.fx)return;S.ani=1;if(L.length>1){const b=document.createElement('button');b.className='ani-stop';b.textContent='Stop after this';b.onclick=()=>{S.ani=2;b.remove()};document.body.appendChild(b)}
