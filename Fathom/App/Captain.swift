@@ -28,7 +28,7 @@ final class Captain {
 
     @ObservationIgnored let store: Store
     @ObservationIgnored var planAlerts: (() -> Void)?
-    /// A finished chapter was gone over again.
+    /// The one chapter a dive was for was gone over again.
     @ObservationIgnored var wentOver: ((Chapter) -> Void)?
     /// Sends what's waiting, so the widget hears about it even while the app is in the background.
     @ObservationIgnored var send: (() async -> Void)?
@@ -117,7 +117,10 @@ final class Captain {
         edit { $0.answered(outcome) }
         planAlerts?()
         Feel.tap()
-        if outcome == .done, let c = store.chapter(d.chapterId), c.doneAt != nil { wentOver?(c) }
+        guard outcome == .done else { return }
+        let over = store.block(d.blockId).map(store.chapters(in:)) ?? [store.chapter(d.chapterId)].compactMap { $0 }
+        // One gets the whole screen to say how hard it was. Several are listed on the way up instead.
+        if over.count == 1, over[0].doneAt != nil { wentOver?(over[0]) } else { store.goneOver(over, at: Date()) }
     }
 
     /// The break, now.

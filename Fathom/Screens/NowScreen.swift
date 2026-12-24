@@ -118,9 +118,9 @@ private struct Briefing: View {
     private func context(_ b: Block) -> String? {
         var bits: [String] = []
         if let s = store.subject(b.subjectId), s.name != store.title(b) { bits.append(s.name) }
-        if let n = store.chapter(b.chapterId)?.number, store.chapter(b.chapterId)?.title == store.title(b) { bits.append("Chapter \(n)") }
+        if let c = store.covers(b) { bits.append(c) } else if b.chapters.count == 1, let n = store.chapter(b.chapterId)?.number { bits.append("Chapter \(n)") }
         if let t = store.exams.first(where: { $0.id == b.testId }) { bits.append("for \(t.title)") }
-        if store.revision(b) != nil, let c = store.chapter(b.chapterId) {
+        if b.chapters.count == 1, store.revision(b) != nil, let c = store.chapter(b.chapterId) {
             let n = c.daysSince(at: store.now, .current)
             bits.append(n < 1 ? "going over it again" : "\(n == 1 ? "a day" : "\(n) days") since last time")
         }

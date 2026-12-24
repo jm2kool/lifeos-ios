@@ -94,7 +94,7 @@ enum Alerts {
         }
     }
 
-    /// Finished chapters that are due: once a day at most. Not during a dive; landing plans them afresh.
+    /// Rated chapters that are due: once a day at most. Not during a dive; landing plans them afresh.
     static func again(_ list: [Revision.Reminder], diving: Bool, now: Date) {
         Task {
             center.removePendingNotificationRequests(withIdentifiers: (0..<7).map { "again-\($0)" })

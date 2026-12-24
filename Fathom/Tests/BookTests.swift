@@ -68,10 +68,31 @@ final class BookTests: XCTestCase {
         XCTAssertEqual(row["effort"] as? String, "hard")
         XCTAssertEqual(row["gap_days"] as? Int, 2)
         XCTAssertEqual(row["revise_minutes"] as? Int, 40)
-        phone.put(phone.chapters[0].notDone())
+        phone.put(phone.chapters[0].unrated())
         XCTAssertEqual(Set((phone.outbox[0]["fields"] as! [String: Any]).keys), ["done_at", "effort", "revised_at", "gap_days", "revise_minutes"])
         XCTAssertEqual(sync(&phone, server), [])
         XCTAssertEqual(phone.chapters, [c])
+    }
+
+    func testWhichChaptersABlockIsForTravels() throws {
+        let server = Server()
+        var phone = Book()
+        var b = block()
+        b.chapters = [UUID(), UUID()]
+        phone.put(b)
+        XCTAssertEqual(sync(&phone, server), [])
+        XCTAssertEqual((server.rows["blocks"]![b.id.uuidString.lowercased()]!["chapter_ids"] as? [String])?.count, 2)
+        XCTAssertEqual(phone.blocks, [b])
+        b.chapters = []
+        phone.put(b)
+        XCTAssertEqual(sync(&phone, server), [])
+        XCTAssertEqual(phone.blocks.first?.chapters, [])
+        // One saved by an older version has only the one, and has to survive opening.
+        var row = try SyncCodec.dictionary(block())
+        row["chapter_ids"] = nil
+        row["chapter_id"] = UUID().uuidString
+        let old = try Book(data: JSONSerialization.data(withJSONObject: ["rows": ["blocks": [row]], "pending": [Any](), "cursor": 7]))
+        XCTAssertEqual(old.blocks.first?.chapters.count, 1)
     }
 
     /// Chapters saved on the phone by the version before this one have none of the new columns.

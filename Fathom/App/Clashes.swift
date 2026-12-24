@@ -55,10 +55,10 @@ extension Store {
 
     // MARK: A plan for going over things again
 
-    /// Finished chapters there's no plan for: not in a block, and not with Claude already.
+    /// Rated chapters there's no plan for: not in a block, and not with Claude already.
     func toPlan(_ subject: UUID?, _ effort: Effort?) -> [Chapter] {
         let asked = Set(waiting.filter { $0.wish == .planRevision }.flatMap(\.itemIds))
-        return Revision.toPlan(finished.filter { !asked.contains($0.id) && (subject == nil || $0.subjectId == subject) && (effort == nil || $0.felt == effort) },
+        return Revision.toPlan(rated.filter { !asked.contains($0.id) && (subject == nil || $0.subjectId == subject) && (effort == nil || $0.felt == effort) },
                                blocks: blocks, now: now, calendar: .current)
     }
 

@@ -118,6 +118,31 @@ select fathom.plan_revision('20000000-0000-0000-0000-000000000012', (:'ds' || 'T
 select pg_temp.fails('and not a third in a day', format($$select fathom.plan_revision('20000000-0000-0000-0000-000000000013', %L)$$, :'ds' || 'T19:00+05:30'), 'two is plenty');
 update fathom.blocks set status = 'let_go' where chapter_id = '20000000-0000-0000-0000-000000000012';
 select pg_temp.fails('one taken out of the plan is not put straight back', format($$select fathom.plan_revision('20000000-0000-0000-0000-000000000012', %L)$$, :'ds' || 'T18:00+05:30'), 'took Machines out');
+-- which chapters a block is for
+insert into fathom.chapters (id, subject_id, number, title) values
+  ('20000000-0000-0000-0000-000000000021', '10000000-0000-0000-0000-000000000001', 21, 'Work, Power and Energy'),
+  ('20000000-0000-0000-0000-000000000022', '10000000-0000-0000-0000-000000000001', 22, 'Current Electricity'),
+  ('20000000-0000-0000-0000-000000000023', '10000000-0000-0000-0000-000000000001', 23, 'Static Electricity');
+insert into fathom.blocks (id, external_id, subject_id, title, start_at, end_at) values
+  ('30000000-0000-0000-0000-000000000021', 'b2', '10000000-0000-0000-0000-000000000001', 'Physics revision', (:'ds' || 'T10:00+05:30')::timestamptz + interval '1 day', (:'ds' || 'T10:45+05:30')::timestamptz + interval '1 day');
+select pg_temp.ok('a block nobody named chapters for says so', chapter is null and title = 'Physics revision') from fathom.agenda where id = '30000000-0000-0000-0000-000000000021';
+select pg_temp.ok('chapters by name, with commas in and between them', fathom.set_chapters('30000000-0000-0000-0000-000000000021', 'lenses, Work, Power and Energy, Ch 22') = 'Lenses, Work, Power and Energy, Current Electricity');
+select pg_temp.ok('and the plan lists them', chapter = 'Lenses, Work, Power and Energy, Current Electricity') from fathom.agenda where id = '30000000-0000-0000-0000-000000000021';
+select pg_temp.ok('the first is the one older things see', chapter_id = '20000000-0000-0000-0000-000000000013' and cardinality(chapter_ids) = 3) from fathom.blocks where id = '30000000-0000-0000-0000-000000000021';
+select pg_temp.ok('so that one is planned already', planned is not null) from fathom.revisions where chapter = 'Lenses';
+select pg_temp.ok('part of a name will do', fathom.set_chapters('30000000-0000-0000-0000-000000000021', 'Static, energy') = 'Static Electricity, Work, Power and Energy');
+select pg_temp.fails('unless two have it', $$select fathom.set_chapters('30000000-0000-0000-0000-000000000021', 'Electricity')$$, 'More than one');
+select pg_temp.fails('and a made-up one is refused', $$select fathom.set_chapters('30000000-0000-0000-0000-000000000021', 'Lenses, Alchemy')$$, 'No chapter called "Alchemy"');
+select pg_temp.ok('which changes nothing', chapter like 'Static%') from fathom.agenda where id = '30000000-0000-0000-0000-000000000021';
+select pg_temp.sync(:A, 0, '[{"table":"blocks","id":"30000000-0000-0000-0000-000000000021","fields":{"chapter_ids":["20000000-0000-0000-0000-000000000022","20000000-0000-0000-0000-000000000013"],"chapter_id":"20000000-0000-0000-0000-000000000022"}}]') as r \gset
+select pg_temp.ok('the phone can choose them', jsonb_array_length(:'r'::jsonb->'rejected') = 0 and chapter = 'Current Electricity, Lenses') from fathom.agenda where id = '30000000-0000-0000-0000-000000000021';
+select pg_temp.sync(:A, 0, '[{"table":"blocks","id":"30000000-0000-0000-0000-000000000021","fields":{"chapter_id":"20000000-0000-0000-0000-000000000023"}}]') \g /dev/null
+select pg_temp.ok('and an older app that knows about one still works', chapter_ids = '{20000000-0000-0000-0000-000000000023}') from fathom.blocks where id = '30000000-0000-0000-0000-000000000021';
+select pg_temp.ok('or none', fathom.set_chapters('30000000-0000-0000-0000-000000000021', '') = 'No chapters');
+select pg_temp.ok('really none', chapter_id is null and chapter_ids = '{}') from fathom.blocks where id = '30000000-0000-0000-0000-000000000021';
+select pg_temp.ok('one chapter fills in the list', chapter_ids = array[chapter_id]) from fathom.blocks where id = '30000000-0000-0000-0000-000000000001';
+select pg_temp.fails('a signed-in app cannot name chapters in SQL', $q$do $x$ begin set local role authenticated; perform fathom.set_chapters('30000000-0000-0000-0000-000000000021', '1'); end $x$$q$, 'permission denied');
+reset role;
 select pg_temp.sync(:A, :rev, '[{"table":"chapters","id":"20000000-0000-0000-0000-000000000001","fields":{"done_at":"2030-01-07T12:00:00Z","effort":"hard","revised_at":"2030-01-07T12:00:00Z","gap_days":2,"revise_minutes":40}},
   {"table":"chapters","id":"20000000-0000-0000-0000-000000000014","fields":{"done_at":null,"effort":null,"revised_at":null,"gap_days":null,"revise_minutes":null}},
   {"table":"chapters","id":"20000000-0000-0000-0000-000000000013","fields":{"effort":"impossible"}}]') as r \gset

@@ -535,7 +535,7 @@ function extraLarge(d, art, go) {
   if (d.wreck) {
     label(side, d.wreck.days <= 0 ? "Today" : d.wreck.days === 1 ? "Tomorrow" : "In " + d.wreck.days + " days", d.wreck.days <= 3 ? LAMP : HAZE, 9)
     text(side, d.wreck.title, story(15), FOAM, { lines: 2, scale: 0.8 })
-    if (d.wreck.chapters > 0) text(side, d.wreck.chapters_done + " of " + d.wreck.chapters + " chapters", Font.systemFont(11), HAZE)
+    if (d.wreck.chapters > 0) text(side, d.wreck.chapters + (d.wreck.chapters === 1 ? " chapter" : " chapters"), Font.systemFont(11), HAZE)
     side.addSpacer(5)
   }
   if (d.met) { label(side, "Last seen", HAZE, 9); text(side, d.met.name, story(14), FOAM, { scale: 0.7 }) }

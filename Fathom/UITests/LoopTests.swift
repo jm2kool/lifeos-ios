@@ -134,24 +134,17 @@ final class LoopTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Waiting for Claude"].exists)
     }
 
-    /// Finish a chapter, say how hard it was with the water, then go over one that's due and say it again.
+    /// Say how hard a chapter is with one tap, then go over one that's due and say it again with the water.
     func testGoingOverItAgain() {
         let app = launch(["FATHOM_AGAIN": "1"])
         XCTAssertTrue(app.buttons["Plan"].waitForExistence(timeout: 20))
         allowAlerts()
         app.buttons["Plan"].tap(); sleep(1)
         app.buttons["Chapters"].tap(); sleep(1)
-        app.buttons["tick-Machines"].tap()
-        let water = app.descendants(matching: .any)["depth"].firstMatch, when = app.staticTexts["again-when"]
-        XCTAssertTrue(water.waitForExistence(timeout: 5), "it asks how hard it was")
-        sleep(2); snap("40-how-hard")
-        XCTAssertEqual(water.value as? String, "Medium")
-        slide(water, from: 0.54, to: 0.4)
-        XCTAssertEqual(water.value as? String, "Hard", "water up is harder")
-        XCTAssertTrue(when.label.contains("in 2 days"), when.label)
-        sleep(1); snap("41-hard")
-        app.buttons["save"].tap(); sleep(1); snap("42-chapters")
+        app.buttons["rate-hard-Machines"].tap(); sleep(1); snap("42-chapters")
+        XCTAssertTrue(app.buttons["rate-hard-Machines"].isSelected)
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Again in 2 days'")).firstMatch.exists, "the time to the next one is running")
+        let water = app.descendants(matching: .any)["depth"].firstMatch, when = app.staticTexts["again-when"]
 
         app.buttons["Plan"].tap()
         XCTAssertTrue(app.buttons["again"].waitForExistence(timeout: 5), "one that's due is brought up")
@@ -179,6 +172,42 @@ final class LoopTests: XCTestCase {
         sleep(1); snap("48-saved")
     }
 
+    /// What's on today, chapter by chapter: rate them, complete the block, take it back. Other days can't be completed.
+    func testCompletingToday() {
+        let app = launch(["FATHOM_TODAY": "1"])
+        XCTAssertTrue(app.buttons["Plan"].waitForExistence(timeout: 20))
+        allowAlerts()
+        app.buttons["Plan"].tap(); sleep(1)
+        app.buttons["Today"].tap()
+        let done = app.buttons["complete-Physics revision"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        sleep(1); snap("90-today")
+        XCTAssertTrue(app.buttons["rate-medium-Force"].isSelected)
+        XCTAssertTrue(app.buttons["Say which chapters"].exists, "the other one has none")
+        XCTAssertFalse(app.buttons["complete-Lenses"].exists, "that's tomorrow")
+        app.buttons["rate-hard-Machines"].tap()
+        XCTAssertTrue(app.buttons["rate-hard-Machines"].isSelected)
+        XCTAssertEqual(done.label, "Complete", "saying how hard isn't finishing")
+        done.tap(); sleep(1); snap("91-completed")
+        XCTAssertEqual(done.label, "Completed")
+        app.buttons["Undo"].firstMatch.tap(); sleep(1)
+        XCTAssertEqual(done.label, "Complete")
+        app.buttons["Say which chapters"].tap()
+        XCTAssertTrue(app.buttons["Complete"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["chapters"].firstMatch.tap(); sleep(1); snap("92-which")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'The Merchant of Venice'")).firstMatch.tap(); sleep(1)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap(); sleep(1)
+        if app.buttons["save"].exists { app.buttons["save"].tap() }
+        sleep(1); snap("93-named")
+        app.buttons["Chapters"].tap(); sleep(1); snap("94-rated")
+        app.buttons["chapter-Force"].tap()
+        XCTAssertTrue(app.buttons["Plan a block for it"].waitForExistence(timeout: 5))
+        sleep(1); snap("95-chapter")
+        app.buttons["Plan a block for it"].tap()
+        XCTAssertTrue(app.buttons["chapters"].firstMatch.waitForExistence(timeout: 5), "straight on to finding it a time")
+        sleep(1); snap("96-plan")
+    }
+
     /// Only the hard ones, in one subject and in all of them, then ask Claude to plan them.
     func testHowHardAndAPlan() {
         let app = launch(["FATHOM_RATED": "1"])
@@ -186,12 +215,12 @@ final class LoopTests: XCTestCase {
         allowAlerts()
         app.buttons["Plan"].tap(); sleep(1)
         app.buttons["Chapters"].tap()
-        let force = app.buttons["tick-Force"], work = app.buttons["tick-Work and Power"], cells = app.buttons["tick-Cell Division"]
+        let force = app.buttons["chapter-Force"], work = app.buttons["chapter-Work and Power"], cells = app.buttons["chapter-Cell Division"]
         XCTAssertTrue(app.buttons["only-hard"].waitForExistence(timeout: 5))
         sleep(1); snap("80-physics")
         app.buttons["only-hard"].tap()
         XCTAssertTrue(force.waitForNonExistence(timeout: 3), "it was medium")
-        XCTAssertTrue(work.exists); XCTAssertFalse(app.buttons["tick-Lenses"].exists, "not finished, so nobody knows yet")
+        XCTAssertTrue(work.exists); XCTAssertFalse(app.buttons["chapter-Lenses"].exists, "nobody has said yet")
         sleep(1); snap("81-hard-physics")
         app.buttons["everything"].tap()
         XCTAssertTrue(work.waitForExistence(timeout: 3)); XCTAssertFalse(cells.exists)

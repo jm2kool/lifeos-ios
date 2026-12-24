@@ -10,9 +10,9 @@ final class Store {
     private(set) var focus = Now.open
     /// A stray you picked to do next, instead of what the plan says.
     var chosen: UUID? { didSet { if chosen != nil { again = nil } } }
-    /// Or a finished chapter you picked to go over again.
+    /// Or a chapter you picked to go over again.
     var again: UUID? { didSet { if again != nil { chosen = nil } } }
-    /// Finished chapters it's time to go back over, and that the plan hasn't got.
+    /// Rated chapters it's time to go back over, and that the plan hasn't got.
     private(set) var due: [Chapter] = []
     var toast: Toast?
     private(set) var clashes: [Clash] = []
@@ -62,7 +62,8 @@ final class Store {
     func chapters(of subject: UUID?) -> [Chapter] {
         book.chapters.filter { $0.deletedAt == nil && $0.subjectId == subject }.sorted { ($0.sort, $0.number ?? 0) < ($1.sort, $1.number ?? 0) }
     }
-    var finished: [Chapter] {
+    /// The ones you've said how hard they are, so they come back round.
+    var rated: [Chapter] {
         let live = Set(subjects.map(\.id))
         return book.chapters.filter { $0.deletedAt == nil && $0.doneAt != nil && live.contains($0.subjectId) }
     }
@@ -82,9 +83,14 @@ final class Store {
 
     func title(_ b: Block) -> String {
         if !b.title.isEmpty { return b.title }
-        if let c = chapter(b.chapterId), !c.title.isEmpty { return c.title }
-        return subject(b.subjectId)?.name ?? "Study"
+        return names(b) ?? subject(b.subjectId)?.name ?? "Study"
     }
+    /// Exactly which chapters a block is for.
+    func chapters(in b: Block) -> [Chapter] { b.chapters.compactMap { chapter($0) }.filter { $0.deletedAt == nil } }
+    /// "Force, Machines"
+    func names(_ b: Block) -> String? { chapters(in: b).map(\.name).joined(separator: ", ").nonEmpty }
+    /// The same, when the title doesn't say it already.
+    func covers(_ b: Block) -> String? { names(b).flatMap { $0 == title(b) ? nil : $0 } }
     func colorHex(_ subject: UUID?) -> String { self.subject(subject)?.color ?? "#7FD6FF" }
     func color(_ subject: UUID?) -> Color { Color(hex: colorHex(subject)) }
 
@@ -110,6 +116,12 @@ final class Store {
         var s = settings
         change(&s)
         put(s)
+    }
+
+    /// Chapters that were just gone over, as hard as you last said. Ones you haven't rated wait until you do, and once a day
+    /// is enough to count.
+    func goneOver(_ chapters: [Chapter], at now: Date) {
+        for c in chapters where c.felt != nil && c.daysSince(at: now, .current) > 0 { put(c.goneOver(c.felt ?? .medium, at: now)) }
     }
 
     /// Moves a block and says what that did. Undo puts it back as if it never happened.
@@ -155,7 +167,7 @@ final class Store {
         let found = Clash.find(inTheWay, schedule: schedule, now: date)
         if found != clashes { clashes = found }
         if let c = chosen, block(c)?.status != .planned { chosen = nil }
-        let up = Revision.due(finished, blocks: book.blocks, now: date, calendar: .current)
+        let up = Revision.due(rated, blocks: book.blocks, now: date, calendar: .current)
         if up != due { due = up }
         if let a = again, chapter(a)?.due(.current) == nil { again = nil }
     }

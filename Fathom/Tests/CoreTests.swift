@@ -272,13 +272,39 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(again.doneAt, at(23, 40))
         XCTAssertEqual(again.due(cal), at(0, day: 4 + 12))
         XCTAssertEqual(again.daysSince(at: at(10, day: 9), cal), 5)
-        XCTAssertNil(again.notDone().due(cal))
-        XCTAssertEqual(again.notDone(), Chapter(id: c.id, subjectId: c.subjectId, number: 4, title: "Refraction"), "a clean start if it's ticked again")
-        XCTAssertNil(chapter().due(cal), "nothing to go over until it's done")
+        XCTAssertNil(again.unrated().due(cal))
+        XCTAssertEqual(again.unrated(), Chapter(id: c.id, subjectId: c.subjectId, number: 4, title: "Refraction"), "a clean start if it's rated again")
+        XCTAssertNil(chapter().due(cal), "nothing comes back until it's rated")
         var elsewhere = chapter()
         elsewhere.doneAt = at(12)
         XCTAssertEqual(elsewhere.due(cal), at(0, day: 4), "ticked off by Claude, so it counts as medium")
         XCTAssertEqual(elsewhere.goneOver(.medium, at: at(12, day: 4)).gap, 7)
+    }
+
+    func testSayingHowHardIsNotGoingOverIt() {
+        let new = chapter(), c = new.rated(.medium, at: at(17))
+        XCTAssertEqual(c.due(cal), at(0, day: 4), "the first time starts it off")
+        XCTAssertEqual(Effort.allCases.map { c.rated($0, at: at(9, day: 3)).due(cal) }, [at(0, day: 7), at(0, day: 4), at(0, day: 2)], "a new answer counts from the same day")
+        XCTAssertEqual(new.rated(.hard, at: at(17)).rated(.medium, at: at(18)), c, "so changing your mind leaves no trace")
+        XCTAssertEqual(c.rated(.medium, at: at(9, day: 3)), c)
+        let later = c.goneOver(.medium, at: at(17, day: 4)).goneOver(.medium, at: at(17, day: 11))
+        XCTAssertEqual(later.gap, 12)
+        XCTAssertEqual(Effort.allCases.map { later.rated($0, at: at(9, day: 12)).gap }, [20, 12, 4])
+        XCTAssertEqual(later.rated(.hard, at: at(9, day: 12)).minutes, 40)
+        XCTAssertEqual(later.rated(.hard, at: at(9, day: 12)).revisedAt, at(17, day: 11))
+    }
+
+    func testABlockForSeveralChapters() {
+        let a = chapter("Force", done: at(17, day: -9)), b = chapter("Lenses", done: at(17, day: -9)), c = chapter("Sound", done: at(17, day: -9))
+        var x = block(18)
+        XCTAssertEqual(x.chapters, [])
+        x.chapterId = a.id
+        XCTAssertEqual(x.chapters, [a.id], "one from before there could be several")
+        x.chapters.append(b.id)
+        XCTAssertEqual(x.chapterId, a.id)
+        XCTAssertEqual(Revision.due([a, b, c], blocks: [x], now: at(9), calendar: cal).map(\.title), ["Sound"], "the plan has both")
+        x.chapters = []
+        XCTAssertNil(x.chapterId)
     }
 
     func testWhatIsDueAndInWhatOrder() {

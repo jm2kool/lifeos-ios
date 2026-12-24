@@ -28,12 +28,16 @@ is sent. That means look now:
    these and offered to send you a request, so don't change one nobody asked about. Do check it's no longer there after a change.
 3. Then bring the calendar up to date. Study goes in `blocks`, everything else in `calendar_events` (see the examples).
 
-4. `select * from fathom.revisions where state = 'due' and planned is null;` is finished chapters it's time to go over again, the
+4. Every study block says **exactly which chapters** it's for. `select id, starts, subject, title from fathom.agenda where state = 'planned' and chapter is null;`
+   is the ones that don't. Fill them in with `select fathom.set_chapters(id, 'Force, Refraction')`. The app shows them under Today, and completing
+   the block counts as going over each of them.
+
+5. `select * from fathom.revisions where state = 'due' and planned is null;` is rated chapters it's time to go over again, the
    hardest first. Plan one or two a day at a time from `free_slots`, asking for its `minutes`, with `plan_revision`. It sets the
    length, and says no if the chapter isn't due, the time is taken, the day already has two, or they've just taken it out of the plan. If nothing fits, leave it: the app
    brings it up as well.
 
-5. A request with the wish `plan_revision` asks for all its chapters to be planned, due yet or not. `inbox` lists them with how hard
+6. A request with the wish `plan_revision` asks for all its chapters to be planned, due yet or not. `inbox` lists them with how hard
    each was, when it's due, how long it needs and its id. Give each a time on its due day or soon after with `plan_revision`, and
    answer with the days and times.
 
@@ -44,9 +48,9 @@ If something came from Google Calendar, change it there as well, or the next cop
 | Table | What it holds | You'll mostly set |
 |---|---|---|
 | `subjects` | Subjects and their colours | `name`, `color` (`#RRGGBB`) |
-| `chapters` | Chapters per subject | `subject_id`, `number`, `title`, `done_at` (null = not done). The app fills in `effort`, `revised_at`, `gap_days` and `revise_minutes` when they say how hard it was |
+| `chapters` | Chapters per subject | `subject_id`, `number`, `title`. The app fills in the rest when they say how hard it is: `effort` (`easy`, `medium`, `hard`), `revised_at`, `gap_days`, `revise_minutes` and `done_at`. A chapter is never finished: `done_at` is only when they first rated it, so don't set it or read it as completed |
 | `tests` | Tests; each is a wreck on the chart | `title`, `subject_id`, `held_at`, `chapter_ids`, `done_at` |
-| `blocks` | Study blocks | `subject_id`, `chapter_id`, `test_id`, `title` (optional), `start_at`, `end_at`, `status` (`planned`, `done`, `let_go`) |
+| `blocks` | Study blocks | `subject_id`, `chapter_ids` (all it covers; `chapter_id` follows as the first), `test_id`, `title` (optional), `start_at`, `end_at`, `status` (`planned`, `done`, `let_go`) |
 | `block_moves` | Every move of a block, by whom, and whether it counted. Read only | |
 | `sessions` | What was really focused on, written by the app. `planned_minutes` 0 means a dive with no limit. Read only | |
 | `calendar_events` | Your copy of Google Calendar, apart from study. Grey in the app, and can't be started | `external_id`, `title`, `start_at`, `end_at`, `all_day` |
@@ -57,8 +61,8 @@ If something came from Google Calendar, change it there as well, or the next cop
 | `air` | Breaks they've saved. `minutes` in from a dive, or below zero for a break taken since; the sum is what's in the tank. Read only | |
 | `widget_keys` | A hash of the widget's key. Leave it alone | |
 
-Views to read: `agenda` (the plan, in words and local time), `session_log` (how each session went), `progress` (one line),
-`inbox` (requests waiting for you), `clashes` (what runs into a meal), `revisions` (finished chapters, how hard each was, and
+Views to read: `agenda` (the plan, in words and local time; `chapter` is every chapter, with commas, or null if nobody has said), `session_log` (how each session went), `progress` (one line),
+`inbox` (requests waiting for you), `clashes` (what runs into a meal), `revisions` (rated chapters, how hard each is, and
 when to go over it again).
 
 Deleting a row only marks it (`deleted_at`), so the phone hears about it. Set `deleted_at` back to null to undo. A planned
@@ -76,6 +80,10 @@ order by started_at desc limit 20;
 
 -- Free times in the next three days (add a third number to ask for a length other than the usual 45)
 select day, local_time, starts, fits from fathom.free_slots(current_date, current_date + 2);
+
+-- Say exactly which chapters a block is for: names or numbers, with commas. Part of a name will do if only one has it.
+-- It answers with the full names, and refuses one the subject hasn't got, with the list.
+select fathom.set_chapters('<block id>', 'Force, Refraction, Ch 7');
 
 -- Add a block for a chapter
 insert into fathom.blocks (subject_id, chapter_id, start_at, end_at)
@@ -127,10 +135,6 @@ update fathom.tests set chapter_ids = chapter_ids || (select c.id from fathom.ch
   where s.name = 'Physics' and c.number = 5 and c.deleted_at is null) where id = '<test id>';
 update fathom.tests set done_at = now() where id = '<test id>';
 
--- Tick off a chapter
-update fathom.chapters c set done_at = now() from fathom.subjects s
-where s.id = c.subject_id and s.name = 'Physics' and c.number = 3;
-
 -- What's due to be gone over again? Find it a time, then plan it.
 select chapter_id, subject, chapter, how_hard, last_over, due, minutes from fathom.revisions where state = 'due' and planned is null;
 select day, local_time, starts from fathom.free_slots(current_date, current_date + 1, 40);
@@ -151,8 +155,12 @@ delete from fathom.calendar_events where external_id = '<google event id>';
 
 ## Going over it again
 
-Ticking a chapter off starts the time to the next revision and asks how hard it was: slide the water up, and the deeper you
-sit, the harder it was. Harder comes back sooner and gets longer. After each revision it asks again.
+No chapter is ever finished: they all come back round until the test. **E**, **M** and **H** next to a chapter say how hard it is, at any
+time, and colour it green, amber or red. The first time starts the time to the next revision. Changing the answer later changes that
+time, but doesn't count as going over it. Harder comes back sooner and gets longer.
+
+Going over it is what counts: completing one of today's blocks (Plan → Today) or a dive on it, for every chapter the block has. After a
+dive on a single chapter it asks how hard it was: slide the water up, and the deeper you sit, the harder it was.
 
 | | The first time | After that | How long |
 |---|---|---|---|
@@ -164,8 +172,8 @@ The steps are 2, 4, 7, 12, 20, 35 and 60 days (`Core/Revision.swift`). What's du
 Chapters, and there's one notification a day at most, at a free time after 16:00, for three days. A chapter Claude has
 planned is left to its block.
 
-Plan → Chapters shows one subject or **All** of them, and **Hard**, **Medium** and **Easy** leave only the chapters that were that hard. An
-unfinished chapter has no difficulty yet. **Plan** there sends Claude the ones on show that have no time yet, with how hard each was, when
+Plan → Chapters shows one subject or **All** of them, and **Hard**, **Medium** and **Easy** leave only the chapters that are that hard. Plan → Today is
+the day's blocks with their chapters, and the only list with **Complete**: another day's block can't be completed ahead or afterwards, only dived on. **Plan** there sends Claude the ones on show that have no time yet, with how hard each was, when
 it's due and how long it needs (`Revision.request`, `plan_revision` in `requests`).
 
 ## Rewards

@@ -20,7 +20,7 @@ struct BlockSheet: View {
                     Text("\(Strays.name(for: block.id)) lives here. \(block.pushCount > 0 ? Words.pushes(block.pushCount).capitalizedFirst : "Slipped by"), worth \(Rules.lift(pushes: stage) + Rules.plunge(pushes: stage)) m when you do it.")
                         .font(.subheadline).foregroundStyle(Color.haze)
                 }
-                SubjectChips(chosen: $block.subjectId).onChange(of: block.subjectId) { block.chapterId = nil }
+                SubjectChips(chosen: $block.subjectId).onChange(of: block.subjectId) { block.chapters = [] }
                 if let s = block.subjectId, !store.chapters(of: s).isEmpty { chapters(s) }
                 when
                 if !isNew { actions }
@@ -34,24 +34,25 @@ struct BlockSheet: View {
     }
 
     private var stage: Int { Strays.stage(of: block, at: store.now) }
-    private var placeholder: String { store.chapter(block.chapterId)?.title.nonEmpty ?? store.subject(block.subjectId)?.name ?? "What is it?" }
+    private var placeholder: String { store.names(block) ?? store.subject(block.subjectId)?.name ?? "What is it?" }
 
     private func chapters(_ s: UUID) -> some View {
         Menu {
-            Button("No chapter") { block.chapterId = nil }
+            // As many as it covers. The menu stays open while you pick.
             ForEach(store.chapters(of: s)) { c in
-                Button { block.chapterId = c.id } label: {
-                    if c.doneAt != nil { Label(name(c), systemImage: "checkmark.circle") } else { Text(name(c)) }
-                }
+                Toggle(name(c), isOn: Binding(get: { block.chapters.contains(c.id) }, set: { on in
+                    if on { block.chapters.append(c.id) } else { block.chapters.removeAll { $0 == c.id } }
+                }))
             }
         } label: {
             HStack {
-                Text(store.chapter(block.chapterId).map(name) ?? "Any chapter").foregroundStyle(block.chapterId == nil ? Color.haze : .foam).lineLimit(1)
+                Text(store.names(block) ?? "Which chapters?").foregroundStyle(store.names(block) == nil ? Color.haze : .foam).lineLimit(3).multilineTextAlignment(.leading)
                 Spacer()
                 Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(Color.deep)
             }
-            .padding(.horizontal, 16).frame(height: 48).key(in: RoundedRectangle(cornerRadius: 18))
+            .padding(.horizontal, 16).padding(.vertical, 12).frame(minHeight: 48).key(in: RoundedRectangle(cornerRadius: 18))
         }
+        .menuActionDismissBehavior(.disabled).accessibilityIdentifier("chapters")
         .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 18))
     }
 
@@ -119,11 +120,11 @@ struct BlockSheet: View {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
                 if block.status == .planned { action("Dive now", "arrow.down", .lamp) { dismiss(); ship.dive(store.block(block.id)) } }
-                action(block.status == .done ? "Not done after all" : "Tick it off", block.status == .done ? "arrow.uturn.backward" : "checkmark", .foam) {
-                    var b = store.block(block.id) ?? block
-                    b.status = b.status == .done ? .planned : .done
-                    b.doneAt = b.status == .done ? Date() : nil
-                    store.put(b); Feel.tap(1); dismiss()
+                if block.status == .done {
+                    action("Not done after all", "arrow.uturn.backward", .foam) { ship.reopen(block); dismiss() }
+                } else if let b = store.block(block.id), Calendar.current.isDate(b.startAt, inSameDayAs: store.now) {
+                    // Only what's on today can be completed.
+                    action("Complete", "checkmark", .foam) { ship.complete(b); dismiss() }
                 }
             }
             HStack(spacing: 10) {

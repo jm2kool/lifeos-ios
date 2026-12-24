@@ -3,7 +3,7 @@ import Foundation
 /// How hard a chapter was: how deep the water felt.
 enum Effort: String, Codable, Sendable, CaseIterable { case easy, medium, hard }
 
-/// Going back over finished chapters. The gap grows each time it goes well and shrinks when it was hard, and the
+/// Going back over chapters, for as long as there are tests. Saying how hard one is starts it off. The gap grows each time it goes well and shrinks when it was hard, and the
 /// harder it was, the longer the next one gets. `fathom.revisions` in the database reads the same columns.
 enum Revision {
     /// Days from one time to the next. Medium moves one step along, easy two, and hard goes one back.
@@ -15,9 +15,16 @@ enum Revision {
 
     static func gap(after last: Int?, _ e: Effort) -> Int {
         let at = last.flatMap { l in gaps.lastIndex { $0 <= l } } ?? 0
-        let step = switch e { case .easy: 2; case .medium: 1; case .hard: -1 }
-        return gaps[max(0, min(gaps.count - 1, at + step))]
+        return gaps[max(0, min(gaps.count - 1, at + step(e)))]
     }
+
+    /// The same gap if the answer had been a different one.
+    static func gap(_ gap: Int, from old: Effort, to new: Effort) -> Int {
+        let at = gaps.lastIndex { $0 <= gap } ?? 0
+        return gaps[max(0, min(gaps.count - 1, at + step(new) - step(old)))]
+    }
+
+    private static func step(_ e: Effort) -> Int { switch e { case .easy: 2; case .medium: 1; case .hard: -1 } }
 
     static func minutes(_ e: Effort) -> Int { switch e { case .easy: 15; case .medium: 25; case .hard: 40 } }
 
@@ -33,10 +40,10 @@ enum Revision {
     }
 
     private static func planned(_ blocks: [Block], at now: Date) -> Set<UUID> {
-        Set(blocks.filter { $0.deletedAt == nil && $0.status == .planned && !Strays.swamOff($0, at: now) }.compactMap(\.chapterId))
+        Set(blocks.filter { $0.deletedAt == nil && $0.status == .planned && !Strays.swamOff($0, at: now) }.flatMap(\.chapters))
     }
 
-    /// Everything finished that has no block yet, due or not: the soonest first, and the harder one first on the same day.
+    /// Everything rated that has no block yet, due or not: the soonest first, and the harder one first on the same day.
     static func toPlan(_ chapters: [Chapter], blocks: [Block], now: Date, calendar: Calendar) -> [Chapter] {
         let planned = planned(blocks, at: now)
         return chapters
@@ -81,7 +88,7 @@ enum Revision {
 }
 
 extension Chapter {
-    /// One ticked off somewhere that didn't ask how hard it was counts as medium.
+    /// One started off somewhere that didn't ask how hard it was counts as medium.
     var felt: Effort? { doneAt == nil ? nil : effort ?? .medium }
     var gap: Int { gapDays ?? Revision.gap(after: nil, .medium) }
     var minutes: Int { reviseMinutes ?? Revision.minutes(effort ?? .medium) }
@@ -103,7 +110,24 @@ extension Chapter {
         lastOver.flatMap { cal.dateComponents([.day], from: cal.startOfDay(for: $0), to: cal.startOfDay(for: now)).day } ?? 0
     }
 
-    /// Finished, or gone over once more. The time to the next one starts here.
+    /// Says how hard it is, without having gone over it. The first time starts it coming back round. After that only the
+    /// answer changes, and with it the time to the next one: when you last went over it stays as it was.
+    func rated(_ e: Effort, at now: Date) -> Chapter {
+        guard let first = doneAt else { return goneOver(e, at: now) }
+        guard e != felt else { return self }
+        var c = self
+        if let at = revisedAt, at > first {
+            // As far along the steps as the new answer would have taken it.
+            c.gapDays = Revision.gap(gap, from: felt ?? .medium, to: e)
+        } else {
+            c.gapDays = Revision.gap(after: nil, e)
+        }
+        c.reviseMinutes = Revision.minutes(e)
+        c.effort = e
+        return c
+    }
+
+    /// Gone over once more. The time to the next one starts here.
     func goneOver(_ e: Effort, at now: Date) -> Chapter {
         var c = self
         c.gapDays = Revision.gap(after: doneAt == nil ? nil : gap, e)
@@ -121,8 +145,8 @@ extension Chapter {
         return c
     }
 
-    /// Not finished after all, so there's nothing to go back over.
-    func notDone() -> Chapter {
+    /// Not rated after all, so there's nothing to bring back round.
+    func unrated() -> Chapter {
         var c = self
         c.doneAt = nil
         c.effort = nil

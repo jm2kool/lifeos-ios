@@ -65,6 +65,8 @@ struct ChapterSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State var chapter: Chapter
     var isNew: Bool
+    /// Finds it a time.
+    var plan: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
@@ -79,7 +81,7 @@ struct ChapterSheet: View {
             Stepper("Number \(chapter.number ?? 0)", value: Binding(get: { chapter.number ?? 0 }, set: { chapter.number = $0 }), in: 0...99).foregroundStyle(Color.haze)
             if !isNew, chapter.doneAt != nil, let left = chapter.daysLeft(at: store.now, .current) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("\(Voice.name(chapter.effort ?? .medium)) last time. Again \(Words.again(left)), for \(Words.minutes(chapter.minutes)).").font(.subheadline).foregroundStyle(Color.haze)
+                    Text("\(Voice.name(chapter.effort ?? .medium)). Again \(Words.again(left)), for \(Words.minutes(chapter.minutes)).").font(.subheadline).foregroundStyle(Color.haze)
                     Button { dismiss(); ship.goOver(chapter) } label: {
                         Text("Go over it now").font(.subheadline.weight(.semibold)).foregroundStyle(Color.lamp).padding(.horizontal, 16).frame(height: 44).key()
                     }
@@ -87,6 +89,10 @@ struct ChapterSheet: View {
                 }
             }
             if !isNew {
+                Button { Feel.tick(); plan() } label: {
+                    Text("Plan a block for it").font(.subheadline.weight(.semibold)).foregroundStyle(Color.foam).padding(.horizontal, 16).frame(height: 44).key()
+                }
+                .buttonStyle(.plain)
                 Button("Delete", role: .destructive) {
                     let old = chapter
                     store.delete(chapter)

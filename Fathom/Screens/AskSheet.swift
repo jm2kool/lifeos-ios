@@ -6,7 +6,7 @@ struct AskSheet: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     var clash: Clash?
-    /// Finished chapters to make a plan for.
+    /// Chapters to make a plan for.
     var revise: [Chapter] = []
     @State private var wish = Ask.Wish.decide
     @State private var note = ""
@@ -141,7 +141,7 @@ struct AskSheet: View {
     }
 }
 
-/// One line when a meal is being run into, when Claude has written back, or when a finished chapter is due again.
+/// One line when a meal is being run into, when Claude has written back, or when a chapter is due again.
 struct Notices: View {
     @Environment(Ship.self) private var ship
     @Environment(Store.self) private var store

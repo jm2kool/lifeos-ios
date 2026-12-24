@@ -41,7 +41,7 @@ struct LandingScreen: View {
                     Text(l.session.title).label(.deep).padding(.top, 20).opacity(step > 1 ? 1 : 0)
                 } else {
                     BreakOffer(minutes: Rules.breakMinutes(seconds: l.session.focusedSeconds)).padding(.top, 26).opacity(step > 0 ? 1 : 0)
-                    TickOff().padding(.top, 14)
+                    HowHard().padding(.top, 14)
                 }
             }
             .animation(.smooth(duration: 0.5), value: asks)
@@ -77,28 +77,31 @@ private struct BreakOffer: View {
     }
 }
 
-/// The block's done, so maybe the chapter is as well.
-private struct TickOff: View {
-    @Environment(Ship.self) private var ship
+/// The block's done, so how hard were its chapters?
+private struct HowHard: View {
     @Environment(Store.self) private var store
     @Environment(Captain.self) private var captain
 
     var body: some View {
-        if let c = finishedChapter {
-            if c.doneAt == nil {
-                Button { Feel.tap(); ship.finished(c) } label: {
-                    Label("Tick off \(c.name)", systemImage: "circle").font(.subheadline.weight(.medium)).foregroundStyle(Color.foam).padding(.horizontal, 18).frame(height: 44).contentShape(Capsule())
-                }
-                .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule())
-            } else if let n = c.daysLeft(at: store.now, .current), n > 0 {
-                Label("\(c.name) again \(Words.again(n))", systemImage: "checkmark.circle.fill").font(.subheadline.weight(.medium)).foregroundStyle(Color.lamp).frame(minHeight: 44)
+        let list = chapters
+        // One you'd rated before has just been asked about.
+        if list.count == 1, list[0].felt != nil {
+            if let n = list[0].daysLeft(at: store.now, .current), n > 0 {
+                Label("\(list[0].name) again \(Words.again(n))", systemImage: "arrow.counterclockwise").font(.subheadline.weight(.medium)).foregroundStyle(Color.lamp).frame(minHeight: 44)
+            }
+        } else if !list.isEmpty {
+            VStack(spacing: 4) {
+                Text("How hard?").label()
+                ScrollView { VStack(spacing: 0) { ForEach(list) { RateRow(chapter: $0) } } }
+                    .scrollBounceBehavior(.basedOnSize).frame(maxHeight: CGFloat(min(list.count, 4)) * 46).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
 
-    private var finishedChapter: Chapter? {
-        guard let l = captain.landing, l.session.blockId == nil || store.block(l.session.blockId)?.status == .done else { return nil }
-        return store.chapter(l.session.chapterId)
+    private var chapters: [Chapter] {
+        guard let s = captain.landing?.session else { return [] }
+        guard let b = store.block(s.blockId) else { return [store.chapter(s.chapterId)].compactMap { $0 } }
+        return b.status == .done ? store.chapters(in: b) : []
     }
 }
 
@@ -118,7 +121,7 @@ struct BreakScreen: View {
                 if let b = Now.after(.open, blocks: store.blocks, now: store.now, calendar: .current) {
                     Text("Then \(store.title(b)) at \(Words.time(b.startAt))").font(.subheadline).foregroundStyle(Color.haze).padding(.top, 4)
                 }
-                TickOff().padding(.top, 16)
+                HowHard().padding(.top, 16)
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 30).padding(.top, 18).padding(.bottom, 24)

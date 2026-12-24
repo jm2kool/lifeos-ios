@@ -12,7 +12,6 @@ struct DepthScreen: View {
     @State private var grip: Double?
     @State private var notch = 0
 
-    private var first: Bool { rating.before.doneAt == nil }
     private var next: Chapter { rating.before.goneOver(effort, at: rating.at) }
 
     var body: some View {
@@ -20,8 +19,8 @@ struct DepthScreen: View {
             water.ignoresSafeArea()
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(first ? "\(rating.before.name) is done" : "\(rating.before.name), again").label().lineLimit(1)
-                    Text(first ? "How hard was it?" : "How hard was it this time?").font(.story(31, .medium)).foregroundStyle(Color.foam).fixedSize(horizontal: false, vertical: true)
+                    Text("\(rating.before.name), again").label().lineLimit(1)
+                    Text("How hard was it this time?").font(.story(31, .medium)).foregroundStyle(Color.foam).fixedSize(horizontal: false, vertical: true)
                     Text(Voice.name(effort)).font(.dial(42)).foregroundStyle(Color.lamp).contentTransition(.numericText()).padding(.top, 14)
                     Text("Again \(Words.again(next.gap)), for \(Words.minutes(next.minutes)).").font(.subheadline).foregroundStyle(Color.haze).contentTransition(.numericText())
                         .accessibilityIdentifier("again-when")
@@ -34,7 +33,7 @@ struct DepthScreen: View {
                     Feel.tick()
                     dismiss()
                 } label: {
-                    Text(first ? "Not done after all" : "Didn't get to it").font(.subheadline.weight(.medium)).foregroundStyle(Color.haze).padding(.horizontal, 20).frame(minHeight: 44).contentShape(Rectangle())
+                    Text("Didn't get to it").font(.subheadline.weight(.medium)).foregroundStyle(Color.haze).padding(.horizontal, 20).frame(minHeight: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).frame(maxWidth: .infinity).accessibilityIdentifier("takeback")
             }
@@ -113,19 +112,5 @@ struct DepthScreen: View {
         store.put(next)
         Feel.arrive()
         dismiss()
-    }
-}
-
-/// Fills up as the day to go over it again comes round.
-struct Filling: View {
-    var full: Double
-    var color: Color
-
-    var body: some View {
-        Circle().stroke(Color.white.opacity(0.2), lineWidth: 1)
-            .background(alignment: .bottom) { Rectangle().fill(color.opacity(0.7)).frame(height: 20 * max(0.12, min(1, full))) }
-            .clipShape(Circle())
-            .frame(width: 20, height: 20)
-            .accessibilityHidden(true)
     }
 }

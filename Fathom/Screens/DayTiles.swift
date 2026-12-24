@@ -105,6 +105,7 @@ struct BlockTile: View {
         if let g = growing { return "\(time) · \(Words.ordinal(g)) push" }
         var bits = [time]
         if let s = store.subject(block.subjectId), s.name != store.title(block) { bits.append(s.name) }
+        if let c = store.covers(block) { bits.append(c) }
         if block.pushCount > 0 { bits.append(Words.pushes(block.pushCount)) } else if Strays.slipped(block, at: store.now) { bits.append("slipped by") }
         return bits.joined(separator: " · ")
     }

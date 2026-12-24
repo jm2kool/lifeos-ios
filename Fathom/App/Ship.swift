@@ -36,7 +36,7 @@ final class Ship {
     var asking: Asking?
     var showsRewards = false
     var showsAir = false
-    /// A chapter just finished, or gone over again. Its next time is already set; this asks how hard it was.
+    /// A chapter just gone over again. Its next time is already set; this asks how hard it was.
     struct Rating: Identifiable {
         let id = UUID()
         /// The chapter as it was, so the answer can be changed or taken back.
@@ -75,7 +75,7 @@ final class Ship {
         captain = Captain(store: s)
         courier = Courier(store: s, account: account)
         captain.planAlerts = { [weak self] in self?.planAlerts() }
-        captain.wentOver = { [weak self] in self?.finished($0) }
+        captain.wentOver = { [weak self] in self?.wentOver($0) }
         captain.send = { [weak self] in await self?.courier.sync() }
         s.changed = { [weak self] in
             self?.courier.kick()
@@ -182,16 +182,45 @@ final class Ship {
 
     // MARK: Chapters
 
-    /// Ticked off, or gone over once more. The time to the next one starts now, then it asks how hard it was.
-    func finished(_ c: Chapter) {
+    /// Gone over once more. The time to the next one starts now, then it asks how hard it was.
+    private func wentOver(_ c: Chapter) {
         let now = Date()
         withAnimation(.snappy) { store.put(c.goneOver(c.effort ?? .medium, at: now)) }
         rating = Rating(before: c, at: now)
     }
 
-    func notDone(_ c: Chapter) {
-        withAnimation(.snappy) { store.put(c.notDone()) }
-        store.toast = .init(text: "\(c.name) isn't done any more, so it won't come back round.") { [weak self] in self?.store.put(c) }
+    /// How hard a chapter is, whenever you like. It doesn't mean you've finished it, or gone over it. Nothing takes it back.
+    func rate(_ c: Chapter, _ e: Effort?) {
+        Feel.tap(0.8)
+        withAnimation(.snappy) { store.put(e.map { c.rated($0, at: Date()) } ?? c.unrated()) }
+        if e == nil { store.toast = .init(text: "\(c.name) isn't rated any more, so it won't come back round.") { [weak self] in self?.store.put(c) } }
+    }
+
+    /// One of today's blocks, done. Its chapters have been gone over, as hard as you last said they were.
+    func complete(_ block: Block) {
+        guard let old = store.block(block.id), old.status == .planned else { return }
+        let before = store.chapters(in: old), now = Date()
+        var b = old
+        b.status = .done
+        b.doneAt = now
+        withAnimation(.snappy) {
+            store.put(b)
+            store.goneOver(before, at: now)
+        }
+        Feel.arrive()
+        store.toast = .init(text: "\(store.title(b)), done for today.") { [weak self] in
+            self?.store.put(old)
+            before.forEach { self?.store.put($0) }
+        }
+    }
+
+    /// Not done after all.
+    func reopen(_ block: Block) {
+        guard var b = store.block(block.id) else { return }
+        b.status = .planned
+        b.doneAt = nil
+        Feel.tick()
+        withAnimation(.snappy) { store.put(b) }
     }
 
     /// Lines a chapter up to be gone over again. The Dive button does the rest.
@@ -329,7 +358,7 @@ final class Ship {
             guard !Task.isCancelled else { return }
             Alerts.plan(store.blocks.map { ($0, store.title($0), store.revision($0) == nil ? nil : store.chapter($0.chapterId)) }, diving: captain.dive?.blockId, now: Date())
             Alerts.clashes(store.openClashes, now: Date())
-            Alerts.again(Revision.reminders(store.finished, blocks: store.book.blocks, schedule: store.schedule, busy: store.busy(), now: Date()), diving: captain.dive?.isUnderway == true, now: Date())
+            Alerts.again(Revision.reminders(store.rated, blocks: store.book.blocks, schedule: store.schedule, busy: store.busy(), now: Date()), diving: captain.dive?.isUnderway == true, now: Date())
         }
     }
 

@@ -50,6 +50,14 @@ enum Demo {
                 block(4, 2, 0, now.addingTimeInterval(12_600)), block(5, 0, 4, now.addingTimeInterval(86_400), pushes: 0), block(6, 4, 0, now.addingTimeInterval(90_000)),
                 block(7, 0, 5, now.addingTimeInterval(2 * 86_400)), block(8, 2, 1, now.addingTimeInterval(4 * 86_400), pushes: 3),
             ]
+            if env["FATHOM_TODAY"] != nil {
+                // Two at noon-ish whatever the hour is: one with two chapters, and one nobody has named any for.
+                var two = block(9, 0, 0, day.addingTimeInterval(11 * 3600)), none = block(10, 4, 0, day.addingTimeInterval(12 * 3600))
+                two.title = "Physics revision"; two.chapters = [id(120), id(122)]
+                none.title = "Read a bit"; none.chapters = []
+                b.blocks = [two, none, block(5, 0, 4, now.addingTimeInterval(86_400))]
+                b.chapters[0] = b.chapters[0].unrated().goneOver(.medium, at: now.addingTimeInterval(-4 * 86_400))
+            }
             if env["FATHOM_AGAIN"] != nil {
                 // Finished four days ago, so it's time to go over it again.
                 b.chapters[0] = b.chapters[0].goneOver(.medium, at: now.addingTimeInterval(-4 * 86_400))
@@ -57,8 +65,8 @@ enum Demo {
             }
             if env["FATHOM_RATED"] != nil {
                 b.chapters[0] = b.chapters[0].goneOver(.medium, at: now.addingTimeInterval(-5 * 86_400))
-                b.chapters[1] = b.chapters[1].notDone().goneOver(.hard, at: now)
-                b.chapters[6] = b.chapters[6].notDone().goneOver(.easy, at: now)
+                b.chapters[1] = b.chapters[1].unrated().goneOver(.hard, at: now)
+                b.chapters[6] = b.chapters[6].unrated().goneOver(.easy, at: now)
             }
             b.events = [CalendarEvent(id: id(80), title: "Tuition", startAt: now.addingTimeInterval(8400), endAt: now.addingTimeInterval(11_400))]
             b.sessions = (0..<14).map { i in

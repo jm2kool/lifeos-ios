@@ -27,8 +27,9 @@ struct Chapter: SyncRow {
     var number: Int?
     var title = ""
     var sort = 0
+    /// When you first said how hard it is, which is what starts it coming back round. A chapter is never finished.
     var doneAt: Date?
-    /// How hard it was the last time, and when that was. See `Revision`.
+    /// How hard it is, and when you last went over it. See `Revision`.
     var effort: Effort?
     var revisedAt: Date?
     /// Days from then until it's time to go over it again, and how long to give it.
@@ -58,7 +59,10 @@ struct Block: SyncRow {
 
     var id = UUID()
     var subjectId: UUID?
+    /// The first of `chapters`, for anything that only knows about one.
     var chapterId: UUID?
+    /// Missing in blocks saved before there could be several.
+    var chapterIds: [UUID]?
     var testId: UUID?
     var title = ""
     var note: String?
@@ -74,6 +78,12 @@ struct Block: SyncRow {
     var deletedAt: Date?
 
     var duration: TimeInterval { endAt.timeIntervalSince(startAt) }
+
+    /// Exactly which chapters it's for, in order.
+    var chapters: [UUID] {
+        get { chapterIds ?? [chapterId].compactMap { $0 } }
+        set { chapterIds = newValue; chapterId = newValue.first }
+    }
 }
 
 /// A focus session: one dive.
