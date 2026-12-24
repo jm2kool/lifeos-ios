@@ -4,15 +4,18 @@ import SwiftUI
 struct NowScreen: View {
     @Environment(Ship.self) private var ship
     @Environment(Store.self) private var store
+    /// The night you asked to see everything on.
+    @AppStorage("eveHidden") private var hidden = ""
 
     var body: some View {
+        let found = store.eve, eve = found?.key(.current) == hidden ? nil : found
         ZStack {
             SeaTouch(canPlay: true).ignoresSafeArea()
             VStack(spacing: 0) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 0) {
                         Gauge()
-                        NextReward(quiet: true)
+                        if eve == nil { NextReward(quiet: true) }
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 14) {
@@ -24,14 +27,25 @@ struct NowScreen: View {
                         AirLeft()
                     }
                 }
-                VStack(spacing: 14) {
-                    Briefing().allowsHitTesting(false)
-                    Notices()
+                if let eve {
+                    EveCard(eve: eve) { withAnimation(.smooth) { hidden = eve.key(.current) } }
+                        .padding(.top, 10)
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { ship.world.words = $0 }
+                        .layoutPriority(1)
+                    // The sub hangs at about two thirds of the way down, so this much is its own.
+                    Spacer(minLength: max(200, ship.world.size.y * 0.32))
+                    Below(quiet: true)
+                } else {
+                    VStack(spacing: 14) {
+                        Briefing().allowsHitTesting(false)
+                        Notices()
+                        if let found { EveBack(eve: found) { withAnimation(.smooth) { hidden = "" } } }
+                    }
+                    .padding(.top, 10)
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { ship.world.words = $0 }
+                    Spacer(minLength: 200)
+                    Below()
                 }
-                .padding(.top, 10)
-                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { ship.world.words = $0 }
-                Spacer(minLength: 200)
-                Below()
             }
             .padding(.horizontal, 22).padding(.top, 4).padding(.bottom, 18)
         }
@@ -133,11 +147,15 @@ private struct Briefing: View {
 private struct Below: View {
     @Environment(Ship.self) private var ship
     @Environment(Store.self) private var store
+    /// The night before a test: only who swam past, or the stray you touched.
+    var quiet = false
 
     var body: some View {
         Group {
             if let s = ship.spotted {
                 lines("Just passing", s.name, Color(hex: s.color))
+            } else if quiet {
+                if let b = store.block(store.chosen) { lines("Lined up", store.title(b), .foam.opacity(0.85)) }
             } else if let c = store.chapter(store.again) {
                 HStack(spacing: 8) {
                     if (store.left(c) ?? 1) <= 0 { chip("Not today") { ship.notToday(c) } }

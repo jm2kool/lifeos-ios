@@ -107,6 +107,13 @@ enum Alerts {
         }
     }
 
+    /// The night before a test: one, at bedtime, and that's all.
+    static func bedtime(_ next: (at: Date, test: Exam)?, now: Date) {
+        center.removePendingNotificationRequests(withIdentifiers: ["eve-bed"])
+        guard wanted, let next, next.at < now.addingTimeInterval(2 * 86_400) else { return }
+        add("eve-bed", "Lights out", "\(next.test.title) is at \(Words.time(next.test.heldAt)). What you know now you'll know better after sleep.", at: next.at, now: now)
+    }
+
     static func dive(_ d: Dive?, now: Date, meal: MealSpan?, next: String?) {
         let marks = stride(from: 30, through: Rules.freeLimit / 60, by: 30).map { "dive-mark-\($0)" }
         center.removePendingNotificationRequests(withIdentifiers: ["dive-end", "dive-meal", "dive-drift", "dive-drift-2", "dive-rest"] + marks)

@@ -24,6 +24,7 @@ struct LogScreen: View {
                 Week().padding(.horizontal, 22).padding(.top, 14).padding(.bottom, 20)
                 if !store.sea.log.isEmpty { BestTime().padding(.horizontal, 22).padding(.bottom, 24) }
                 NextReward().frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 22).padding(.bottom, 24)
+                YearRow()
                 ForEach(rows) { r in
                     switch r {
                     case .zone(let z): zone(z)
