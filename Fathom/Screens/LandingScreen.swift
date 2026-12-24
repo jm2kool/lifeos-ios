@@ -58,7 +58,7 @@ struct LandingScreen: View {
                 if !l.prizes.isEmpty, !Task.isCancelled { chest = true }
             }
             .accessibilityElement(children: .contain)
-            .sheet(isPresented: $chest) { PrizeSheet(prizes: l.prizes) }
+            .sheet(isPresented: $chest) { PrizeSheet(prizes: Array(repeating: l.prizes, count: Int(ProcessInfo.processInfo.environment["FATHOM_CHESTS"] ?? "") ?? 1).flatMap { $0 }) }
         }
     }
 }

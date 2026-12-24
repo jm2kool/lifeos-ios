@@ -22,6 +22,10 @@ jobs:
   look:
     runs-on: macos-26
     timeout-minutes: 52
+    strategy:
+      fail-fast: false
+      matrix:
+        busy: [0, 3]
     steps:
       - uses: actions/checkout@v4
 
@@ -50,19 +54,20 @@ jobs:
         run: |
           (nohup xcrun simctl io "$UDID" recordVideo --codec h264 --force loop.mp4 >/dev/null 2>&1 & echo $! > rec.pid)
           set +e
+          for i in $(seq 1 ${{ matrix.busy }}); do (nohup perl -e 'alarm 1300; 1 while 1' >/dev/null 2>&1 &); done
           # Stopped after twenty-one minutes, so there's always a log to read.
           perl -e 'alarm shift; exec @ARGV' 1260 xcodebuild test-without-building -project Fathom.xcodeproj -scheme Fathom -derivedDataPath dd -destination "id=$UDID" \
-            -resultBundlePath look.xcresult -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 240 CODE_SIGNING_ALLOWED=NO > test.log 2>&1
+            -resultBundlePath look.xcresult -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 1080 -only-testing:FathomUITests/ChestTests CODE_SIGNING_ALLOWED=NO > test.log 2>&1
           OK=$?
           kill -INT "$(cat rec.pid)"; sleep 4
           mkdir -p shots && xcrun xcresulttool export attachments --path look.xcresult --output-path shots >/dev/null 2>&1
-          grep -E "error:|Test Case.*(passed|failed)|XCTAssert" test.log | sort -u | head -60
+          grep -E "error:|Test Case.*(passed|failed)|XCTAssert|^CHEST" test.log | sort -u | head -160
           exit $OK
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: fathom-look
+          name: chest-${{ matrix.busy }}
           path: |
             Fathom/shots
             Fathom/loop.mp4
