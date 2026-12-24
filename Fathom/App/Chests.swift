@@ -5,7 +5,7 @@ extension Store {
     var rewards: [Reward] { Rewards.list(book.rewards) }
     var focused: Int { Rewards.focused(book.sessions) }
     /// Won and not used yet, the newest first.
-    var waiting: [Prize] { book.prizes.filter { $0.deletedAt == nil && $0.usedAt == nil }.sorted { $0.mark > $1.mark } }
+    var unspent: [Prize] { book.prizes.filter { $0.deletedAt == nil && $0.usedAt == nil }.sorted { $0.mark > $1.mark } }
 
     /// Hands out any chests this dive reached. Asking again gives the same ones.
     func award(for dive: Session) -> [Prize] {
