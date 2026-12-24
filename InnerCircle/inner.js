@@ -12,7 +12,7 @@
 const CLUB='Inner Circle Reserve';
 document.documentElement.style.setProperty('--club','"'+CLUB.toUpperCase()+'"');
 const INNER_N=6,INNER_M=6,INNER_KEY='ic_inner',INNER_SEEN='inner:1';
-const IPREV=(p=>['preview','opening','guest','envelope'].includes(p)?p:'')(new URLSearchParams(location.search).get('inner'));
+const IPREV=(p=>['preview','opening','guest','envelope','camera'].includes(p)?p:'')(new URLSearchParams(location.search).get('inner'));
 const INTRO_HTML=(i=>{const c=i.cloneNode(true);c.classList.remove('ii');return c.outerHTML})(document.getElementById('intro'));
 const iiCalm=()=>!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 const iiLS=v=>{try{if(v===undefined)return localStorage.getItem(INNER_KEY)||'';v?localStorage.setItem(INNER_KEY,v):localStorage.removeItem(INNER_KEY)}catch(_){}return ''};
@@ -164,6 +164,64 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 function openEv(id){go('event',id);const a=mine(id),v=(S.inv||{})[id],e=evById(id);
  if(a&&a.status==='approved'&&v&&v.on&&e&&!isPast(e)&&seenSet().has('env:'+a.id))envReplay(id)}
 
+/* ---------- the Camera tab: every camera you've been handed, and the way in through its lens ---------- */
+let czN=0;
+/* one disposable camera, wrapped in its event's colour. The lens sits at 150,124 of a 300 × 214 drawing */
+const CZ={w:300,h:214,x:150,y:124,p:13};
+function camArt(acc,shots){const k='cz'+(++czN),c=/^#[0-9a-f]{6}$/i.test(acc||'')?acc:'#8E2733',hi=envTone(c,.09),lo=envTone(c,-.12);
+ return `<svg viewBox="0 0 300 214" aria-hidden="true"><defs><linearGradient id="${k}b" x2=".25" y2="1"><stop stop-color="${hi}"/><stop offset=".55" stop-color="${c}"/><stop offset="1" stop-color="${lo}"/></linearGradient>
+<radialGradient id="${k}g" cx=".36" cy=".3" r=".85"><stop stop-color="#6f8a99"/><stop offset=".35" stop-color="#2b3b46"/><stop offset="1" stop-color="#0a0e12"/></radialGradient><linearGradient id="${k}r" x2=".7" y2="1"><stop stop-color="#4a423c"/><stop offset=".5" stop-color="#15110f"/><stop offset="1" stop-color="#2e2824"/></linearGradient>
+<linearGradient id="${k}f" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".5" stop-color="#d9d4c8"/><stop offset="1" stop-color="#f6f1e6"/></linearGradient><clipPath id="${k}c"><rect x="8" y="20" width="284" height="186" rx="20"/></clipPath></defs>
+<rect x="38" y="8" width="46" height="18" rx="7" fill="#8f4d12"/><rect x="38" y="6" width="46" height="15" rx="7" fill="#E58B2A"/><rect x="222" y="13" width="34" height="12" rx="3" fill="#1a1412"/>
+<g clip-path="url(#${k}c)"><rect x="8" y="20" width="284" height="186" fill="url(#${k}b)"/><rect x="8" y="20" width="284" height="46" fill="#F0E3CB"/><rect x="8" y="66" width="284" height="1.5" fill="#000" fill-opacity=".18"/><rect x="8" y="178" width="284" height="5" fill="#E6CF9F" fill-opacity=".75"/><rect x="8" y="187" width="284" height="1.6" fill="#E6CF9F" fill-opacity=".5"/></g>
+<rect x="8.7" y="20.7" width="282.6" height="184.6" rx="19.3" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="1.4"/>
+<text x="26" y="42" font-family="'Cormorant Garamond',Georgia,serif" font-weight="600" font-size="14.5" letter-spacing="2.2" fill="#3a1710">INNER</text><text x="26" y="57" font-family="'Cormorant Garamond',Georgia,serif" font-weight="600" font-size="14.5" letter-spacing="2.2" fill="#3a1710">CIRCLE</text>
+<rect x="127" y="29" width="46" height="28" rx="6" fill="#15110f"/><rect x="132" y="33.5" width="36" height="19" rx="3.5" fill="#4f6673"/><path d="M132 48 150 33.500H160L138 52.500H135.500Q132 52.500 132 49Z" fill="#fff" fill-opacity=".22"/>
+<rect x="206" y="28" width="70" height="31" rx="6" fill="#15110f"/><rect x="211" y="32.5" width="60" height="22" rx="3" fill="url(#${k}f)"/>${[218,226,234,242,250,258].map(x=>`<path d="M${x} 32.500v22" stroke="#a79f90" stroke-opacity=".5" stroke-width="1"/>`).join('')}
+<g font-family="Inter,sans-serif" font-weight="600" fill="#F0E3CB"><text x="28" y="150" font-size="26" font-family="'Cormorant Garamond',Georgia,serif">${esc(shots||CAM_SHOTS)}</text><text x="28" y="163" font-size="7" letter-spacing="1.4">EXPOSURES</text><text x="272" y="163" text-anchor="end" font-size="7" letter-spacing="1.4">SINGLE USE</text></g>
+<circle cx="150" cy="127" r="57" fill="#000" fill-opacity=".28"/><circle cx="150" cy="124" r="55" fill="url(#${k}r)"/><circle cx="150" cy="124" r="54.2" fill="none" stroke="#fff" stroke-opacity=".2"/><circle cx="150" cy="124" r="44" fill="none" stroke="#E6CF9F" stroke-opacity=".8" stroke-width="1.5"/><g transform="translate(100 74)">${segRing(50,49.2,1.6,24,6,'#8d8176',.55)}</g>
+<circle cx="150" cy="124" r="37" fill="#080605"/><circle cx="150" cy="124" r="32" fill="url(#${k}g)"/><circle cx="150" cy="124" r="22" fill="#0b1015" stroke="#8fb0c0" stroke-opacity=".28"/><circle cx="150" cy="124" r="${CZ.p}" fill="#050302"/>
+<ellipse cx="137" cy="108" rx="9" ry="5" fill="#fff" fill-opacity=".5" transform="rotate(-38 137 108)"/><circle cx="165" cy="140" r="2.6" fill="#c79bff" fill-opacity=".45"/></svg>`}
+function camsList(){const adm=isAdmin(),L=adm?{...S.rolls,...S.rollAll}:S.rolls||{},k={open:0,early:1,done:2};
+ return Object.entries(L).filter(([,r])=>r&&r.on).map(([eid,r])=>({eid,r,st:camState(r)})).sort((a,b)=>k[a.st]-k[b.st]||(a.st==='early'?camMs(a.r.openAt)-camMs(b.r.openAt):camMs(b.r.devAt)-camMs(a.r.devAt)))}
+function camSays(x){if(x.st==='early')return ['Unlocks '+camWhen(x.r.openAt),''];if(x.st==='done')return ['Photos are ready','ok'];const n=Math.max(0,x.r.shots-camLocal(x.r).length);return [n?`${n} shot${n===1?'':'s'} left`:'Off to the darkroom','on']}
+function camsView(){const top='<h1 class="hero-t" style="margin-top:4px">Your cameras</h1>',W=x=>`<div class="wrap cms" style="padding-top:84px">${x}</div>`;
+ if(!S.authReady)return loading();
+ if(!S.user)return W(`${top}<p class="sub" style="margin:10px 0 0">Every event hands you a disposable camera. Sign in to pick yours up.</p><div class="cms-0">${camArt('#8E2733')}</div><button class="btn g" onclick="login({v:'cams'})">${I.g}<span>Continue with Google</span></button>`);
+ const L=camsList();
+ if(!L.length)return !S.myLoaded||!(S.rollTried||(isAdmin()&&S.rollLoaded))?loading():W(`${top}<p class="sub" style="margin:10px 0 0">None yet. You’re handed one at each event you have a seat at.</p><div class="cms-0">${camArt('#8E2733')}</div><button class="btn" onclick="go('home')">See active events</button>`);
+ return W(`${top}<p class="sub" style="margin:10px 0 0">Pick one up. No previews, no second takes.</p><div class="cms-g${L.length===1?' one':''}">${L.map((x,i)=>{const [t,c]=camSays(x);return `<button class="cmsc" style="animation-delay:${Math.min(i,7)*.07}s" onclick="camZoom(this,'${esc(x.eid)}')"><span class="cmsc-a">${camArt(x.r.acc,x.r.shots)}</span><b>${esc(x.r.title)}</b>${x.r.date?`<small>${esc(x.r.date)}</small>`:''}<em class="${c}">${esc(t)}</em></button>`}).join('')}</div>`)}
+/* where a camera leads: the viewfinder or its countdown, or the album once the film is developed */
+function camEnter(eid){const x=camsList().find(y=>y.eid===eid);if(!x)return;
+ if(x.st==='done'&&IPREV)return toast('A made-up camera, so there are no photos in it');
+ if(x.st==='done'||!(S.rolls||{})[eid])openAlbum(x.r.token);else go('cam',eid)}
+/* the camera flies up, you go in through the lens, and the aperture opens on what's inside. Only transform and opacity move */
+let czOn=false;
+async function camZoom(btn,eid){if(czOn)return;const x=camsList().find(y=>y.eid===eid),svg=btn.querySelector('svg');if(!x)return;
+ if(!svg||!svg.animate||(x.st==='done'&&IPREV)||(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches))return camEnter(eid);
+ czOn=true;let entered=false;const el=document.createElement('div');el.className='cmz';
+ try{const b=svg.getBoundingClientRect(),W=innerWidth,H=innerHeight,D=Math.ceil(Math.hypot(W,H)),F=Math.round(Math.min(W,H*.8)*2.5),u=F/CZ.w,s0=b.width/F,s1=D*.56/(CZ.p*u);
+  const lx=b.left+b.width*CZ.x/CZ.w,ly=b.top+b.height*CZ.y/CZ.h,cx=W/2,cy=H/2;
+  el.innerHTML=`<div class="cmz-bg"></div><div class="cmz-c" style="width:${F}px;left:${-CZ.x*u}px;top:${-CZ.y*u}px;transform-origin:${CZ.x*u}px ${CZ.y*u}px">${camArt(x.r.acc,x.r.shots)}</div><div class="cmz-i">${Array.from({length:8},()=>`<i style="width:${2*D}px;height:${D}px;margin-left:${-D}px"></i>`).join('')}</div>`;
+  /* the zoom is sampled so it grows by the same factor each instant, which is what moving into something looks like */
+  const ez=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2,N=40,K=[];
+  for(let i=0;i<=N;i++){const t=i/N,p=Math.min(1,t/.55),m=1-Math.pow(1-p,3),s=s0*Math.pow(s1/s0,ez(t));K.push({transform:`translate(${(lx+(cx-lx)*m).toFixed(2)}px,${(ly+(cy-ly)*m).toFixed(2)}px) rotate(${(-5*Math.sin(Math.PI*Math.min(1,t/.7))).toFixed(2)}deg) scale(${s.toFixed(5)})`})}
+  const c=el.querySelector('.cmz-c');c.style.transform=K[0].transform;document.body.appendChild(el);btn.classList.add('up');try{navigator.vibrate&&navigator.vibrate(10)}catch(_){}
+  el.querySelector('.cmz-bg').animate([{opacity:0},{opacity:1}],{duration:620,easing:'ease-out',fill:'both'});
+  await envWait(c.animate(K,{duration:1350,fill:'both'}).finished,2200);if(!el.isConnected)return;
+  /* inside the lens: closed aperture, while the page behind gets ready */
+  const iris=el.querySelector('.cmz-i'),L=[...iris.children],at=(k,d)=>`rotate(${k*45}deg) translateY(${d}px)`;L.forEach((n,k)=>{n.style.transform=at(k,0)});iris.style.visibility='visible';c.remove();el.querySelector('.cmz-bg').remove();
+  entered=true;camEnter(eid);
+  const t0=Date.now();await new Promise(r=>setTimeout(r,160));while(S.view==='cam'&&x.st==='open'&&!CAM.stream&&!CAM.manual&&Date.now()-t0<900)await new Promise(r=>setTimeout(r,60));
+  if(!el.isConnected)return;
+  iris.animate([{transform:'rotate(0deg)'},{transform:'rotate(38deg)'}],{duration:950,easing:'cubic-bezier(.5,0,.2,1)',fill:'both'});
+  await envWait(Promise.all(L.map((n,k)=>n.animate([{transform:at(k,0)},{transform:at(k,D*.56)}],{duration:950,easing:'cubic-bezier(.55,0,.25,1)',fill:'both'}).finished)),1600)}
+ catch(err){console.error('camera zoom',err)}
+ finally{const gone=!el.isConnected&&!entered;el.remove();btn.classList.remove('up');czOn=false;if(!entered&&!gone)camEnter(eid)}}
+window.addEventListener('popstate',()=>document.querySelectorAll('.cmz').forEach(n=>n.remove()));
+function camDemo(){const n=Date.now(),R=(title,date,acc,a,d)=>({title,date,acc,on:true,share:false,shots:10,token:'preview'+acc.slice(1),openAt:new Date(n+a*36e5),devAt:new Date(n+d*36e5)});
+ S.rolls={c1:R('Carols & Classics','26 December','#1f4d3a',-2,14),c2:R('First Light Supper','9 January','#1f4d5a',300,320),c3:R('Graze & Bluff','31 October','#8E2733',-1300,-1280),c4:R('Pace & Pour','28 November','#9a5a1c',-640,-620)};S.rollTried=true}
+
 /* ---------- invitation-only evenings and early access ---------- */
 const iiFree=e=>isInner()||isAdmin()||!!mine(e.id);
 const iiLocked=e=>!!(e&&e.inner)&&!iiFree(e);
@@ -229,8 +287,9 @@ const iiDemoEv=()=>IPREV?[{...STARTER,id:'demo-invite',tag:'By invitation',title
   {...STARTER,id:'demo-invite2',tag:'By invitation',title:'After the Last Course',head:'After the Last Course',sub:'The part of the night nobody posts about.',date:'Date shared with guests',short:'Date with your invitation',poster:'',acc:'#4a2030',inner:true,order:-2},
  {...STARTER,id:'demo-early',tag:'Early access',title:'First Light Supper',head:'First Light Supper',sub:'Dinner that ends at dawn.',date:'Date to be announced',short:'Soon',poster:'',acc:'#1f4d5a',earlyUntil:Date.now()+3*864e5,order:-1}]:[];
 function innerDemo(){const T=[['Graze & Bluff','31 OCT 2026','#8E2733'],['Supper & Vinyl','7 NOV 2026','#1f4d5a'],['The Blind Pour','14 NOV 2026','#4b2a63'],['Garden Party','28 NOV 2026','#2f5a34'],['Monsoon Table','5 DEC 2026','#28486e'],['Candlelight','19 DEC 2026','#9a5a1c']];
- S.user={uid:'preview',email:'',name:'Aarav Khanna',photo:'',verified:false};S.myApps=T.slice(0,IPREV==='guest'||IPREV==='envelope'?2:6).map(([t,d,acc],i)=>({id:'pv'+i,eventId:'pv'+i,eventTitle:t,status:'approved',attended:true,attendedAt:new Date(2026,9,31+i*8),createdAt:new Date(2026,9,20+i*8),stamp:{t,d,acc}}));
+ S.user={uid:'preview',email:'',name:'Aarav Khanna',photo:'',verified:false};S.myApps=T.slice(0,IPREV==='guest'||IPREV==='envelope'||IPREV==='camera'?2:6).map(([t,d,acc],i)=>({id:'pv'+i,eventId:'pv'+i,eventTitle:t,status:'approved',attended:true,attendedAt:new Date(2026,9,31+i*8),createdAt:new Date(2026,9,20+i*8),stamp:{t,d,acc}}));
  S.profile={phone:'+91 98765 43210',stampsSeen:[...S.myApps.map(a=>a.id),...(IPREV==='opening'?[INNER_SEEN]:[])]};S.authReady=S.profileReady=S.myLoaded=true;
+ if(IPREV==='camera'||IPREV==='opening')camDemo();
  if(IPREV==='envelope'){const e=S.pubEvents.find(x=>x.id==='demo-early')||iiDemoEv().find(x=>x.id==='demo-early');S.myApps.push({id:'pe',eventId:'demo-early',eventTitle:e.title,name:'Aarav Khanna',status:'approved',createdAt:new Date()});S.inv={'demo-early':{...envDefaults(e),on:true}}}
  if(IPREV==='opening'){const more=[['Rooftop Jazz','9 JAN 2027','#7a4a1a'],['Salt & Smoke','23 JAN 2027','#3a4a52'],['The Long Lunch','6 FEB 2027','#7c1b3a'],['Paper Lanterns','20 FEB 2027','#8a3a1c'],['Chess & Chai','6 MAR 2027','#3f3a6e'],['Spring Table','20 MAR 2027','#41602c']].map(([t,d,acc],i)=>({id:'pw'+i,eventId:'pw'+i,eventTitle:t,status:'approved',attended:true,attendedAt:new Date(2027,0,9+i*14),createdAt:new Date(2027,0,2+i*14),stamp:{t,d,acc}}));
   const fr=(i,t,m)=>({id:'pf'+i,eventId:'pf'+i,eventTitle:t,status:'approved',attended:true,tier:{n:'Free evening',p:'₹0',free:true},createdAt:new Date(2027,m,1)});more.length=4;S.myApps.push(...more,fr(0,'Winter Solstice',0));S.profile.stampsSeen.push(...more.map(a=>a.id));S.profile.freeClaims=1}
