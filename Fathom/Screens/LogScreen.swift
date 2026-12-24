@@ -21,6 +21,7 @@ struct LogScreen: View {
         ScrollView {
             VStack(spacing: 0) {
                 Week().padding(.horizontal, 22).padding(.top, 14).padding(.bottom, 20)
+                if !store.sea.log.isEmpty { BestTime().padding(.horizontal, 22).padding(.bottom, 24) }
                 NextReward().frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 22).padding(.bottom, 24)
                 ForEach(rows) { r in
                     switch r {
@@ -160,6 +161,30 @@ private struct Week: View {
             .frame(height: 126)
         }
         .onAppear { withAnimation(.spring(duration: 1.1, bounce: 0.35).delay(0.2)) { down = true } }
+    }
+}
+
+/// When in the day dives go best.
+private struct BestTime: View {
+    @Environment(Store.self) private var store
+
+    var body: some View {
+        let r = Rhythm(store.book.sessions, now: store.now, calendar: .current), best = r.best?.part
+        VStack(alignment: .leading, spacing: 10) {
+            Text(Voice.rhythm(r)).font(.story(17)).foregroundStyle(Color.foam).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                ForEach(r.tallies, id: \.part) { t in
+                    VStack(alignment: .leading, spacing: 5) {
+                        Capsule().fill(Color.white.opacity(0.12)).frame(height: 4)
+                            .overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(t.part == best ? Color.lamp : .haze).frame(width: t.known ? g.size.width * t.share : 0) } }
+                        Text(Voice.part(t.part)).font(.caption2.weight(.medium)).foregroundStyle(t.part == best ? Color.lamp : .haze).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(t.dives == 0 ? "–" : "\(t.clean) of \(t.dives)").font(.caption2).monospacedDigit().foregroundStyle(Color.deep)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine).accessibilityIdentifier("best-time")
     }
 }
 

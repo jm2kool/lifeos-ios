@@ -5,8 +5,11 @@ struct ExamSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State var exam: Exam
     var isNew: Bool
+    @State private var over = false
 
-    var body: some View {
+    var body: some View { if over { DebriefSheet(exam: exam) } else { form } }
+
+    private var form: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 TextField("What's the test?", text: $exam.title, axis: .vertical).font(.story(28, .medium)).foregroundStyle(Color.foam).lineLimit(1...3)
@@ -33,8 +36,9 @@ struct ExamSheet: View {
                     }
                 }
                 if !isNew {
+                    Papers(exam: exam, minutes: $exam.minutes)
                     HStack(spacing: 24) {
-                        Button("It's over") { exam.doneAt = Date(); store.put(exam); dismiss() }.foregroundStyle(Color.foam)
+                        Button("It's over") { exam.doneAt = Date(); store.put(exam); over = true }.foregroundStyle(Color.foam)
                         Button("Delete", role: .destructive) {
                             let old = exam
                             store.delete(exam)
@@ -79,9 +83,9 @@ struct ChapterSheet: View {
                 }))
             }
             Stepper("Number \(chapter.number ?? 0)", value: Binding(get: { chapter.number ?? 0 }, set: { chapter.number = $0 }), in: 0...99).foregroundStyle(Color.haze)
-            if !isNew, chapter.doneAt != nil, let left = chapter.daysLeft(at: store.now, .current) {
+            if !isNew, let felt = chapter.felt {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("\(Voice.name(chapter.effort ?? .medium)). Again \(Words.again(left)), for \(Words.minutes(chapter.minutes)).").font(.subheadline).foregroundStyle(Color.haze)
+                    Text("\(Voice.name(felt)). " + (store.left(chapter).map { "Again \(Words.again($0)), for \(Words.minutes(chapter.minutes))." } ?? "\(Voice.resting(chapter, store.exams, at: store.now)).")).font(.subheadline).foregroundStyle(Color.haze)
                     Button { dismiss(); ship.goOver(chapter) } label: {
                         Text("Go over it now").font(.subheadline.weight(.semibold)).foregroundStyle(Color.lamp).padding(.horizontal, 16).frame(height: 44).key()
                     }

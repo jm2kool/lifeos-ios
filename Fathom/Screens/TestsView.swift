@@ -2,12 +2,18 @@ import SwiftUI
 
 /// Tests are wrecks, lying as deep as you'll be if you keep to the plan.
 struct TestsView: View {
+    @Environment(Ship.self) private var ship
     @Environment(Store.self) private var store
     var open: (Exam) -> Void
 
     var body: some View {
-        let ahead = store.exams.filter { $0.heldAt > store.now.addingTimeInterval(-86_400) && $0.doneAt == nil }
+        let ahead = store.exams.filter { !$0.isFinished(at: store.now) }, asked = store.toDebrief
+        let behind = store.exams.filter { e in e.isFinished(at: store.now) && !asked.contains { $0.id == e.id } }.suffix(12).reversed()
         ScrollView {
+            ForEach(asked) { e in
+                NoticeLine(symbol: "flag.checkered", color: store.color(e.subjectId), text: "\(e.title) is over. How did it go?", button: "Say", id: "debrief-\(e.title)") { ship.debriefing = e }
+                    .padding(.horizontal, 18).padding(.vertical, 5)
+            }
             if ahead.isEmpty {
                 VStack(spacing: 8) {
                     Text("No wrecks on the chart.").font(.story(24)).foregroundStyle(Color.foam)
@@ -21,6 +27,23 @@ struct TestsView: View {
                 }
             }
             .padding(.horizontal, 22).padding(.top, 26).padding(.bottom, 40)
+            if !behind.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Behind you").label(.deep).padding(.bottom, 4)
+                    ForEach(Array(behind)) { e in
+                        Button { Feel.tick(); ship.debriefing = e } label: {
+                            HStack {
+                                Text(e.title).foregroundStyle(Color.haze).multilineTextAlignment(.leading)
+                                Spacer(minLength: 10)
+                                Text(Mark.words(e.score, e.outOf) ?? Words.day(e.heldAt)).monospacedDigit().foregroundStyle(e.score == nil ? Color.deep : .foam)
+                            }
+                            .font(.subheadline).frame(minHeight: 44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).accessibilityHint("Change the score")
+                    }
+                }
+                .padding(.horizontal, 22).padding(.bottom, 40)
+            }
         }
         .scrollIndicators(.hidden)
     }
@@ -59,6 +82,7 @@ struct TestsView: View {
         var bits: [String] = []
         if !e.chapterIds.isEmpty { bits.append("\(e.chapterIds.count) chapter\(e.chapterIds.count == 1 ? "" : "s")\(hard > 0 ? ", \(hard) hard" : "")") }
         bits.append(planned == 0 ? "no blocks for it yet" : "\(planned) block\(planned == 1 ? "" : "s") to go")
+        if let p = store.papers(for: e).first(where: { $0.score != nil }), let s = Mark.words(p.score, p.outOf) { bits.append("last paper \(s)") }
         bits.append("lies at \(depth.formatted()) m")
         return bits.joined(separator: " · ")
     }
@@ -166,7 +190,7 @@ struct ChaptersView: View {
 
     private func row(_ c: Chapter) -> some View {
         let next = store.blocks.filter { $0.chapters.contains(c.id) && $0.status == .planned && $0.endAt > store.now }.min { $0.startAt < $1.startAt }
-        let left = c.daysLeft(at: store.now, .current)
+        let left = store.left(c)
         return HStack(spacing: 12) {
             Button { edit(c) } label: {
                 HStack(spacing: 12) {
@@ -175,6 +199,7 @@ struct ChaptersView: View {
                         Text(c.name).font(.system(size: 17)).foregroundStyle(Color.foam).multilineTextAlignment(.leading)
                         if let b = next { Text("\(Words.day(b.startAt)), \(Words.time(b.startAt))").font(.caption).foregroundStyle(Color.lamp) }
                         else if let left { Text(left > 0 ? "Again \(Words.again(left)), for \(Words.minutes(c.minutes))" : Voice.howLongAgo(c, at: store.now)).font(.caption).foregroundStyle(left > 0 ? Color.haze : .lamp) }
+                        else if c.felt != nil { Text(Voice.resting(c, store.exams, at: store.now)).font(.caption).foregroundStyle(Color.haze) }
                         else if let n = c.number { Text("Chapter \(n)").font(.caption).foregroundStyle(Color.deep) }
                     }
                     .padding(.vertical, 8)

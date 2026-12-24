@@ -12,6 +12,11 @@ struct DepthScreen: View {
     @State private var grip: Double?
     @State private var notch = 0
 
+    private var when: String {
+        guard let n = next.daysLeft(at: rating.at, .current, tests: store.exams) else { return "\(Voice.resting(next, store.exams, at: rating.at))." }
+        return "Again \(Words.again(n)), for \(Words.minutes(next.minutes))."
+    }
+
     private var next: Chapter { rating.before.goneOver(effort, at: rating.at) }
 
     var body: some View {
@@ -22,7 +27,7 @@ struct DepthScreen: View {
                     Text("\(rating.before.name), again").label().lineLimit(1)
                     Text("How hard was it this time?").font(.story(31, .medium)).foregroundStyle(Color.foam).fixedSize(horizontal: false, vertical: true)
                     Text(Voice.name(effort)).font(.dial(42)).foregroundStyle(Color.lamp).contentTransition(.numericText()).padding(.top, 14)
-                    Text("Again \(Words.again(next.gap)), for \(Words.minutes(next.minutes)).").font(.subheadline).foregroundStyle(Color.haze).contentTransition(.numericText())
+                    Text(when).font(.subheadline).foregroundStyle(Color.haze).contentTransition(.numericText())
                         .accessibilityIdentifier("again-when")
                 }
                 .padding(.horizontal, 26).padding(.top, 18).allowsHitTesting(false)

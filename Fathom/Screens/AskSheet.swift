@@ -67,7 +67,7 @@ struct AskSheet: View {
     private var chapters: some View {
         VStack(alignment: .leading, spacing: 14) {
             ForEach(revise) { c in
-                let left = c.daysLeft(at: store.now, .current) ?? 0
+                let left = store.left(c) ?? 0
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Circle().fill(store.color(c.subjectId)).frame(width: 7, height: 7)
                     Text(c.name).foregroundStyle(Color.foam).lineLimit(2)
@@ -154,12 +154,15 @@ struct Notices: View {
                 line("checkmark.bubble", .lamp, a.reply?.nonEmpty ?? (a.status == .done ? "Claude's done it." : "Claude couldn't do that one."), "OK") { store.settle(a.id.uuidString) }
             } else if let c = open.first {
                 line("fork.knife", .coral, open.count > 1 ? "\(c.headline), and \(open.count - 1) more" : c.headline, "Sort it") { ship.asking = .init(clash: c) }
+            } else if day == nil, !eating, let e = store.toDebrief.first {
+                line("flag.checkered", store.color(e.subjectId), "\(e.title) is over. How did it go?", "Say", id: "debrief") { ship.debriefing = e }
             } else if day == nil, store.again == nil, !eating, let c = store.due.first {
                 line("arrow.counterclockwise", store.color(c.subjectId), "\(Voice.beenAWhile(c, at: store.now)). Go over it again?", "Let's", id: "again") { ship.goOver(c) }
             }
         }
         .animation(.snappy, value: store.news.count + open.count)
         .animation(.snappy, value: store.due.first?.id)
+        .animation(.snappy, value: store.toDebrief.first?.id)
     }
 
     private var eating: Bool { if case .meal = store.focus { true } else { false } }

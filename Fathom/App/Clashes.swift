@@ -59,13 +59,13 @@ extension Store {
     func toPlan(_ subject: UUID?, _ effort: Effort?) -> [Chapter] {
         let asked = Set(waiting.filter { $0.wish == .planRevision }.flatMap(\.itemIds))
         return Revision.toPlan(rated.filter { !asked.contains($0.id) && (subject == nil || $0.subjectId == subject) && (effort == nil || $0.felt == effort) },
-                               blocks: blocks, now: now, calendar: .current)
+                               blocks: blocks, tests: book.exams, now: now, calendar: .current)
     }
 
     @discardableResult
     func askForPlan(_ chapters: [Chapter], note: String) -> UUID? {
         guard !chapters.isEmpty else { return nil }
-        let text = Revision.request(chapters, subject: { self.subject($0)?.name }, note: note.trimmingCharacters(in: .whitespacesAndNewlines), now: Date(), calendar: .current)
+        let text = Revision.request(chapters, subject: { self.subject($0)?.name }, note: note.trimmingCharacters(in: .whitespacesAndNewlines), tests: book.exams, now: Date(), calendar: .current)
         let a = Ask(message: text, wish: .planRevision, itemIds: chapters.map(\.id))
         put(a)
         return a.id

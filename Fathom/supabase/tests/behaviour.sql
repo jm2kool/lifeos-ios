@@ -151,6 +151,47 @@ select pg_temp.ok('and that one stops coming back', not exists (select 1 from fa
 select pg_temp.fails('a signed-in app cannot plan revisions in SQL', $q$do $x$ begin set local role authenticated; perform fathom.plan_revision('20000000-0000-0000-0000-000000000013', now()); end $x$$q$, 'permission denied');
 reset role;
 
+-- revision that knows about tests
+create function pg_temp.due(what text) returns text language sql as $$ select (due - (now() at time zone 'Asia/Kolkata')::date) || ' ' || state from fathom.revisions where chapter = what $$;
+insert into fathom.chapters (id, subject_id, number, title, done_at, effort, gap_days, revise_minutes) values
+  ('20000000-0000-0000-0000-000000000031', '10000000-0000-0000-0000-000000000001', 31, 'Sound', now(), 'easy', 7, 15),
+  ('20000000-0000-0000-0000-000000000032', '10000000-0000-0000-0000-000000000001', 32, 'Heat', now(), 'hard', 12, 40);
+select pg_temp.ok('no test, so its own time', pg_temp.due('Sound') = '7 waiting' and pg_temp.due('Heat') = '12 waiting');
+insert into fathom.tests (id, title, held_at, chapter_ids) values
+  ('90000000-0000-0000-0000-000000000001', 'Heat and sound', now() + interval '6 days', '{20000000-0000-0000-0000-000000000031,20000000-0000-0000-0000-000000000032}');
+select pg_temp.ok('nothing comes back after its test', due is null and state = 'over') from fathom.revisions where chapter = 'Sound';
+select pg_temp.ok('and a hard one comes back three days before', pg_temp.due('Heat') = '3 waiting');
+select pg_temp.fails('it cannot be planned for after the test', $$select fathom.plan_revision('20000000-0000-0000-0000-000000000032', now() + interval '8 days')$$, 'has to come before');
+select pg_temp.fails('nor one that is not coming back', $$select fathom.plan_revision('20000000-0000-0000-0000-000000000031', now() + interval '1 day')$$, 'isn''t coming back');
+update fathom.chapters set skipped_at = now() + interval '4 days' where title = 'Heat';
+select pg_temp.ok('said not today that close to it, so no', pg_temp.due('Heat') is null);
+update fathom.chapters set skipped_at = null where title = 'Heat';
+insert into fathom.tests (id, title, held_at, chapter_ids) values ('90000000-0000-0000-0000-000000000002', 'Finals', now() + interval '30 days', '{20000000-0000-0000-0000-000000000031}');
+select pg_temp.ok('unless there is another one', pg_temp.due('Sound') = '7 waiting');
+update fathom.tests set done_at = now() where title in ('Heat and sound', 'Finals');
+update fathom.chapters set done_at = now() - interval '1 day' where title in ('Heat', 'Sound');
+select pg_temp.ok('once they are over it rests', pg_temp.due('Sound') is null);
+update fathom.chapters set revised_at = now(), effort = 'hard', gap_days = 2 where title = 'Sound';
+select pg_temp.ok('but what went badly comes back', pg_temp.due('Sound') = '2 waiting');
+insert into fathom.requests (id, message, wish, item_ids) values ('50000000-0000-0000-0000-000000000009', 'Plan it.', 'plan_revision', '{20000000-0000-0000-0000-000000000032}');
+select pg_temp.ok('the inbox can still say so', message like '%Heat (Physics), hard, no test left to plan it for, 40 min%') from fathom.inbox where id = '50000000-0000-0000-0000-000000000009';
+delete from fathom.requests where id = '50000000-0000-0000-0000-000000000009';
+
+-- scores, and when dives go best
+select pg_temp.sync(:A, 0, '[{"table":"sessions","id":"40000000-0000-0000-0000-000000000031","fields":{"title":"Past paper","test_id":"90000000-0000-0000-0000-000000000001","started_at":"2029-12-01T03:30:00Z","ended_at":"2029-12-01T05:30:00Z","focused_seconds":7200,"planned_minutes":120,"score":64.5,"out_of":80}},
+  {"table":"tests","id":"90000000-0000-0000-0000-000000000001","fields":{"minutes":120,"score":70,"out_of":80,"debriefed_at":"2029-12-02T03:30:00Z"}}]') as r \gset
+select pg_temp.ok('a past paper and a score travel', jsonb_array_length(:'r'::jsonb->'rejected') = 0 and (select string_agg(kind || ' ' || percent, ', ' order by kind) from fathom.scores) = 'paper 81, test 88');
+update fathom.sessions set deleted_at = now() where id = '40000000-0000-0000-0000-000000000031';
+create temp table times on commit drop as select part, dives, clean from fathom.focus_times;
+insert into fathom.sessions (id, title, started_at, ended_at, focused_seconds, planned_minutes, drift_count)
+select ('41000000-0000-0000-0000-00000000000' || n)::uuid, 'x', t, t, f, 45, d from (values
+  (1, 5, 2700, 0), (2, 11, 2500, 0), (3, 20, 2700, 1), (4, 21, 900, 0), (5, 4, 2700, 0)) v(n, h, f, d),
+  lateral (select ((current_date - 2) + make_interval(hours => v.h, mins => 30)) at time zone 'Asia/Kolkata' as t) x;
+select pg_temp.ok('dives are counted by the time of day', string_agg(f.part || ' ' || (f.clean - t.clean) || '/' || (f.dives - t.dives), ', ' order by f.part) = 'afternoon 0/0, evening 0/1, morning 2/2, night 1/2')
+from fathom.focus_times f join times t using (part);
+delete from fathom.sessions where title = 'x';
+update fathom.sessions set focused_seconds = 0 where title = 'x';
+
 -- the widget
 create function pg_temp.new_key(who text) returns text language plpgsql as $$
 declare r text;
@@ -171,6 +212,7 @@ select pg_temp.fails('and cannot make keys', 'select public.fathom_new_widget_ke
 reset role;
 select pg_temp.ok('a replaced key stops working', not (:'w1'::jsonb->>'ok')::boolean and not (:'w3'::jsonb->>'ok')::boolean);
 select pg_temp.ok('the new one shows the sea', (:'w2'::jsonb->>'reached')::int = 200 and jsonb_array_length(:'w2'::jsonb->'week') = 7);
+select pg_temp.ok('with what is due and not planned', jsonb_array_length(:'w2'::jsonb->'revisions') = (select count(*) from fathom.revisions where state = 'due' and planned is null) and :'w2'::jsonb->'revisions'->0->>'title' = 'Lenses' and :'w2'::jsonb->'revisions' @> '[{"title":"Machines","minutes":25}]');
 select pg_temp.ok('and no more than it draws', not :'w2' ~ :A);
 select pg_temp.ok('only a hash of the key is kept', not exists (select 1 from fathom.widget_keys where key_hash = :'key2'));
 

@@ -8,6 +8,7 @@ const base = {
   ok: true, timezone: "UTC", meals: [{ name: "Breakfast", start: "08:00", end: "09:00" }, { name: "Lunch", start: "13:00", end: "14:00" }, { name: "Dinner", start: "20:00", end: "21:00" }], focus_minutes: 45, dive: null, reached: 1284, last_dive: T(18, 0, -1),
   blocks: [block(1, "Krebs cycle", "Biology", "#5BE3A1", T(17, 0, -1), T(17, 45, -1), 1), block(2, "Quadratics", "Maths", "#5CC8FF", T(10), T(10, 45), 2), block(3, "Causes of the war", "History", "#FFB35C", T(14, 15), T(15), 0), block(4, "Titration practice", "Chemistry", "#C38BFF", T(16), T(16, 45), 3), block(5, "Essay plan", "English", "#FF7A9C", T(18), T(18, 45), 1)],
   events: [{ title: "Piano", start: T(17), end: T(17, 45) }], week: [40, 0, 85, 130, 45, 0, 25].map((m, i) => ({ day: new Date(day - (6 - i) * 864e5 + 432e5).toISOString().slice(0, 10), minutes: m })),
+  revisions: [{ id: id(6), title: "Current electricity", subject: "Physics", color: "#5CC8FF", minutes: 40, how_hard: "hard" }, { id: id(7), title: "Genetics", subject: "Biology", color: "#5BE3A1", minutes: 25, how_hard: "medium" }, { id: id(8), title: "Matrices", subject: "Maths", color: "#C38BFF", minutes: 15, how_hard: "easy" }],
   met: { name: "Vampire squid", at: T(18, 0, -1), during: "Maths" }, tests: [{ title: "Biology mock", held_at: T(9, 0, 5), color: "#5BE3A1", chapters: 6, chapters_done: 2 }]
 }
 const STATES = {
@@ -15,7 +16,8 @@ const STATES = {
   dive: [T(10, 20), { ...base, dive: { title: "Quadratics", state: "down", started_at: T(10, 5), ends_at: T(10, 50) } }],
   free: [T(10, 40), { ...base, dive_minutes: 0, dive: { title: "Quadratics", state: "down", started_at: T(10, 5), since: T(10, 5) } }],
   nolimit: [T(9, 30), { ...base, dive_minutes: 0 }],
-  empty: [T(19), { ...base, reached: 0, last_dive: null, blocks: [], events: [], tests: [], met: null, week: base.week.map(w => ({ ...w, minutes: 0 })) }],
+  again: [T(19), { ...base, blocks: [], events: [] }],
+  empty: [T(19), { ...base, revisions: undefined, reached: 0, last_dive: null, blocks: [], events: [], tests: [], met: null, week: base.week.map(w => ({ ...w, minutes: 0 })) }],
   offline: [T(13, 10), null], stranger: [T(10), { ok: false, message: "That key no longer works. Copy a new one from Fathom." }]
 }
 ;(async () => {

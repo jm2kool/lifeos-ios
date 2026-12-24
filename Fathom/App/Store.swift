@@ -167,7 +167,7 @@ final class Store {
         let found = Clash.find(inTheWay, schedule: schedule, now: date)
         if found != clashes { clashes = found }
         if let c = chosen, block(c)?.status != .planned { chosen = nil }
-        let up = Revision.due(rated, blocks: book.blocks, now: date, calendar: .current)
+        let up = Revision.due(rated, blocks: book.blocks, tests: book.exams, now: date, calendar: .current)
         if up != due { due = up }
         if let a = again, chapter(a)?.due(.current) == nil { again = nil }
     }

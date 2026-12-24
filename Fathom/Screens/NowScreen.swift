@@ -140,7 +140,7 @@ private struct Below: View {
                 lines("Just passing", s.name, Color(hex: s.color))
             } else if let c = store.chapter(store.again) {
                 HStack(spacing: 8) {
-                    if (c.daysLeft(at: store.now, .current) ?? 1) <= 0 { chip("Not today") { ship.notToday(c) } }
+                    if (store.left(c) ?? 1) <= 0 { chip("Not today") { ship.notToday(c) } }
                     chip("Something else") { withAnimation(.snappy) { store.again = nil } }
                 }
             } else if store.target == nil, !store.subjects.isEmpty {

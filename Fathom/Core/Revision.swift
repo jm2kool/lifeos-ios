@@ -10,6 +10,8 @@ enum Revision {
     static let gaps = [2, 4, 7, 12, 20, 35, 60]
     /// Reminders come from this time of day on.
     static let bringUpFrom = "16:00"
+    /// A hard chapter is brought back this many days before its test, if it wasn't coming back anyway.
+    static let eve = 3
     /// How many days running a chapter is brought up before it goes quiet. It stays in the app.
     static let bringUpDays = 3
 
@@ -30,10 +32,10 @@ enum Revision {
 
     /// What it's time to go back over: the hardest first, then whatever has waited longest. A chapter that already has
     /// a block isn't here, because the plan is looking after it.
-    static func due(_ chapters: [Chapter], blocks: [Block], now: Date, calendar: Calendar) -> [Chapter] {
+    static func due(_ chapters: [Chapter], blocks: [Block], tests: [Exam] = [], now: Date, calendar: Calendar) -> [Chapter] {
         let planned = planned(blocks, at: now)
         return chapters
-            .compactMap { c in c.due(calendar).map { (c, $0) } }
+            .compactMap { c in c.due(calendar, tests: tests, at: now).map { (c, $0) } }
             .filter { $0.1 <= now && !planned.contains($0.0.id) }
             .sorted { a, b in (a.0.minutes, b.1, a.0.id.uuidString) > (b.0.minutes, a.1, b.0.id.uuidString) }
             .map(\.0)
@@ -44,24 +46,24 @@ enum Revision {
     }
 
     /// Everything rated that has no block yet, due or not: the soonest first, and the harder one first on the same day.
-    static func toPlan(_ chapters: [Chapter], blocks: [Block], now: Date, calendar: Calendar) -> [Chapter] {
+    static func toPlan(_ chapters: [Chapter], blocks: [Block], tests: [Exam] = [], now: Date, calendar: Calendar) -> [Chapter] {
         let planned = planned(blocks, at: now)
         return chapters
-            .compactMap { c in c.due(calendar).map { (c, $0) } }
+            .compactMap { c in c.due(calendar, tests: tests, at: now).map { (c, $0) } }
             .filter { !planned.contains($0.0.id) }
             .sorted { a, b in (a.1, b.0.minutes, a.0.id.uuidString) < (b.1, a.0.minutes, b.0.id.uuidString) }
             .map(\.0)
     }
 
     /// Asks Claude for a plan, saying how hard each one was, when it's time again and how long to give it.
-    static func request(_ chapters: [Chapter], subject: (UUID) -> String?, note: String = "", now: Date, calendar: Calendar) -> String {
+    static func request(_ chapters: [Chapter], subject: (UUID) -> String?, note: String = "", tests: [Exam] = [], now: Date, calendar: Calendar) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.calendar = calendar
         f.timeZone = calendar.timeZone
         f.dateFormat = "EEE d MMM"
         let list = chapters.map { c in
-            let day = c.due(calendar).map { ($0 < calendar.startOfDay(for: now) ? "was due " : "due ") + f.string(from: $0) }
+            let day = c.due(calendar, tests: tests, at: now).map { ($0 < calendar.startOfDay(for: now) ? "was due " : "due ") + f.string(from: $0) }
             return "- " + c.name + (subject(c.subjectId).map { " (\($0))" } ?? "") + ": " + [(c.felt ?? .medium).rawValue, day, "\(c.minutes) min"].compactMap { $0 }.joined(separator: ", ")
         }
         return (["Please plan when I go over \(chapters.count == 1 ? "this" : "these") again."] + list + (note.isEmpty ? [] : [note])).joined(separator: "\n")
@@ -73,12 +75,12 @@ enum Revision {
     }
 
     /// When to bring them up over the next week: once a day at most, and only at a time that's free.
-    static func reminders(_ chapters: [Chapter], blocks: [Block], schedule: DaySchedule, busy: [Span], now: Date) -> [Reminder] {
+    static func reminders(_ chapters: [Chapter], blocks: [Block], tests: [Exam] = [], schedule: DaySchedule, busy: [Span], now: Date) -> [Reminder] {
         let cal = schedule.calendar, today = cal.startOfDay(for: now)
         return (0..<7).compactMap { i in
             guard let day = cal.date(byAdding: .day, value: i, to: today) else { return nil }
-            let up = due(chapters, blocks: blocks, now: max(now, day), calendar: cal).filter { c in
-                c.due(cal).flatMap { cal.dateComponents([.day], from: $0, to: day).day }.map { $0 < bringUpDays } ?? false
+            let up = due(chapters, blocks: blocks, tests: tests, now: max(now, day), calendar: cal).filter { c in
+                c.due(cal, tests: tests, at: max(now, day)).flatMap { cal.dateComponents([.day], from: $0, to: day).day }.map { $0 < bringUpDays } ?? false
             }
             guard let first = up.first else { return nil }
             let free = schedule.free(on: day, length: Double(first.minutes * 60), busy: busy, from: schedule.time(bringUpFrom, on: day))
@@ -95,15 +97,26 @@ extension Chapter {
     var lastOver: Date? { doneAt == nil ? nil : revisedAt ?? doneAt }
     var name: String { title.isEmpty ? "Chapter \(number ?? 0)" : title }
 
-    /// The day to go over it again, from its first minute.
-    func due(_ cal: Calendar) -> Date? {
-        guard deletedAt == nil, let last = lastOver else { return nil }
-        return cal.date(byAdding: .day, value: gap, to: cal.startOfDay(for: last))
+    /// The day to go over it again, from its first minute. With the tests, nothing comes back on the day of one or after the
+    /// last one it's in, and a hard chapter always comes back just before. `fathom.due_day` works it out the same way.
+    func due(_ cal: Calendar, tests: [Exam] = [], at now: Date = .distantPast) -> Date? {
+        guard deletedAt == nil, let last = lastOver, let usual = cal.date(byAdding: .day, value: gap, to: cal.startOfDay(for: last)) else { return nil }
+        let mine = tests.filter { $0.deletedAt == nil && $0.chapterIds.contains(id) }
+        guard let end = mine.map(\.ended).max() else { return usual }
+        let ahead = mine.filter { !$0.isOver(at: now) }.sorted { $0.heldAt < $1.heldAt }
+        // Gone over since the last of its tests, so it's wanted again.
+        if ahead.isEmpty { return last >= end ? usual : nil }
+        for t in ahead {
+            let day = cal.startOfDay(for: t.heldAt)
+            if usual < day { return usual }
+            if felt == .hard, let eve = cal.date(byAdding: .day, value: -Revision.eve, to: day), last < eve, (skippedAt ?? .distantPast) < eve { return eve }
+        }
+        return nil
     }
 
     /// Days until then. 0 is today, and less than that is overdue.
-    func daysLeft(at now: Date, _ cal: Calendar) -> Int? {
-        due(cal).flatMap { cal.dateComponents([.day], from: cal.startOfDay(for: now), to: $0).day }
+    func daysLeft(at now: Date, _ cal: Calendar, tests: [Exam] = []) -> Int? {
+        due(cal, tests: tests, at: now).flatMap { cal.dateComponents([.day], from: cal.startOfDay(for: now), to: $0).day }
     }
 
     func daysSince(at now: Date, _ cal: Calendar) -> Int {
@@ -142,6 +155,14 @@ extension Chapter {
     func notToday(at now: Date, _ cal: Calendar) -> Chapter {
         var c = self
         c.gapDays = daysSince(at: now, cal) + 1
+        c.skippedAt = now
+        return c
+    }
+
+    /// The test found it out. Sitting it counts as going over it, and it comes back as soon as anything does.
+    func wentBadly(at now: Date) -> Chapter {
+        var c = goneOver(.hard, at: now)
+        c.gapDays = Revision.gaps[0]
         return c
     }
 
@@ -153,6 +174,7 @@ extension Chapter {
         c.revisedAt = nil
         c.gapDays = nil
         c.reviseMinutes = nil
+        c.skippedAt = nil
         return c
     }
 }

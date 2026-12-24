@@ -79,6 +79,9 @@ function understand(d, now) {
   const line = b => [subject(b), b.pushes > 0 ? often(b.pushes) : null].filter(x => x).join(" · ")
   const soon = b => { const m = Math.floor((at(b.start) - now) / 60000) + 1; return m < 60 ? "in " + m + " min" : clock(at(b.start)) }
 
+  // Due to be gone over again and not in the plan. Yesterday's copy doesn't know what's been done since.
+  const again = d.stale && !sameDay(at(d.as_of || now), now) ? [] : d.revisions || []
+
   let say
   const dive = d.dive, ends = dive && dive.ends_at ? at(dive.ends_at) : null
   // A dive without a limit counts up. The app ends a forgotten one after four hours.
@@ -94,6 +97,7 @@ function understand(d, now) {
   else if (next && at(next.start) - now <= 1200000) say = { label: "Next · " + soon(next), title: next.title, detail: line(next) || "Start early if you like.", block: next }
   else if (loose) say = { label: "Slipped by · still here", title: loose.title, detail: "Do it now and drop an extra " + extra(loose) + " m.", block: loose }
   else if (next) say = { label: "Next · " + soon(next), title: next.title, detail: line(next) || "Start early if you like.", block: next }
+  else if (again.length) say = { label: "Time again", title: again[0].title, detail: (again.length > 1 ? again.length + " to go over today. " : "") + minutes(again[0].minutes) + " should do it.", again: again[0] }
   else {
     const today = d.week[d.week.length - 1].minutes, h = new Date(now).getHours()
     say = { label: "Open water", title: today >= 90 ? "A proper day's diving." : h >= 22 ? "Late, dark, quiet." : h < 9 ? "The whole sea's yours." : "Nothing planned.", detail: today > 0 ? minutes(today) + " down today." : "Dive anyway?" }
@@ -101,11 +105,11 @@ function understand(d, now) {
   // A dive that would run into a meal comes up in time for it.
   const ahead = meals.find(m => m.start > now), room = ahead ? Math.floor((ahead.start - now) / 60000) : 999
   const wanted = d.dive_minutes === undefined ? d.focus_minutes : d.dive_minutes
-  const long = !wanted || meal || room >= wanted || room < 10 ? wanted : room
+  const needs = say.again ? say.again.minutes : wanted, long = !needs || meal || room >= needs || room < 10 ? needs : room
   const today = planned.filter(b => sameDay(at(b.start), now) && at(b.end) > now && !(say.live && b.title === say.title)).map(b => ({ ...b, stage: stage(b), t: at(b.start) }))
     .concat(d.events.map(e => ({ title: e.title, t: at(e.start), event: true }))).sort((a, b) => a.t - b.t)
   const wreck = d.tests.map(t => ({ ...t, days: Math.round((new Date(at(t.held_at)).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 86400000) }))[0]
-  return { ...d, now, strays, lift, depth, zone: ZONES.filter(z => depth >= z[0]).pop()[1], say, long, today, wreck }
+  return { ...d, now, strays, lift, depth, zone: ZONES.filter(z => depth >= z[0]).pop()[1], say, long, today, wreck, again }
 }
 
 // ---------- drawing: gradients built from layers, because Scriptable only fills flat colours ----------
@@ -410,7 +414,7 @@ function refresh(to, d, url) {
 }
 function briefing(to, d, size, lines = 2) {
   const s = d.say, row = to.addStack(); row.centerAlignContent()
-  if (s.block && !s.meal) { const dot = row.addStack(); dot.size = new Size(6, 6); dot.cornerRadius = 3; dot.backgroundColor = color(s.block.color); row.addSpacer(5) }
+  if (s.again || s.block && !s.meal) { const dot = row.addStack(); dot.size = new Size(6, 6); dot.cornerRadius = 3; dot.backgroundColor = color((s.again || s.block).color); row.addSpacer(5) }
   label(row, s.label, s.live ? LAMP : HAZE, size > 20 ? 10 : 9)
   to.addSpacer(2)
   text(to, s.title, story(size), FOAM, { lines, scale: 0.7 })
@@ -428,7 +432,7 @@ function button(to, w, h, title, sub, url, lit) {
 }
 function buttons(to, d, go, W, h, third) {
   const row = to.addStack(); row.spacing = 8
-  const live = d.say.live, id = d.say.block ? "?block=" + d.say.block.id : ""
+  const live = d.say.live, id = d.say.block ? "?block=" + d.say.block.id : d.say.again ? "?chapter=" + d.say.again.id : ""
   if (live) return button(row, W, h, live === "arrived" ? "See what you found" : live === "resting" ? "Open Fathom" : live === "down" ? "You're diving" : "Back down", null, go("now"), live !== "down")
   const small = third ? 62 : 54, other = small + 18, rest = W - other - 8 - (third ? small + 8 : 0)
   // The second button is the way you didn't leave the dial: no limit, or a set time.
@@ -438,14 +442,17 @@ function buttons(to, d, go, W, h, third) {
   if (third) button(row, small, h, "Plan", null, go("plan"), false)
 }
 function list(to, d, W, n, now) {
-  const rows = d.today.filter(x => !d.say.block || x.id !== d.say.block.id).slice(0, n)
+  // The last line is for what's due to be gone over again, if anything is.
+  const due = d.again.filter(x => x !== d.say.again), rows = d.today.filter(x => !d.say.block || x.id !== d.say.block.id).slice(0, due.length ? n - 1 : n)
+  if (due.length) rows.push({ title: due[0].title + (due.length > 1 ? " and " + (due.length - 1) + " more" : ""), color: due[0].color, again: due[0] })
   if (!rows.length) { text(to, d.wreck ? "Nothing else today." : "Clear water for the rest of today.", Font.italicSystemFont(12), DEEP); return }
   rows.forEach((x, i) => {
     if (i) to.addSpacer(6)
     const r = to.addStack(); r.centerAlignContent(); r.size = new Size(W, 17)
-    const w = r.addStack(); w.size = new Size(62, 16); w.centerAlignContent(); text(w, clock(x.t), Font.mediumMonospacedSystemFont(10), DEEP, { scale: 0.7 }); w.addSpacer()
+    const w = r.addStack(); w.size = new Size(62, 16); w.centerAlignContent(); text(w, x.again ? "Go over" : clock(x.t), Font.mediumMonospacedSystemFont(10), DEEP, { scale: 0.7 }); w.addSpacer()
     const dot = r.addStack(); dot.size = new Size(6, 6); dot.cornerRadius = 3; dot.backgroundColor = x.event ? color("#FFFFFF", 0.2) : color(x.color); r.addSpacer(7)
     text(r, x.title, Font.mediumSystemFont(13), x.event ? HAZE : FOAM, { scale: 0.8 }); r.addSpacer()
+    if (x.again) text(r, minutes(x.again.minutes), Font.systemFont(11), HAZE)
     if (x.stage > 0) text(r, x.pushes > 1 ? "×" + x.pushes : nameOf(x.id), Font.systemFont(11), LAMP)
   })
 }

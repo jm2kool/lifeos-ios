@@ -35,6 +35,8 @@ struct Chapter: SyncRow {
     /// Days from then until it's time to go over it again, and how long to give it.
     var gapDays: Int?
     var reviseMinutes: Int?
+    /// When you last said not today.
+    var skippedAt: Date?
     var deletedAt: Date?
 }
 
@@ -48,8 +50,20 @@ struct Exam: SyncRow {
     var heldAt: Date
     var chapterIds: [UUID] = []
     var note: String?
+    /// How long the paper is, for doing past ones.
+    var minutes: Int?
+    var score: Double?
+    var outOf: Double?
+    /// When you said it was over.
     var doneAt: Date?
+    /// When you said how it went.
+    var debriefedAt: Date?
     var deletedAt: Date?
+
+    func isOver(at now: Date) -> Bool { doneAt != nil || heldAt <= now }
+    var ended: Date { min(doneAt ?? heldAt, heldAt) }
+    /// Handed in, not just begun. Three hours if nobody has said how long it is.
+    func isFinished(at now: Date) -> Bool { doneAt != nil || heldAt.addingTimeInterval(Double(minutes ?? 180) * 60) <= now }
 }
 
 struct Block: SyncRow {
@@ -96,6 +110,10 @@ struct Session: SyncRow {
     var blockId: UUID?
     var subjectId: UUID?
     var chapterId: UUID?
+    /// The test this was a past paper for, and how it went once it's marked.
+    var testId: UUID?
+    var score: Double?
+    var outOf: Double?
     var title = ""
     var startedAt: Date
     var endedAt: Date

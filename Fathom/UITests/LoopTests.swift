@@ -208,6 +208,55 @@ final class LoopTests: XCTestCase {
         sleep(1); snap("96-plan")
     }
 
+    /// Say how a test went, make a heavy day light, and do a past paper with a score.
+    func testTestsAndALightDay() {
+        let app = launch(["FATHOM_TESTS": "1"])
+        XCTAssertTrue(app.buttons["debrief"].waitForExistence(timeout: 20), "a test that's over is asked about")
+        allowAlerts()
+        sleep(1); snap("100-over")
+        app.buttons["debrief"].tap()
+        XCTAssertTrue(app.buttons["badly-Genetics"].waitForExistence(timeout: 5))
+        app.buttons["badly-Genetics"].tap()
+        sleep(1); snap("101-debrief")
+        app.buttons["save"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Genetics will be back in 2 days'")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["debrief"].waitForNonExistence(timeout: 5), "once is enough")
+
+        app.buttons["Plan"].tap(); sleep(1)
+        app.buttons["Today"].tap()
+        XCTAssertTrue(app.buttons["light-day"].waitForExistence(timeout: 5))
+        sleep(1); snap("102-heavy")
+        app.buttons["light-day"].tap(); sleep(1); snap("103-light")
+        XCTAssertTrue(app.buttons["complete-Refraction"].exists, "the nearest test stays, whatever else goes")
+        XCTAssertTrue(app.buttons["complete-The Revolt of 1857"].exists)
+        XCTAssertFalse(app.buttons["complete-Quadratics"].exists); XCTAssertFalse(app.buttons["light-day"].exists)
+
+        app.buttons["Tests"].tap(); sleep(1); snap("104-tests")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Physics midterm'")).firstMatch.tap()
+        let paper = app.buttons["paper"]
+        XCTAssertTrue(paper.waitForExistence(timeout: 5))
+        for _ in 0..<5 where !paper.isHittable { app.swipeUp() }
+        sleep(1); snap("105-paper")
+        paper.tap()
+        XCTAssertTrue(app.buttons["surface"].waitForExistence(timeout: 5), "one dive, straight away")
+        sleep(33); snap("106-down")
+        app.buttons["surface"].press(forDuration: 1.6)
+        XCTAssertTrue(app.buttons["add-score"].waitForExistence(timeout: 8))
+        sleep(3)
+        app.buttons["add-score"].tap()
+        let got = app.textFields["score"], of = app.textFields["out-of"]
+        XCTAssertTrue(got.waitForExistence(timeout: 5))
+        got.tap(); got.typeText("64"); of.tap(); of.typeText("80")
+        sleep(1); snap("107-score")
+        app.buttons["save"].tap(); sleep(1); snap("108-landed")
+        app.buttons["break-save"].tap()
+        XCTAssertTrue(app.buttons["dive"].waitForExistence(timeout: 5))
+        app.buttons["Plan"].tap(); sleep(1)
+        app.buttons["Tests"].tap(); sleep(1); snap("109-scored")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS '64/80'")).firstMatch.exists, "and it's still there after the break")
+        app.buttons["Logbook"].tap(); sleep(2); snap("110-best-time")
+    }
+
     /// Only the hard ones, in one subject and in all of them, then ask Claude to plan them.
     func testHowHardAndAPlan() {
         let app = launch(["FATHOM_RATED": "1"])

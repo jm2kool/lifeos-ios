@@ -58,6 +58,11 @@ enum Demo {
                 b.blocks = [two, none, block(5, 0, 4, now.addingTimeInterval(86_400))]
                 b.chapters[0] = b.chapters[0].unrated().goneOver(.medium, at: now.addingTimeInterval(-4 * 86_400))
             }
+            if env["FATHOM_TESTS"] != nil {
+                // One test handed in this morning, and more on today than anyone needs.
+                b.exams.append(Exam(id: id(92), subjectId: id(101), title: "Biology test", heldAt: now.addingTimeInterval(-4 * 3600), chapterIds: [id(130), id(131)]))
+                b.blocks = [block(1, 0, 3, now, pushes: 1), block(2, 2, 0, now.addingTimeInterval(60)), block(3, 3, 0, now.addingTimeInterval(120)), block(4, 4, 0, now.addingTimeInterval(180))]
+            }
             if env["FATHOM_AGAIN"] != nil {
                 // Finished four days ago, so it's time to go over it again.
                 b.chapters[0] = b.chapters[0].goneOver(.medium, at: now.addingTimeInterval(-4 * 86_400))

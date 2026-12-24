@@ -52,6 +52,18 @@ enum Voice {
         return n < 1 ? "Fresh from today" : "It's been \(n == 1 ? "a day" : "\(n) days")"
     }
 
+    /// Why a rated chapter isn't coming back.
+    static func resting(_ c: Chapter, _ exams: [Exam], at now: Date) -> String {
+        exams.contains { $0.chapterIds.contains(c.id) && !$0.isOver(at: now) } ? "Not again before the test" : "Its tests are over"
+    }
+
+    static func part(_ p: Rhythm.Part) -> String { switch p { case .morning: "Morning"; case .afternoon: "Afternoon"; case .evening: "Evening"; case .night: "Late" } }
+
+    static func rhythm(_ r: Rhythm) -> String {
+        if let b = r.best { return "\(part(b.part)) dives go best. \(b.clean) of \(b.dives) without wandering off or coming up early." }
+        return r.ready ? "No time of day is clearly better so far." : "A few more dives at different times, and this says when you focus best."
+    }
+
     static func onceMore(_ c: Chapter) -> String { "Want to go over it again? \(howLong(c))" }
 
     static func howLong(_ c: Chapter) -> String {

@@ -16,6 +16,11 @@ struct TodayView: View {
                 }
                 .multilineTextAlignment(.center).padding(.horizontal, 40).padding(.top, 120)
             }
+            let left = LightDay.left(blocks, now: store.now, calendar: .current).count
+            if left >= LightDay.from {
+                NoticeLine(symbol: "wind", color: .haze, text: "\(left) still to go. Keep the two that matter most and move the rest?", button: "Light day", id: "light-day") { withAnimation(.snappy) { ship.lightDay() } }
+                    .padding(.horizontal, 18).padding(.vertical, 6)
+            }
             LazyVStack(spacing: 12) {
                 ForEach(blocks) { b in card(b) }
             }

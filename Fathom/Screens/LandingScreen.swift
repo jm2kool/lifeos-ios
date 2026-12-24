@@ -8,6 +8,7 @@ struct LandingScreen: View {
     @State private var shown = 0
     @State private var step = 0
     @State private var chest = false
+    @State private var marking: Session?
 
     var body: some View {
         if let l = captain.landing {
@@ -42,6 +43,12 @@ struct LandingScreen: View {
                 } else {
                     BreakOffer(minutes: Rules.breakMinutes(seconds: l.session.focusedSeconds)).padding(.top, 26).opacity(step > 0 ? 1 : 0)
                     HowHard().padding(.top, 14)
+                    if l.session.testId != nil, let s = store.book.sessions.first(where: { $0.id == l.session.id }) {
+                        Button { Feel.tick(); marking = s } label: {
+                            Text(Mark.words(s.score, s.outOf) ?? "Add the score").font(.subheadline.weight(.semibold)).foregroundStyle(Color.lamp).padding(.horizontal, 18).frame(height: 44).contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule()).opacity(step > 0 ? 1 : 0).accessibilityIdentifier("add-score")
+                    }
                 }
             }
             .animation(.smooth(duration: 0.5), value: asks)
@@ -58,6 +65,7 @@ struct LandingScreen: View {
                 if !l.prizes.isEmpty, !Task.isCancelled { chest = true }
             }
             .accessibilityElement(children: .contain)
+            .sheet(item: $marking) { ScoreSheet(paper: $0) }
             .sheet(isPresented: $chest) { PrizeSheet(prizes: l.prizes) }
         }
     }
@@ -86,7 +94,7 @@ private struct HowHard: View {
         let list = chapters
         // One you'd rated before has just been asked about.
         if list.count == 1, list[0].felt != nil {
-            if let n = list[0].daysLeft(at: store.now, .current), n > 0 {
+            if let n = store.left(list[0]), n > 0 {
                 Label("\(list[0].name) again \(Words.again(n))", systemImage: "arrow.counterclockwise").font(.subheadline.weight(.medium)).foregroundStyle(Color.lamp).frame(minHeight: 44)
             }
         } else if !list.isEmpty {

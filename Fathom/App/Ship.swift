@@ -34,6 +34,8 @@ final class Ship {
         var revise: [Chapter] = []
     }
     var asking: Asking?
+    /// A test that's over, to say how it went.
+    var debriefing: Exam?
     var showsRewards = false
     var showsAir = false
     /// A chapter just gone over again. Its next time is already set; this asks how hard it was.
@@ -102,7 +104,7 @@ final class Ship {
         descend { captain.carryOn() }
     }
 
-    private func descend(_ start: () -> Void) {
+    func descend(_ start: () -> Void) {
         place = .now
         showsSettings = false
         showsRewards = false
@@ -235,11 +237,12 @@ final class Ship {
     }
 
     func notToday(_ c: Chapter) {
+        let later = c.notToday(at: Date(), .current)
         withAnimation(.snappy) {
             store.again = nil
-            store.put(c.notToday(at: Date(), .current))
+            store.put(later)
         }
-        store.toast = .init(text: "\(c.name) comes back up tomorrow.") { [weak self] in self?.store.put(c) }
+        store.toast = .init(text: store.left(later).map { "\(c.name) comes back up \(Words.again($0))." } ?? "\(c.name) won't come up again before the test.") { [weak self] in self?.store.put(c) }
     }
 
     /// What you did with a notification about going over something again.
@@ -358,7 +361,7 @@ final class Ship {
             guard !Task.isCancelled else { return }
             Alerts.plan(store.blocks.map { ($0, store.title($0), store.revision($0) == nil ? nil : store.chapter($0.chapterId)) }, diving: captain.dive?.blockId, now: Date())
             Alerts.clashes(store.openClashes, now: Date())
-            Alerts.again(Revision.reminders(store.rated, blocks: store.book.blocks, schedule: store.schedule, busy: store.busy(), now: Date()), diving: captain.dive?.isUnderway == true, now: Date())
+            Alerts.again(Revision.reminders(store.rated, blocks: store.book.blocks, tests: store.book.exams, schedule: store.schedule, busy: store.busy(), now: Date()), diving: captain.dive?.isUnderway == true, now: Date())
         }
     }
 
@@ -414,7 +417,7 @@ final class Ship {
         courier.close()
     }
 
-    /// fathom://dive, dive?block=…&minutes=…, dip, plan, log, now. The widget and LiveContainer use these.
+    /// fathom://dive, dive?block=…&minutes=…, dive?chapter=…, dip, plan, log, now. The widget and LiveContainer use these.
     func follow(_ url: URL) {
         guard url.scheme?.lowercased() == "fathom" else { return }
         let c = URLComponents(url: url, resolvingAgainstBaseURL: false)
@@ -422,7 +425,9 @@ final class Ship {
         let minutes = c?.queryItems?.first { $0.name == "minutes" }?.value.flatMap(Int.init)
         store.refresh()
         switch (url.host() ?? "").lowercased() {
-        case "dive": dive(store.block(id), minutes: minutes)
+        case "dive":
+            let over = c?.queryItems?.first { $0.name == "chapter" }?.value.flatMap(UUID.init(uuidString:))
+            if let over = store.chapter(over), over.doneAt != nil { goOver(over); dive(minutes: minutes) } else { dive(store.block(id), minutes: minutes) }
         case "dip": dive(store.block(id), minutes: 5)
         case "plan": place = .plan
         case "log": place = .log

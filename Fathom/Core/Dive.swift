@@ -30,6 +30,8 @@ struct Dive: Codable, Equatable, Sendable {
     private(set) var fromTank: Int?
     /// Straight on from the dive before, so nothing extra for starting on time or for finally starting.
     var carriesOn: Bool?
+    /// A past paper for this test.
+    var testId: UUID?
 
     init(id: UUID = UUID(), block: Block? = nil, title: String, subjectId: UUID? = nil, chapterId: UUID? = nil, startedAt: Date,
          plannedMinutes: Int, strayPushes: Int = 0, fromDepth: Int = 0) {
@@ -159,6 +161,7 @@ struct Dive: Codable, Equatable, Sendable {
         var s = Session(id: id, blockId: blockId, subjectId: subjectId, chapterId: chapterId, title: title, startedAt: startedAt,
                         endedAt: max(startedAt, endedAt ?? startedAt), focusedSeconds: seconds, plannedMinutes: plannedSeconds / 60,
                         driftCount: driftCount, driftSeconds: driftSeconds, strayPushes: strayPushes, outcome: outcome)
+        s.testId = testId
         s.bonusM = carriesOn == true ? 0 : Rules.bonus(block: block, startedAt: startedAt, focusedSeconds: seconds)
         return s
     }

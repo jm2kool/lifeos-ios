@@ -54,17 +54,21 @@ final class Captain {
     // MARK: Going down
 
     /// `minutes` is just for this one dive. 0 is no limit.
-    func start(_ block: Block? = nil, subject: UUID? = nil, chapter: Chapter? = nil, minutes: Int? = nil, carryingOn: Bool = false) {
+    func start(_ block: Block? = nil, subject: UUID? = nil, chapter: Chapter? = nil, minutes: Int? = nil, carryingOn: Bool = false, paper: Exam? = nil) {
         guard dive == nil || dive?.phase == .resting else { return }
         if dive != nil { endBreak() }
         let date = Date()
-        let title = block.map(store.title) ?? chapter?.name ?? store.subject(subject)?.name ?? "Open water"
+        let title = paper.map { "Past paper: \($0.title)" } ?? block.map(store.title) ?? chapter?.name ?? store.subject(subject)?.name ?? "Open water"
         let stage = carryingOn ? 0 : block.map { Strays.stage(of: $0, at: date) } ?? 0
         landing = nil
         welcomeBack = nil
+        let wanted = minutes.map { max(0, min(240, $0)) }
+        // A paper is as long as the real one, even over lunch.
+        let long = paper == nil ? store.schedule.diveMinutes(startingAt: date, wanting: wanted) : wanted ?? 120
         var d = Dive(block: block, title: title, subjectId: subject ?? chapter?.subjectId, chapterId: chapter?.id, startedAt: date,
-                     plannedMinutes: store.schedule.diveMinutes(startingAt: date, wanting: minutes.map { max(0, min(240, $0)) }), strayPushes: stage, fromDepth: store.sea.depth)
+                     plannedMinutes: long, strayPushes: stage, fromDepth: store.sea.depth)
         if carryingOn { d.carriesOn = true }
+        d.testId = paper?.id
         change(d)
         Feel.dive()
         run()
@@ -153,7 +157,7 @@ final class Captain {
         store.again = nil
         store.air(d.id, minutes: n)
         close()
-        start(more ? store.block(d.blockId) : nil, subject: d.subjectId, chapter: more ? store.chapter(d.chapterId) : nil, minutes: d.plannedSeconds / 60, carryingOn: true)
+        start(more ? store.block(d.blockId) : nil, subject: d.subjectId, chapter: more ? store.chapter(d.chapterId) : nil, minutes: d.testId == nil ? d.plannedSeconds / 60 : nil, carryingOn: true)
         store.toast = .init(text: "\(Words.minutes(n)) saved in your air tank.")
     }
 
@@ -186,7 +190,8 @@ final class Captain {
     }
 
     private func record(_ outcome: Session.Outcome, _ d: Dive) {
-        guard var s = landing?.session ?? store.book.sessions.first(where: { $0.id == d.id }) else { return }
+        // The saved one first: it may have a score by now.
+        guard var s = store.book.sessions.first(where: { $0.id == d.id }) ?? landing?.session else { return }
         s.outcome = outcome
         store.put(s)
     }
