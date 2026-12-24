@@ -86,7 +86,6 @@ struct DiveButton: View {
     }
 
     private func stop() {
-        guard !fired else { return }
         timer?.cancel()
         ship.world.charge = 0
         if charging { withAnimation(.snappy(duration: 0.3)) { charging = false } }
