@@ -7,8 +7,8 @@ struct NowScreen: View {
 
     var body: some View {
         ZStack {
-            SeaTouch(canDive: true).ignoresSafeArea()
-            VStack(alignment: .leading, spacing: 0) {
+            SeaTouch(canPlay: true).ignoresSafeArea()
+            VStack(spacing: 0) {
                 HStack(alignment: .top) {
                     Gauge()
                     Spacer()
@@ -18,11 +18,16 @@ struct NowScreen: View {
                     .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Circle())
                     .accessibilityLabel("Settings")
                 }
-                Notices().padding(.top, 14)
+                VStack(spacing: 14) {
+                    Briefing().allowsHitTesting(false)
+                    Notices()
+                }
+                .padding(.top, 10)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { ship.world.words = $0 }
                 Spacer(minLength: 200)
-                Briefing().allowsHitTesting(true)
+                Below()
             }
-            .padding(.horizontal, 22).padding(.top, 4).padding(.bottom, 20)
+            .padding(.horizontal, 22).padding(.top, 4).padding(.bottom, 18)
         }
         .accessibilityElement(children: .contain)
         .accessibilityRotor("Strays") {
@@ -51,7 +56,7 @@ struct Gauge: View {
     }
 }
 
-/// The words above the Dive button.
+/// What it's about, at the top where it has room.
 private struct Briefing: View {
     @Environment(Ship.self) private var ship
     @Environment(Store.self) private var store
@@ -60,20 +65,20 @@ private struct Briefing: View {
 
     var body: some View {
         let l = lines
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(spacing: 6) {
             HStack(spacing: 7) {
                 if let c = l.color { Circle().fill(c).frame(width: 7, height: 7).shadow(color: c, radius: 5) }
                 Text(l.label).label()
             }
-            Text(l.title).font(.story(33, .medium)).foregroundStyle(Color.foam).lineLimit(3).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
-            if let d = l.detail { Text(d).font(.subheadline).foregroundStyle(Color.haze).fixedSize(horizontal: false, vertical: true) }
-            if let n = next { Text(n).font(.subheadline).foregroundStyle(Color.deep) }
+            Text(l.title).font(.story(31, .medium)).foregroundStyle(Color.foam).lineLimit(3).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
+            if let d = l.detail { Text(d).font(.subheadline).foregroundStyle(Color.foam.opacity(0.78)).fixedSize(horizontal: false, vertical: true) }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .shadow(color: .black.opacity(0.5), radius: 8)
         .contentTransition(.opacity)
         .animation(.smooth, value: l.title)
-        if store.target == nil, !store.subjects.isEmpty { SubjectPicker().padding(.top, 14) }
-        LengthDial().padding(.top, 16)
+        .accessibilityElement(children: .combine)
     }
 
     private var lines: Lines {
@@ -96,11 +101,6 @@ private struct Briefing: View {
 
     private var today: String? { store.sea.minutesToday > 0 ? "\(Words.minutes(store.sea.minutesToday)) down today." : nil }
 
-    private var next: String? {
-        guard !ship.pointing, let b = Now.after(store.focus, blocks: store.blocks, now: store.now, calendar: .current), b.id != store.chosen else { return nil }
-        return "Then \(store.title(b)) at \(Words.time(b.startAt))"
-    }
-
     private func when(_ b: Block) -> String {
         let m = Int(b.startAt.timeIntervalSince(store.now) / 60)
         return m >= 0 && m < 60 ? "in \(m + 1) min" : Words.time(b.startAt)
@@ -116,6 +116,44 @@ private struct Briefing: View {
     }
 }
 
+/// One quiet thing above the dock: who just swam off, a subject to pick when nothing's planned, or what comes next.
+private struct Below: View {
+    @Environment(Ship.self) private var ship
+    @Environment(Store.self) private var store
+
+    var body: some View {
+        Group {
+            if let s = ship.spotted {
+                lines("Just passing", s.name, Color(hex: s.color))
+            } else if store.target == nil, !store.subjects.isEmpty {
+                SubjectPicker()
+            } else if let b = next {
+                lines("Then · \(Words.time(b.startAt))", store.title(b), .foam.opacity(0.85))
+            }
+        }
+        .transition(.opacity)
+    }
+
+    private func lines(_ label: String, _ text: String, _ color: Color) -> some View {
+        VStack(spacing: 4) {
+            Text(label).label(.deep)
+            Text(text).font(.subheadline).foregroundStyle(color).lineLimit(1).truncationMode(.tail)
+        }
+        .frame(maxWidth: .infinity)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("below")
+    }
+
+    private var next: Block? {
+        if ship.pointing { return nil }
+        // At a meal the words at the top are about eating, so what's next is still news.
+        if case .meal(_, let b?) = store.focus, store.chosen == nil { return b }
+        let b = Now.after(store.focus, blocks: store.blocks, now: store.now, calendar: .current)
+        return b?.id == store.chosen ? nil : b
+    }
+}
+
 /// Nothing planned: pick a subject and go, or just go.
 private struct SubjectPicker: View {
     @Environment(Ship.self) private var ship
@@ -125,7 +163,7 @@ private struct SubjectPicker: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(store.subjects) { s in
-                    Button { ship.dive(subject: s.id) } label: {
+                    Button { Feel.tick(); ship.choose(subject: s.id) } label: {
                         HStack(spacing: 7) {
                             Circle().fill(Color(hex: s.color)).frame(width: 7, height: 7)
                             Text(s.name).font(.subheadline.weight(.medium)).foregroundStyle(Color.foam)
@@ -133,12 +171,13 @@ private struct SubjectPicker: View {
                         .padding(.horizontal, 14).frame(height: 38)
                     }
                     .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule())
-                    .accessibilityHint("Starts a dive")
+                    .accessibilityHint("Asks how deep")
                 }
             }
             .padding(.horizontal, 22)
         }
         .padding(.horizontal, -22)
+        .defaultScrollAnchor(.center, for: .alignment)
         .scrollClipDisabled()
     }
 }

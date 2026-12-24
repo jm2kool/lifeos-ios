@@ -22,6 +22,10 @@ enum Feel {
         let n = 4 + stage * 3
         play((0..<n).map { hit(Double($0) * 0.085, Float(1 - Double($0) / Double(n) * 0.75), Float(0.6 - Double($0) / Double(n) * 0.5)) }) { tap(1) }
     }
+    /// Over the brim: a swell that lets go, and small lights coming on.
+    static func unbound() {
+        play([swell(0, 0.34, 0.6, 0.2), hit(0.34, 1, 0.35)] + (0..<7).map { hit(0.44 + Double($0) * 0.07, 0.65 - Float($0) * 0.07, 0.95) }) { tap(1) }
+    }
     static func ping() { play([hit(0, 0.6, 0.95), swell(0.03, 0.8, 0.25, 0.6)], fade: (0.03, 0.8)) { tap(0.5) } }
     static func arrive() { play([hit(0, 0.8, 0.2), hit(0.18, 0.5, 0.1), hit(0.5, 0.35, 0.5), hit(0.62, 0.55, 0.7)]) { UINotificationFeedbackGenerator().notificationOccurred(.success) } }
     static func drift() { play([swell(0, 0.7, 0.3, 0.1), hit(0.75, 0.6, 0.2)]) { UINotificationFeedbackGenerator().notificationOccurred(.warning) } }

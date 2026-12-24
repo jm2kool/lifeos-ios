@@ -10,7 +10,7 @@ struct DiveScreen: View {
         if let d = captain.dive {
             let focused = d.focused(at: captain.now), clock = d.free ? focused : d.remaining(at: captain.now)
             ZStack {
-                SeaTouch(canDive: false).ignoresSafeArea()
+                SeaTouch(canPlay: false).ignoresSafeArea()
                 VStack(spacing: 6) {
                     Text(d.title).font(.story(20)).foregroundStyle(Color.haze).lineLimit(1)
                     Text(Words.clock(clock, up: d.free)).font(.dial(62)).foregroundStyle(Color.foam).lineLimit(1).minimumScaleFactor(0.6)
