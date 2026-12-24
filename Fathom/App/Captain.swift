@@ -49,16 +49,16 @@ final class Captain {
 
     // MARK: Going down
 
-    func start(_ block: Block? = nil, subject: UUID? = nil, dip: Bool = false) {
+    /// `minutes` goes over the dial for this one dive. 0 is no limit.
+    func start(_ block: Block? = nil, subject: UUID? = nil, minutes: Int? = nil) {
         guard dive == nil || dive?.phase == .resting else { return }
         let date = Date()
-        let s = store.settings
         let title = block.map(store.title) ?? store.subject(subject)?.name ?? "Open water"
         let stage = block.map { Strays.stage(of: $0, at: date) } ?? 0
         landing = nil
         welcomeBack = nil
-        change(Dive(block: block, title: title, subjectId: subject, startedAt: date, plannedMinutes: store.schedule.diveMinutes(startingAt: date),
-                    breakMinutes: s.breakMinutes, dip: dip, strayPushes: stage, fromDepth: store.sea.depth))
+        change(Dive(block: block, title: title, subjectId: subject, startedAt: date,
+                    plannedMinutes: store.schedule.diveMinutes(startingAt: date, wanting: minutes.map { max(0, min(240, $0)) }), strayPushes: stage, fromDepth: store.sea.depth))
         Feel.dive()
         run()
         Task { await Alerts.ask(); self.diveAlerts(); self.planAlerts?() }
@@ -111,7 +111,7 @@ final class Captain {
                 b.status = .done
                 b.doneAt = date
                 store.put(b)
-            } else if let next = store.schedule.firstOpening(after: date.addingTimeInterval(Double(d.breakSeconds)), length: b.duration, busy: store.busy(except: b.id)) {
+            } else if let next = store.schedule.firstOpening(after: date.addingTimeInterval(Double(d.breakMinutes(at: date) * 60)), length: b.duration, busy: store.busy(except: b.id)) {
                 // Another go isn't putting it off, so this move doesn't count.
                 let long = b.duration
                 b.startAt = next
@@ -214,9 +214,10 @@ final class Captain {
 
     private var live: LiveDive? {
         guard let d = dive, d.phase != .arrived else { return nil }
-        let ends = d.phase == .down ? d.endsAt(from: now) : d.phase == .resting ? d.restEndsAt : nil
-        return LiveDive(title: d.title, subjectId: d.subjectId, state: d.phase.rawValue, startedAt: d.startedAt, endsAt: ends, plannedMinutes: d.plannedSeconds / 60)
+        let down = d.phase == .down, ends = d.phase == .resting ? d.restEndsAt : down && !d.free ? d.endsAt(from: now) : nil
+        return LiveDive(title: d.title, subjectId: d.subjectId, state: d.phase.rawValue, startedAt: d.startedAt, endsAt: ends,
+                        since: down && d.free ? now.addingTimeInterval(-d.focused(at: now)) : nil, plannedMinutes: d.plannedSeconds / 60)
     }
 
-    private func diveAlerts() { Alerts.dive(dive, now: Date(), next: Now.after(.open, blocks: store.blocks, now: Date(), calendar: .current).map(store.title)) }
+    private func diveAlerts() { Alerts.dive(dive, now: Date(), meal: store.schedule.nextMeal(after: Date()), next: Now.after(.open, blocks: store.blocks, now: Date(), calendar: .current).map(store.title)) }
 }

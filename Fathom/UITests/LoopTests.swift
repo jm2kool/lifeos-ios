@@ -69,11 +69,15 @@ final class LoopTests: XCTestCase {
             snap("12-pushed")
             app.buttons["Undo"].tap()
         }
+        // The dock's side buttons go there and back again.
+        app.buttons["Plan"].tap()
+        XCTAssertTrue(app.buttons["dive"].waitForExistence(timeout: 5), "tapping Plan again goes back")
+        app.buttons["Plan"].tap(); sleep(1)
         app.buttons["Tests"].tap(); sleep(1); snap("13-tests")
         app.buttons["Chapters"].tap(); sleep(1); snap("14-chapters")
         app.buttons["Logbook"].tap(); sleep(2); snap("15-log")
         app.swipeUp(); app.swipeUp(); sleep(1); snap("16-log-deeper")
-        app.buttons["Now"].tap()
+        app.buttons["Logbook"].tap()
         XCTAssertTrue(app.buttons["dive"].waitForExistence(timeout: 5))
         app.buttons["Settings"].tap(); sleep(1); snap("17-settings")
     }
@@ -83,8 +87,17 @@ final class LoopTests: XCTestCase {
         let app = launch(["FATHOM_EMPTY": "1"])
         XCTAssertTrue(app.buttons["dive"].waitForExistence(timeout: 20))
         sleep(2); snap("20-first-launch")
-        app.buttons["Just 5 minutes"].tap()
+        // The line slides to another length, and the button says so.
+        let line = app.descendants(matching: .any)["length"].firstMatch
+        XCTAssertEqual(line.value as? String, "45 minutes")
+        line.swipeLeft(velocity: .slow)
+        sleep(1); snap("21-longer")
+        XCTAssertNotEqual(line.value as? String, "45 minutes")
+        app.buttons["No limit"].tap()
+        sleep(1); snap("22-no-limit")
+        app.buttons["dive"].tap()
         allowAlerts()
+        sleep(3); snap("23-free-dive")
         XCTAssertTrue(app.buttons["surface"].waitForExistence(timeout: 5))
         app.buttons["surface"].press(forDuration: 1.6)
         XCTAssertTrue(app.buttons["dive"].waitForExistence(timeout: 5), "coming straight back up is a slip, not a dive")

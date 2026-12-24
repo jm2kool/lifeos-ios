@@ -29,12 +29,13 @@ struct Dock: View {
     private var eating: Bool { if case .meal = store.focus { store.chosen == nil } else { false } }
 
     @ViewBuilder private var idle: some View {
-        round("calendar", "Plan", on: ship.place == .plan) { ship.place = .plan }.glassEffectID("left", in: glass)
+        round("calendar", "Plan", on: ship.place == .plan) { ship.toggle(.plan) }.glassEffectID("left", in: glass)
         if ship.place == .now {
             wide(lit: !eating) { ship.dive() } label: {
                 HStack(spacing: 8) {
                     Text("Dive").font(.system(size: 21, weight: .bold)).fontWidth(.expanded)
-                    Text("\(store.schedule.diveMinutes(startingAt: store.now)) min").font(.system(size: 15, weight: .medium)).opacity(0.62)
+                    Text(store.diveMinutes == 0 ? "no limit" : "\(store.diveMinutes) min").font(.system(size: 15, weight: .medium)).opacity(0.62)
+                        .contentTransition(.numericText(value: Double(store.diveMinutes))).animation(.snappy(duration: 0.25), value: store.diveMinutes)
                 }
             }
             .glassEffectID("main", in: glass)
@@ -50,7 +51,7 @@ struct Dock: View {
             }
             .glassEffectID("main", in: glass)
         }
-        round("water.waves.and.arrow.down", "Logbook", on: ship.place == .log) { ship.place = .log }.glassEffectID("right", in: glass)
+        round("water.waves.and.arrow.down", "Logbook", on: ship.place == .log) { ship.toggle(.log) }.glassEffectID("right", in: glass)
     }
 
     // MARK: Down there
@@ -71,18 +72,18 @@ struct Dock: View {
                 .glassEffectID("main", in: glass)
                 .accessibilityIdentifier("finished")
         } else {
-            wide(lit: true) { captain.finish(.done) } label: { Text("Take a break").font(.system(size: 17, weight: .bold)) }
+            wide(lit: true) { captain.finish(.done) } label: { Text("Take your break").font(.system(size: 17, weight: .bold)) }
                 .glassEffectID("main", in: glass)
                 .accessibilityIdentifier("finished")
         }
     }
 
     @ViewBuilder private var resting: some View {
-        round("calendar", "Plan", on: false) { ship.place = .plan }.glassEffectID("left", in: glass)
+        round("calendar", "Plan", on: false) { ship.toggle(.plan) }.glassEffectID("left", in: glass)
         wide(lit: false) { captain.endBreak() } label: { Text("Break's over").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.foam) }
             .glassEffectID("main", in: glass)
             .accessibilityIdentifier("endbreak")
-        round("water.waves.and.arrow.down", "Logbook", on: false) { ship.place = .log }.glassEffectID("right", in: glass)
+        round("water.waves.and.arrow.down", "Logbook", on: false) { ship.toggle(.log) }.glassEffectID("right", in: glass)
     }
 
     // MARK: Pieces

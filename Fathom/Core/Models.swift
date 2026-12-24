@@ -84,6 +84,7 @@ struct Session: SyncRow {
     var startedAt: Date
     var endedAt: Date
     var focusedSeconds = 0
+    /// 0 for a free dive.
     var plannedMinutes = 45
     var driftCount = 0
     var driftSeconds = 0
@@ -123,14 +124,20 @@ struct Settings: SyncRow {
     static var shelf: WritableKeyPath<Book, [Self]> { \.settingsRows }
     var id = UUID()
     var timezone = TimeZone.current.identifier
+    /// How long a new block is, and a dive until you turn the dial.
     var focusMinutes = 45
+    /// Not used by the app any more: breaks are earned, see `Rules.breaks`.
     var breakMinutes = 10
+    /// Where you left the dial. 0 is no limit.
+    var diveMinutes: Int?
     var meals: [Meal] = Settings.standardMeals
     var dayStart = "07:00"
     var dayEnd = "23:00"
     /// The dive going on right now, for the widget.
     var dive: LiveDive?
     var deletedAt: Date?
+
+    var dialled: Int { diveMinutes ?? focusMinutes }
 
     static let standardMeals = [
         Meal(name: "Breakfast", start: "08:00", end: "09:00"),
@@ -145,7 +152,9 @@ struct LiveDive: Codable, Equatable, Sendable {
     var subjectId: UUID?
     var state: String
     var startedAt: Date
-    /// When it ends if nothing stops it. Missing while the clock is stopped.
+    /// When it ends if nothing stops it. Missing while the clock is stopped, and on a free dive.
     var endsAt: Date?
+    /// A free dive's clock counts up from here.
+    var since: Date?
     var plannedMinutes: Int
 }

@@ -11,10 +11,8 @@ struct Dive: Codable, Equatable, Sendable {
     var chapterId: UUID?
     var title: String
     var startedAt: Date
+    /// 0 is a free dive: the clock counts up, and it ends when you say so.
     var plannedSeconds: Int
-    var breakSeconds = 600
-    /// "Just five minutes". It carries on to the full dive unless you come up.
-    var dip = false
     var strayPushes = 0
     var fromDepth = 0
 
@@ -28,7 +26,7 @@ struct Dive: Codable, Equatable, Sendable {
     private(set) var restEndsAt: Date?
 
     init(id: UUID = UUID(), block: Block? = nil, title: String, subjectId: UUID? = nil, chapterId: UUID? = nil, startedAt: Date,
-         plannedMinutes: Int, breakMinutes: Int = 10, dip: Bool = false, strayPushes: Int = 0, fromDepth: Int = 0) {
+         plannedMinutes: Int, strayPushes: Int = 0, fromDepth: Int = 0) {
         self.id = id
         blockId = block?.id
         self.subjectId = subjectId ?? block?.subjectId
@@ -36,21 +34,22 @@ struct Dive: Codable, Equatable, Sendable {
         self.title = title
         self.startedAt = startedAt
         plannedSeconds = plannedMinutes * 60
-        breakSeconds = breakMinutes * 60
-        self.dip = dip
         self.strayPushes = strayPushes
         self.fromDepth = fromDepth
         runningSince = startedAt
     }
 
+    var free: Bool { plannedSeconds == 0 }
+    private var limit: TimeInterval { Double(free ? Rules.freeLimit : plannedSeconds) }
     var isUnderway: Bool { phase == .down || phase == .paused || phase == .adrift }
 
     func focused(at now: Date) -> TimeInterval {
-        min(Double(plannedSeconds), banked + (runningSince.map { max(0, now.timeIntervalSince($0)) } ?? 0))
+        min(limit, banked + (runningSince.map { max(0, now.timeIntervalSince($0)) } ?? 0))
     }
 
-    func remaining(at now: Date) -> TimeInterval { Double(plannedSeconds) - focused(at: now) }
-    func progress(at now: Date) -> Double { plannedSeconds == 0 ? 1 : focused(at: now) / Double(plannedSeconds) }
+    func remaining(at now: Date) -> TimeInterval { limit - focused(at: now) }
+    /// What it has earned so far.
+    func breakMinutes(at now: Date) -> Int { Rules.breakMinutes(seconds: Int(focused(at: now).rounded())) }
     /// When it will be over if nothing stops it.
     func endsAt(from now: Date) -> Date { now.addingTimeInterval(remaining(at: now)) }
     func depth(at now: Date) -> Int { fromDepth + Rules.metres(seconds: Int(focused(at: now))) }
@@ -69,7 +68,7 @@ struct Dive: Codable, Equatable, Sendable {
 
     /// You left for another app at `since`: the clock stops there, not when we noticed.
     mutating func wander(since: Date) {
-        guard phase == .down, focused(at: since) < Double(plannedSeconds) else { return }
+        guard phase == .down, focused(at: since) < limit else { return }
         bank(since)
         phase = .adrift
         adriftSince = since
@@ -91,7 +90,7 @@ struct Dive: Codable, Equatable, Sendable {
     /// Finishes when the time is up. True once, at the moment it happens.
     mutating func arriveIfDone(at now: Date) -> Bool {
         guard phase == .down, remaining(at: now) <= 0.05, let since = runningSince else { return false }
-        endedAt = min(now, since.addingTimeInterval(Double(plannedSeconds) - banked))
+        endedAt = min(now, since.addingTimeInterval(limit - banked))
         bank(now)
         phase = .arrived
         return true
@@ -110,7 +109,7 @@ struct Dive: Codable, Equatable, Sendable {
     mutating func rest(from now: Date) {
         guard phase == .arrived else { return }
         phase = .resting
-        restEndsAt = now.addingTimeInterval(Double(breakSeconds))
+        restEndsAt = now.addingTimeInterval(Double(breakMinutes(at: now) * 60))
     }
 
     private mutating func bank(_ now: Date) {

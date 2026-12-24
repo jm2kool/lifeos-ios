@@ -81,8 +81,11 @@ function understand(d, now) {
 
   let say
   const dive = d.dive, ends = dive && dive.ends_at ? at(dive.ends_at) : null
-  if (dive && dive.state === "down" && ends > now) say = { label: "Diving", title: dive.title, detail: "Up at " + clock(ends) + ".", timer: ends, live: "down" }
-  else if (dive && dive.state === "down" && ends > now - 7200000) say = { label: "You're there", title: dive.title, detail: "Come and see who turned up.", live: "arrived" }
+  // A dive without a limit counts up. The app ends a forgotten one after four hours.
+  const since = dive && dive.state === "down" && dive.since ? at(dive.since) : null, over = since && now - since > 14400000
+  if (since && !over) say = { label: "Diving", title: dive.title, detail: "No limit. Deeper the longer you stay.", timer: since, up: true, live: "down" }
+  else if (dive && dive.state === "down" && ends > now) say = { label: "Diving", title: dive.title, detail: "Up at " + clock(ends) + ".", timer: ends, live: "down" }
+  else if (dive && dive.state === "down" && (over || ends > now - 7200000)) say = { label: "You're there", title: dive.title, detail: "Come and see who turned up.", live: "arrived" }
   else if (dive && dive.state === "paused") say = { label: "Paused", title: dive.title, detail: "The clock's stopped. Nothing's lost.", live: "paused" }
   else if (dive && dive.state === "adrift") say = { label: "Drifting up", title: dive.title, detail: "Lamp's dimmed, clock's stopped. One tap and you're back down.", live: "adrift" }
   else if (dive && dive.state === "resting" && ends > now) say = { label: "Break", title: "Stand up. Find a window.", detail: next ? "Then " + next.title + " at " + clock(at(next.start)) : null, timer: ends, live: "resting" }
@@ -97,7 +100,8 @@ function understand(d, now) {
   }
   // A dive that would run into a meal comes up in time for it.
   const ahead = meals.find(m => m.start > now), room = ahead ? Math.floor((ahead.start - now) / 60000) : 999
-  const long = meal || room >= d.focus_minutes || room < 10 ? d.focus_minutes : room
+  const wanted = d.dive_minutes === undefined ? d.focus_minutes : d.dive_minutes
+  const long = !wanted || meal || room >= wanted || room < 10 ? wanted : room
   const today = planned.filter(b => sameDay(at(b.start), now) && at(b.end) > now && !(say.live && b.title === say.title)).map(b => ({ ...b, stage: stage(b), t: at(b.start) }))
     .concat(d.events.map(e => ({ title: e.title, t: at(e.start), event: true }))).sort((a, b) => a.t - b.t)
   const wreck = d.tests.map(t => ({ ...t, days: Math.round((new Date(at(t.held_at)).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 86400000) }))[0]
@@ -426,9 +430,11 @@ function buttons(to, d, go, W, h, third) {
   const row = to.addStack(); row.spacing = 8
   const live = d.say.live, id = d.say.block ? "?block=" + d.say.block.id : ""
   if (live) return button(row, W, h, live === "arrived" ? "See what you found" : live === "resting" ? "Open Fathom" : live === "down" ? "You're diving" : "Back down", null, go("now"), live !== "down")
-  const small = third ? 62 : 54, rest = W - (small + 8) * (third ? 2 : 1)
-  button(row, rest, h, "Dive", d.long + " min", go("dive" + id), !d.say.meal)
-  button(row, small, h, "5 min", null, go("dip" + id), false)
+  const small = third ? 62 : 54, other = small + 18, rest = W - other - 8 - (third ? small + 8 : 0)
+  // The second button is the way you didn't leave the dial: no limit, or a set time.
+  const swap = d.long ? 0 : d.focus_minutes
+  button(row, rest, h, "Dive", d.long ? d.long + " min" : "no limit", go("dive" + id), !d.say.meal)
+  button(row, other, h, swap ? swap + " min" : "No limit", null, go("dive" + (id ? id + "&" : "?") + "minutes=" + swap), false)
   if (third) button(row, small, h, "Plan", null, go("plan"), false)
 }
 function list(to, d, W, n, now) {
@@ -599,7 +605,7 @@ function build(d, family, param, art) {
   else w = family === "small" ? small(d, art) : family === "medium" ? medium(d, art, go) : large(d, art, go)
   w.url = go.ready ? go("now") : go.refresh
   // Look again in five minutes, or the moment the dive or break ends.
-  const five = Date.now() + 300000, ends = d.ok && d.say.timer ? d.say.timer + 2000 : five
+  const five = Date.now() + 300000, ends = d.ok && d.say.timer && !d.say.up ? d.say.timer + 2000 : five
   w.refreshAfterDate = new Date(Math.min(five, ends))
   return w
 }

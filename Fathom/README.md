@@ -11,10 +11,9 @@ Download: https://github.com/jm2kool/lifeos-ios/releases/download/fathom-latest/
 Everything is in the Supabase project `matinee` (ref `pryljjakjcswekcwxcog`), in the schema `fathom`. Use `execute_sql`.
 Changes reach the open app within a second or two, or the next time it's opened. `user_id` fills itself in.
 
-**Plan lightly.** The person using this procrastinates, and a full timetable is easy to ignore. In Lumen, the app before
-this one, 423 planned blocks led to no focus sessions.
+**Plan lightly.** A full timetable is easy to ignore, and the app is there to get a session started, not to fill a day.
 
-- Two to four blocks a day, 45 minutes each. Leave gaps.
+- Two to four blocks a day, 45 minutes each unless asked. Leave gaps.
 - Always take times from `free_slots`. It keeps clear of meals, the calendar and other blocks.
 - If a block slipped, don't quietly re-plan it. Its stray is waiting, and doing it late is the best-paid thing in the game.
 - Look at `session_log` before planning a week, and plan what actually happens, not what should.
@@ -29,9 +28,9 @@ this one, 423 planned blocks led to no focus sessions.
 | `tests` | Tests; each is a wreck on the chart | `title`, `subject_id`, `held_at`, `chapter_ids`, `done_at` |
 | `blocks` | Study blocks | `subject_id`, `chapter_id`, `test_id`, `title` (optional), `start_at`, `end_at`, `status` (`planned`, `done`, `let_go`) |
 | `block_moves` | Every move of a block, by whom, and whether it counted. Read only | |
-| `sessions` | What was really focused on, written by the app. Read only | |
+| `sessions` | What was really focused on, written by the app. `planned_minutes` 0 means a dive with no limit. Read only | |
 | `calendar_events` | Your copy of Google Calendar, shown as grey bands | `external_id`, `title`, `start_at`, `end_at`, `all_day` |
-| `settings` | One row: timezone, session and break length, meals, day range | |
+| `settings` | One row: timezone, meals, day range, `focus_minutes` (length of a new block), `dive_minutes` (where the dial was left, 0 is no limit) | |
 | `widget_keys` | A hash of the widget's key. Leave it alone | |
 
 Views to read: `agenda` (the plan, in words and local time), `session_log` (how each session went), `progress` (one line).
@@ -96,12 +95,12 @@ delete from fathom.calendar_events where external_id = '<google event id>';
 sizes. In the app: Settings → Set up the widget. It has a key of its own that can only read what the widget draws
 (`public.fathom_widget`); making a new one switches the old one off.
 
-`node Widget/preview/render.js <folder>` draws every size in six situations without a phone, and reports text that doesn't
+`node Widget/preview/render.js <folder>` draws every size in eight situations without a phone, and reports text that doesn't
 fit. `Widget/preview/art.sh` redraws the pictures in `Widget/art` from the app's own art code.
 
 ## Links
 
-`fathom://now`, `fathom://dive`, `fathom://dive?block=<id>`, `fathom://dip` (5 minutes), `fathom://plan`, `fathom://log`.
+`fathom://now`, `fathom://dive`, `fathom://dive?block=<id>&minutes=<n>` (both optional, 0 minutes is no limit), `fathom://plan`, `fathom://log`.
 Inside LiveContainer, pass them in its launch URL as `open-url=<base64>`; that's how the widget does it.
 
 ## How it's built

@@ -16,9 +16,13 @@ struct SettingsScreen: View {
                 Section {
                     NavigationLink { WidgetSetup() } label: { Label("Set up the widget", systemImage: "square.grid.2x2") }.disabled(!ship.account.signedIn)
                 } footer: { Text(ship.account.signedIn ? "The sea on your Home Screen, through Scriptable. Every size, up to a whole page." : "Sign in first, so the widget has something to show.") }
-                Section("Dives") {
-                    Stepper("Dive for \(store.settings.focusMinutes) min", value: bind(\.focusMinutes), in: 10...120, step: 5)
-                    Stepper("Rest for \(store.settings.breakMinutes) min", value: bind(\.breakMinutes), in: 5...30, step: 5)
+                Section {
+                    ForEach(Rules.breaks, id: \.from) { b in
+                        LabeledContent(b.from == 0 ? "Any dive" : "\(Words.minutes(b.from)) or more", value: "\(b.rest) min")
+                    }
+                } header: { Text("Breaks you earn") } footer: { Text("It's the time you really spent down that counts, whatever you'd planned.") }
+                Section {
+                    Stepper("New blocks are \(store.settings.focusMinutes) min", value: bind(\.focusMinutes), in: 10...180, step: 5)
                 }
                 Section {
                     Toggle("I study on this phone", isOn: $captain.studiesOnPhone)

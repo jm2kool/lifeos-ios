@@ -4,15 +4,15 @@ import AppIntents
 /// inside LiveContainer, where the widget's buttons and fathom:// links do the same jobs.
 struct StartDive: AppIntent {
     static let title: LocalizedStringResource = "Start a dive"
-    static let description = IntentDescription("Starts a focus session on whatever's planned now.")
+    static let description = IntentDescription("Starts a focus session on whatever's planned now. Leave Minutes empty for the length on the dial, or use 0 for no limit.")
     static let openAppWhenRun = true
-    @Parameter(title: "Just 5 minutes", default: false) var dip: Bool
+    @Parameter(title: "Minutes") var minutes: Int?
 
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
         let ship = Ship.shared
         if let d = ship.captain.dive, d.isUnderway { return .result(dialog: "You're already down, on \(d.title).") }
         ship.store.refresh()
-        ship.dive(dip: dip)
+        ship.dive(minutes: minutes)
         return .result(dialog: "Going down.")
     }
 }
@@ -42,7 +42,7 @@ struct WhatsNext: AppIntent {
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
         let ship = Ship.shared, store = ship.store
         store.refresh()
-        if let d = ship.captain.dive, d.isUnderway { return .result(dialog: "You're down on \(d.title), \(Int(d.remaining(at: Date()) / 60) + 1) minutes to go.") }
+        if let d = ship.captain.dive, d.isUnderway { return .result(dialog: "You're down on \(d.title), \(d.free ? "\(Int(d.focused(at: Date()) / 60)) minutes so far" : "\(Int(d.remaining(at: Date()) / 60) + 1) minutes to go").") }
         switch store.focus {
         case .current(let b): return .result(dialog: "\(store.title(b)), until \(Words.time(b.endAt)).")
         case .next(let b): return .result(dialog: "\(store.title(b)) at \(Words.time(b.startAt)).")

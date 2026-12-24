@@ -51,7 +51,7 @@ final class Deck: NSObject, UIApplicationDelegate, UNUserNotificationCenterDeleg
             guard let block = ship.store.block(id) else { return }
             switch action {
             case Alerts.diveNow: ship.dive(block)
-            case Alerts.dipNow: ship.dive(block, dip: true)
+            case Alerts.dipNow: ship.dive(block, minutes: 5)
             default:
                 ship.place = .now
                 ship.store.chosen = block.id

@@ -13,6 +13,8 @@ const base = {
 const STATES = {
   now: [T(10, 5), base], next: [T(9, 20), { ...base, blocks: base.blocks.slice(2) }],
   dive: [T(10, 20), { ...base, dive: { title: "Quadratics", state: "down", started_at: T(10, 5), ends_at: T(10, 50) } }],
+  free: [T(10, 40), { ...base, dive_minutes: 0, dive: { title: "Quadratics", state: "down", started_at: T(10, 5), since: T(10, 5) } }],
+  nolimit: [T(9, 30), { ...base, dive_minutes: 0 }],
   empty: [T(19), { ...base, reached: 0, last_dive: null, blocks: [], events: [], tests: [], met: null, week: base.week.map(w => ({ ...w, minutes: 0 })) }],
   offline: [T(13, 10), null], stranger: [T(10), { ok: false, message: "That key no longer works. Copy a new one from Fathom." }]
 }

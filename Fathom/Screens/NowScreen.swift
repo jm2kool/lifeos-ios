@@ -18,7 +18,7 @@ struct NowScreen: View {
                     .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Circle())
                     .accessibilityLabel("Settings")
                 }
-                Spacer(minLength: 300)
+                Spacer(minLength: 230)
                 Briefing().allowsHitTesting(true)
             }
             .padding(.horizontal, 22).padding(.top, 4).padding(.bottom, 20)
@@ -59,31 +59,20 @@ private struct Briefing: View {
 
     var body: some View {
         let l = lines
-        HStack(alignment: .bottom, spacing: 14) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 7) {
-                    if let c = l.color { Circle().fill(c).frame(width: 7, height: 7).shadow(color: c, radius: 5) }
-                    Text(l.label).label()
-                }
-                Text(l.title).font(.story(33, .medium)).foregroundStyle(Color.foam).lineLimit(3).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
-                if let d = l.detail { Text(d).font(.subheadline).foregroundStyle(Color.haze).fixedSize(horizontal: false, vertical: true) }
-                if let n = next { Text(n).font(.subheadline).foregroundStyle(Color.deep) }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 7) {
+                if let c = l.color { Circle().fill(c).frame(width: 7, height: 7).shadow(color: c, radius: 5) }
+                Text(l.label).label()
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentTransition(.opacity)
-            .animation(.smooth, value: l.title)
-            Button { ship.dive(dip: true) } label: {
-                VStack(spacing: 0) {
-                    Text("5").font(.dial(22, .regular))
-                    Text("min").font(.system(size: 10, weight: .medium)).foregroundStyle(Color.haze)
-                }
-                .foregroundStyle(Color.foam).frame(width: 60, height: 60)
-            }
-            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Circle())
-            .accessibilityLabel("Just 5 minutes")
-            .accessibilityHint("Starts a short dive you can carry on with")
+            Text(l.title).font(.story(33, .medium)).foregroundStyle(Color.foam).lineLimit(3).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
+            if let d = l.detail { Text(d).font(.subheadline).foregroundStyle(Color.haze).fixedSize(horizontal: false, vertical: true) }
+            if let n = next { Text(n).font(.subheadline).foregroundStyle(Color.deep) }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentTransition(.opacity)
+        .animation(.smooth, value: l.title)
         if store.target == nil, !store.subjects.isEmpty { SubjectPicker().padding(.top, 14) }
+        LengthDial().padding(.top, 16)
     }
 
     private var lines: Lines {

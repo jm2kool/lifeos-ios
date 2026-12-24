@@ -47,9 +47,17 @@ enum Words {
 
     static func away(_ s: TimeInterval) -> String { s < 90 ? "a minute" : "\(Int((s / 60).rounded())) minutes" }
 
-    static func clock(_ s: TimeInterval) -> String {
-        let t = max(0, Int(s.rounded(.up)))
-        return String(format: "%d:%02d", t / 60, t % 60)
+    /// A countdown rounds up, a stopwatch rounds down, so neither skips a second.
+    static func clock(_ s: TimeInterval, up: Bool = false) -> String {
+        let t = max(0, Int(s.rounded(up ? .down : .up)))
+        return t < 3600 ? String(format: "%d:%02d", t / 60, t % 60) : String(format: "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60)
+    }
+
+    /// On a free dive: the break so far, and what staying a bit longer would make it.
+    static func earned(_ seconds: Int) -> String {
+        let now = "\(Rules.breakMinutes(seconds: seconds)) min break earned."
+        guard let n = Rules.nextBreak(seconds: seconds) else { return now + " That's as long as they get." }
+        return now + " \(n.rest) from \(minutes(n.from))."
     }
 
     static func pushes(_ n: Int) -> String { n == 0 ? "" : n == 1 ? "put off once" : n == 2 ? "put off twice" : "put off \(n) times" }

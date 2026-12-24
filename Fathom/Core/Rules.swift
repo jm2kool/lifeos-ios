@@ -15,6 +15,15 @@ enum Rules {
     static let shakesThemOff = 5 * 60
     static let sightingNeeds = 15 * 60
     static let trenchFloor = 10_935
+    /// A free dive has no end of its own, but one you forgot about shouldn't count all night.
+    static let freeLimit = 4 * 3600
+    /// The break a dive earns: from this many minutes down, this many off.
+    static let breaks = [(0, 3), (15, 5), (30, 10), (60, 15), (90, 20), (120, 30)].map { Earned(from: $0.0, rest: $0.1) }
+    struct Earned: Equatable, Sendable { var from: Int, rest: Int }
+
+    static func breakMinutes(seconds: Int) -> Int { breaks.last { seconds >= $0.from * 60 }?.rest ?? 0 }
+    /// The next step up, if there is one.
+    static func nextBreak(seconds: Int) -> Earned? { breaks.first { seconds < $0.from * 60 } }
 
     static func metres(seconds: Int) -> Int { Int((Double(seconds) / 60 * metresPerMinute).rounded()) }
 

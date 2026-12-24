@@ -45,11 +45,15 @@ struct DaySchedule {
 
     func waking(on day: Date) -> Span { Span(start: time(settings.dayStart, on: day), end: time(settings.dayEnd, on: day)) }
 
-    /// A dive that would run into a meal comes up in time for it. Starting during a meal is allowed: it's your lunch.
-    func diveMinutes(startingAt now: Date) -> Int {
-        guard meal(at: now) == nil, let next = meals(on: now).first(where: { $0.span.start > now }) else { return settings.focusMinutes }
+    func nextMeal(after now: Date) -> MealSpan? { meals(on: now).first { $0.span.start > now } }
+
+    /// How long a dive would be: what you asked for, or what the dial says. 0 is no limit. One that would run into a
+    /// meal comes up in time for it. Starting during a meal is allowed: it's your lunch.
+    func diveMinutes(startingAt now: Date, wanting: Int? = nil) -> Int {
+        let wanted = wanting ?? settings.dialled
+        guard wanted > 0, meal(at: now) == nil, let next = nextMeal(after: now) else { return wanted }
         let room = Int(next.span.start.timeIntervalSince(now) / 60)
-        return room >= settings.focusMinutes || room < 10 ? settings.focusMinutes : room
+        return room >= wanted || room < 10 ? wanted : room
     }
 
     /// Gaps on a day that can hold a block of this length.

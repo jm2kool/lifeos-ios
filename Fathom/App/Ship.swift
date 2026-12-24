@@ -24,6 +24,8 @@ final class Ship {
 
     enum Place: Equatable { case plan, now, log }
     var place: Place = .now
+    /// The dock's side buttons: there, and back again.
+    func toggle(_ p: Place) { place = place == p ? .now : p }
     var showsSettings = false
     /// The stray you last touched, and what it said.
     private(set) var touched: Stray?
@@ -52,14 +54,14 @@ final class Ship {
     // MARK: Starting
 
     /// The big button. Whatever you picked, or whatever the plan says, or just open water.
-    func dive(_ block: Block? = nil, subject: UUID? = nil, dip: Bool = false) {
+    func dive(_ block: Block? = nil, subject: UUID? = nil, minutes: Int? = nil) {
         guard captain.dive == nil || captain.dive?.phase == .resting else { return }
         place = .now
         showsSettings = false
         touched = nil
         world.drop(0.9)
         let target = subject == nil ? block ?? store.target : block
-        withAnimation(.smooth(duration: 0.7)) { captain.start(target, subject: subject, dip: dip) }
+        withAnimation(.smooth(duration: 0.7)) { captain.start(target, subject: subject, minutes: minutes) }
         updateSea()
     }
 
@@ -169,15 +171,16 @@ final class Ship {
         courier.close()
     }
 
-    /// fathom://dive, dive?block=…, dip, plan, log, now. The widget and LiveContainer use these.
+    /// fathom://dive, dive?block=…&minutes=…, dip, plan, log, now. The widget and LiveContainer use these.
     func follow(_ url: URL) {
         guard url.scheme?.lowercased() == "fathom" else { return }
         let c = URLComponents(url: url, resolvingAgainstBaseURL: false)
         let id = c?.queryItems?.first { $0.name == "block" }?.value.flatMap(UUID.init(uuidString:))
+        let minutes = c?.queryItems?.first { $0.name == "minutes" }?.value.flatMap(Int.init)
         store.refresh()
         switch (url.host() ?? "").lowercased() {
-        case "dive": dive(store.block(id))
-        case "dip": dive(store.block(id), dip: true)
+        case "dive": dive(store.block(id), minutes: minutes)
+        case "dip": dive(store.block(id), minutes: 5)
         case "plan": place = .plan
         case "log": place = .log
         default: place = .now

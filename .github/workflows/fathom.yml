@@ -60,13 +60,11 @@ jobs:
           gh release create fathom-latest Fathom.ipa --title "Fathom (latest build)" \
             --notes "Unsigned build ${{ github.run_number }} of ${GITHUB_SHA::7}. Install it in LiveContainer or sideload it." --latest=false
 
+  # After the build, so waiting for a Mac never holds up the download.
   look:
+    needs: build
     runs-on: xcode-27
     timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        play: [testTheWholeLoop, testPlanAndLogbook, testFirstLaunch]
     steps:
       - uses: actions/checkout@v4
 
@@ -89,7 +87,7 @@ jobs:
           (xcrun simctl io "$UDID" recordVideo --codec h264 --force loop.mp4 >/dev/null 2>&1 & echo $! > rec.pid)
           set +e
           xcodebuild test-without-building -project Fathom.xcodeproj -scheme Fathom -derivedDataPath dd -destination "id=$UDID" -resultBundlePath look.xcresult \
-            -only-testing:FathomUITests/LoopTests/${{ matrix.play }} -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO > test.log 2>&1
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO > test.log 2>&1
           OK=$?
           kill -INT "$(cat rec.pid)"; sleep 4
           mkdir -p shots && xcrun xcresulttool export attachments --path look.xcresult --output-path shots >/dev/null 2>&1
@@ -99,7 +97,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: fathom-look-${{ matrix.play }}
+          name: fathom-look
           path: |
             Fathom/shots
             Fathom/loop.mp4

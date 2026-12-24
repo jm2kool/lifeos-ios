@@ -22,6 +22,7 @@ struct LandingScreen: View {
                     if l.session.bonusM > 0 { Text(l.plunge > 0 ? "+\(l.plunge) m plunge" : "+\(l.session.bonusM) m on the bell").foregroundStyle(Color.lamp) }
                 }
                 .font(.footnote.weight(.medium)).foregroundStyle(Color.haze).opacity(step > 0 ? 1 : 0)
+                Text("\(Rules.breakMinutes(seconds: l.session.focusedSeconds)) min break earned").font(.footnote.weight(.medium)).foregroundStyle(Color.haze).padding(.top, 4).opacity(step > 0 ? 1 : 0)
                 Spacer()
                 VStack(spacing: 7) {
                     if let s = l.met {
@@ -58,7 +59,7 @@ struct BreakScreen: View {
     var body: some View {
         if let d = captain.dive, let end = d.restEndsAt {
             VStack(spacing: 6) {
-                Text("Break").label()
+                Text("\(d.breakMinutes(at: captain.now)) min break").label()
                 Text(Words.clock(end.timeIntervalSince(captain.now))).font(.dial(54)).foregroundStyle(Color.foam).contentTransition(.numericText(countsDown: true))
                     .animation(.smooth(duration: 0.35), value: Int(end.timeIntervalSince(captain.now)))
                 Spacer()

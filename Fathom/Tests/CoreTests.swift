@@ -140,6 +140,50 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(d.driftCount, 0)
     }
 
+    func testFreeDiveKeepsGoingUntilYouStop() {
+        var d = Dive(title: "x", startedAt: at(10), plannedMinutes: 0, fromDepth: 100)
+        XCTAssertTrue(d.free)
+        XCTAssertFalse(d.arriveIfDone(at: at(11, 20)), "nothing ends it at 45 minutes")
+        XCTAssertEqual(d.depth(at: at(10, 30)), 220)
+        XCTAssertEqual(d.depth(at: at(11, 20)), 420, "the longer, the deeper")
+        d.pause(at: at(11, 20))
+        d.resume(at: at(11, 30))
+        d.surface(at: at(11, 45))
+        let s = d.session(outcome: .done, block: nil)
+        XCTAssertEqual(s.focusedSeconds, 95 * 60)
+        XCTAssertEqual(s.plannedMinutes, 0)
+        d.rest(from: at(11, 45))
+        XCTAssertEqual(d.restEndsAt, at(12, 5), "an hour and a half earns 20 minutes")
+    }
+
+    func testForgottenFreeDiveEndsItself() {
+        var d = Dive(title: "x", startedAt: at(10), plannedMinutes: 0)
+        XCTAssertTrue(d.arriveIfDone(at: at(22)))
+        XCTAssertEqual(d.session(outcome: nil, block: nil).focusedSeconds, Rules.freeLimit)
+        XCTAssertEqual(d.endedAt, at(14))
+    }
+
+    func testLongerDivesEarnLongerBreaks() {
+        let got = [1, 14, 15, 29, 30, 45, 59, 60, 90, 119, 120, 200].map { Rules.breakMinutes(seconds: $0 * 60) }
+        XCTAssertEqual(got, [3, 3, 5, 5, 10, 10, 10, 15, 20, 20, 30, 30])
+        XCTAssertEqual(Rules.nextBreak(seconds: 45 * 60)?.from, 60)
+        XCTAssertNil(Rules.nextBreak(seconds: 120 * 60))
+        var early = Dive(title: "x", startedAt: at(10), plannedMinutes: 45)
+        early.surface(at: at(10, 20))
+        early.rest(from: at(10, 20))
+        XCTAssertEqual(early.restEndsAt, at(10, 25), "it's what you did that counts, not what you planned")
+    }
+
+    func testTheDialDecidesHowLong() {
+        var s = Settings()
+        s.diveMinutes = 90
+        XCTAssertEqual(DaySchedule(settings: s, calendar: cal).diveMinutes(startingAt: at(15)), 90)
+        XCTAssertEqual(DaySchedule(settings: s, calendar: cal).diveMinutes(startingAt: at(12)), 60, "up in time for lunch")
+        XCTAssertEqual(DaySchedule(settings: s, calendar: cal).diveMinutes(startingAt: at(15), wanting: 5), 5)
+        s.diveMinutes = 0
+        XCTAssertEqual(DaySchedule(settings: s, calendar: cal).diveMinutes(startingAt: at(12, 30)), 0, "no limit means no limit")
+    }
+
     func testDiveSurvivesBeingSaved() throws {
         var d = Dive(title: "x", startedAt: at(10), plannedMinutes: 45)
         d.pause(at: at(10, 5))

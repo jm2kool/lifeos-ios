@@ -40,15 +40,15 @@ enum Alerts {
         }
     }
 
-    static func dive(_ d: Dive?, now: Date, next: String?) {
-        center.removePendingNotificationRequests(withIdentifiers: ["dive-end", "dive-dip", "dive-drift", "dive-drift-2", "dive-rest"])
+    static func dive(_ d: Dive?, now: Date, meal: MealSpan?, next: String?) {
+        center.removePendingNotificationRequests(withIdentifiers: ["dive-end", "dive-meal", "dive-drift", "dive-drift-2", "dive-rest"])
         guard wanted, let d else { return }
         switch d.phase {
+        case .down where d.free:
+            add("dive-end", "That's a very long dive", "Four hours on \(d.title). It's safely logged. Come up and see the sky.", at: d.endsAt(from: now), now: now)
+            if let meal { add("dive-meal", "\(meal.name) time", "Come up when you're ready. Everything so far counts.", at: meal.span.start, now: now) }
         case .down:
             add("dive-end", "You're there", "\(d.title), \(Rules.metres(seconds: d.plannedSeconds)) m deeper. Come and see who turned up.", at: d.endsAt(from: now), now: now)
-            if d.dip, d.focused(at: now) < 300 {
-                add("dive-dip", "That's your five minutes", "Come up, or stay down and keep going. Both count.", at: now.addingTimeInterval(300 - d.focused(at: now)), now: now)
-            }
         case .adrift:
             add("dive-drift", "You're drifting up", Voice.drift(d), at: now, now: now)
             add("dive-drift-2", "The lamp's still on", "\(d.title) is right where you left it.", at: now.addingTimeInterval(300), now: now)

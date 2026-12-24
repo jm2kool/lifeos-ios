@@ -38,6 +38,8 @@ final class Store {
 
     var settings: Settings { book.settings }
     var schedule: DaySchedule { DaySchedule(settings: settings) }
+    /// How long a dive would be if it started now. 0 is no limit.
+    var diveMinutes: Int { schedule.diveMinutes(startingAt: now) }
     var subjects: [Subject] { book.subjects.filter { $0.deletedAt == nil }.sorted { ($0.sort, $0.name) < ($1.sort, $1.name) } }
     var exams: [Exam] { book.exams.filter { $0.deletedAt == nil }.sorted { $0.heldAt < $1.heldAt } }
     var blocks: [Block] { book.blocks.filter { $0.deletedAt == nil } }

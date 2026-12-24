@@ -8,14 +8,14 @@ struct DiveScreen: View {
 
     var body: some View {
         if let d = captain.dive {
-            let focused = d.focused(at: captain.now)
+            let focused = d.focused(at: captain.now), clock = d.free ? focused : d.remaining(at: captain.now)
             ZStack {
                 SeaTouch(canDive: false).ignoresSafeArea()
                 VStack(spacing: 6) {
                     Text(d.title).font(.story(20)).foregroundStyle(Color.haze).lineLimit(1)
-                    Text(Words.clock(d.remaining(at: captain.now))).font(.dial(62)).foregroundStyle(Color.foam)
-                        .contentTransition(.numericText(countsDown: true)).animation(.smooth(duration: 0.35), value: Int(d.remaining(at: captain.now)))
-                        .accessibilityLabel("\(Int(d.remaining(at: captain.now) / 60) + 1) minutes left")
+                    Text(Words.clock(clock, up: d.free)).font(.dial(62)).foregroundStyle(Color.foam).lineLimit(1).minimumScaleFactor(0.6)
+                        .contentTransition(.numericText(countsDown: !d.free)).animation(.smooth(duration: 0.35), value: Int(clock))
+                        .accessibilityLabel(d.free ? "\(Int(clock / 60)) minutes so far" : "\(Int(clock / 60) + 1) minutes left")
                     HStack(spacing: 6) {
                         Text("\(d.depth(at: captain.now)) m").font(.dial(17, .regular)).foregroundStyle(Color.lamp).contentTransition(.numericText())
                         Text("·").foregroundStyle(Color.deep)
@@ -35,7 +35,7 @@ struct DiveScreen: View {
                 guard off else { return }
                 ship.updateSea()
                 Feel.tug()
-                say(d.dip ? "That's your five. Stay as long as you like, or come up. Both count." : d.strayPushes > 0 ? "Everyone's let go of the line." : "Settling in nicely.")
+                say(d.strayPushes > 0 ? "Everyone's let go of the line." : "Settling in nicely.")
             }
             .onAppear { if let away = captain.welcomeBack { back(away) } }
             .onChange(of: captain.welcomeBack) { _, away in if let away { back(away) } }
@@ -46,7 +46,7 @@ struct DiveScreen: View {
         switch d.phase {
         case .paused: "Clock's stopped. Take your time."
         case .adrift: "Drifting. Tap play to go back down."
-        default: note
+        default: note ?? (d.free ? Words.earned(Int(d.focused(at: captain.now))) : nil)
         }
     }
 

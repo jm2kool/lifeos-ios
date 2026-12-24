@@ -46,7 +46,7 @@ window.makeScriptable = ({ family, param, data, scale, time }) => {
     addStack() { return new Stack(this.put(document.createElement("div")), false) }
     addSpacer(n) { const e = this.put(document.createElement("div")); e.style.flex = n === undefined ? "1 0 0" : `0 0 ${n}px`; if (n === undefined) this.el.style.justifyContent = "flex-start" }
     addText(s) { const e = this.put(document.createElement("div")); if (typeof s !== "string") throw new Error("addText needs a string, got " + s); e.textContent = s; e.style.minWidth = 0; e.className = "text"; return new Item(e) }
-    addDate(d) { const m = Math.max(0, Math.round((d - time) / 1000)); return this.addText(`${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`) }
+    addDate(d) { const m = Math.round(Math.abs(d - time) / 1000); return this.addText(`${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`) }
     addImage(i) { const e = this.put(i.symbol ? document.createElement("div") : i.el); e.style.flexShrink = 0; if (i.symbol) e.style.clipPath = "circle(45%)"; return new Item(e) }
   }
   class ListWidget extends Stack {
