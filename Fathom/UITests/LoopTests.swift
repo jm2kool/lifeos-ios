@@ -19,6 +19,13 @@ final class LoopTests: XCTestCase {
         add(a)
     }
 
+    /// Dive asks how deep, and a second tap goes.
+    private func dive(_ app: XCUIApplication) {
+        app.buttons["dive"].tap()
+        XCTAssertTrue(app.buttons["go"].waitForExistence(timeout: 5), "it asks how deep")
+        app.buttons["go"].tap()
+    }
+
     private func allowAlerts() {
         let ok = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
         if ok.waitForExistence(timeout: 3) { ok.tap() }
@@ -29,7 +36,7 @@ final class LoopTests: XCTestCase {
         let app = launch(["FATHOM_FOCUS": "1"])
         XCTAssertTrue(app.buttons["dive"].waitForExistence(timeout: 20))
         sleep(2); snap("01-now")
-        app.buttons["dive"].tap()
+        dive(app)
         allowAlerts()
         XCTAssertTrue(app.buttons["surface"].waitForExistence(timeout: 5))
         sleep(2); snap("02-diving")
@@ -133,7 +140,7 @@ final class LoopTests: XCTestCase {
         XCTAssertTrue(app.buttons["again"].waitForExistence(timeout: 5), "one that's due is brought up")
         sleep(1); snap("43-been-a-while")
         app.buttons["again"].tap(); sleep(1); snap("44-once-more")
-        app.buttons["dive"].tap()
+        dive(app)
         XCTAssertTrue(app.buttons["surface"].waitForExistence(timeout: 5))
         sleep(33)
         app.buttons["surface"].press(forDuration: 1.6)
@@ -161,15 +168,24 @@ final class LoopTests: XCTestCase {
         let app = launch(["FATHOM_EMPTY": "1"])
         XCTAssertTrue(app.buttons["dive"].waitForExistence(timeout: 20))
         sleep(2); snap("20-first-launch")
-        // The line slides to another length, and the button says so.
-        let line = app.descendants(matching: .any)["length"].firstMatch
-        XCTAssertEqual(line.value as? String, "45 minutes")
-        line.swipeLeft(velocity: .slow)
-        sleep(1); snap("21-longer")
-        XCTAssertNotEqual(line.value as? String, "45 minutes")
-        app.buttons["No limit"].tap()
-        sleep(1); snap("22-no-limit")
+        // Dive asks how deep. Water up is longer, and over the top there's no limit.
         app.buttons["dive"].tap()
+        let length = app.descendants(matching: .any)["length"].firstMatch
+        XCTAssertTrue(length.waitForExistence(timeout: 5))
+        sleep(1); snap("21-how-deep")
+        XCTAssertEqual(length.value as? String, "45 minutes")
+        pull(app, from: 0.5, to: 0.42)
+        snap("21b-longer")
+        XCTAssertGreaterThan(Int((length.value as? String ?? "").prefix { $0.isNumber }) ?? 0, 45, "water up is longer")
+        pull(app, from: 0.6, to: 0.2)
+        snap("22-no-limit")
+        XCTAssertEqual(length.value as? String, "No limit")
+        pull(app, from: 0.4, to: 0.62)
+        XCTAssertNotEqual(length.value as? String, "No limit", "and back again")
+        snap("22b-back")
+        app.buttons["No limit"].tap()
+        XCTAssertEqual(length.value as? String, "No limit")
+        app.buttons["go"].tap()
         allowAlerts()
         sleep(3); snap("23-free-dive")
         XCTAssertTrue(app.buttons["surface"].waitForExistence(timeout: 5))
@@ -181,12 +197,13 @@ final class LoopTests: XCTestCase {
     func testAReward() {
         let app = launch(["FATHOM_PRIZE": "1", "FATHOM_FOCUS": "1"])
         XCTAssertTrue(app.buttons["dive"].waitForExistence(timeout: 20))
-        app.buttons["dive"].tap()
+        XCTAssertTrue(app.buttons["rewards"].exists, "how long until the next one")
+        dive(app)
         allowAlerts()
         XCTAssertTrue(app.buttons["chest"].waitForExistence(timeout: 100), "a chest comes up with you")
-        sleep(1); snap("50-chest")
+        sleep(1); snap("60-chest")
         app.buttons["chest"].tap()
-        sleep(2); snap("51-open")
+        sleep(2); snap("61-open")
         app.buttons["Save it for later"].tap()
         XCTAssertTrue(app.buttons["finished"].waitForExistence(timeout: 5))
         app.buttons["finished"].tap()
@@ -194,15 +211,15 @@ final class LoopTests: XCTestCase {
         app.buttons["endbreak"].tap()
         XCTAssertTrue(app.buttons["Logbook"].waitForExistence(timeout: 5))
         app.buttons["Logbook"].tap()
-        sleep(1); snap("52-log")
+        sleep(1); snap("62-log")
         app.buttons["rewards"].firstMatch.tap()
         let use = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Use '"))
         XCTAssertTrue(use.firstMatch.waitForExistence(timeout: 5))
-        sleep(1); snap("53-rewards")
+        sleep(1); snap("63-rewards")
         XCTAssertEqual(use.count, 3, "two from before and the new one")
         use.firstMatch.tap()
         XCTAssertTrue(app.buttons["Undo"].firstMatch.waitForExistence(timeout: 4))
-        snap("54-used")
+        snap("64-used")
         XCTAssertEqual(use.count, 2)
         app.swipeUp()
         app.buttons["add-great"].tap()
@@ -211,9 +228,40 @@ final class LoopTests: XCTestCase {
         title.tap()
         title.typeText("Chips by the sea")
         app.buttons["size-super_intense"].tap()
-        sleep(1); snap("55-add")
+        sleep(1); snap("65-add")
         app.buttons["save"].tap()
-        sleep(1); app.swipeUp(); app.swipeUp(); sleep(1); snap("56-list")
+        sleep(1); app.swipeUp(); app.swipeUp(); sleep(1); snap("66-list")
         XCTAssertTrue(app.buttons["Chips by the sea"].exists)
+    }
+
+    /// Holding Dive skips the question. And the sub, the lamp and the water can all be played with.
+    func testPlayingAndHolding() {
+        let app = launch(["FATHOM_MEALS": "1"])
+        XCTAssertTrue(app.buttons["dive"].waitForExistence(timeout: 20))
+        allowAlerts()
+        let sea = app.windows.firstMatch
+        func at(_ x: Double, _ y: Double) -> XCUICoordinate { sea.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+        at(0.5, 0.6).press(forDuration: 0.1, thenDragTo: at(0.2, 0.42), withVelocity: .default, thenHoldForDuration: 0)
+        snap("50-thrown")
+        sleep(1); snap("51-swinging")
+        at(0.15, 0.75).press(forDuration: 1.2, thenDragTo: at(0.85, 0.4), withVelocity: .slow, thenHoldForDuration: 0)
+        at(0.8, 0.7).tap(); sleep(1); snap("52-ping")
+        XCTAssertTrue(app.buttons["dive"].exists, "playing never starts a dive")
+        sleep(4)
+        at(0.5, 0.6).press(forDuration: 0.1, thenDragTo: at(0.5, 0.84), withVelocity: .slow, thenHoldForDuration: 0.1)
+        XCTAssertTrue(app.buttons["go"].waitForExistence(timeout: 4), "pulled all the way down, it asks how deep")
+        app.buttons["Back"].tap()
+        XCTAssertTrue(app.buttons["dive"].waitForExistence(timeout: 4))
+        app.buttons["dive"].press(forDuration: 1.4)
+        XCTAssertTrue(app.buttons["surface"].waitForExistence(timeout: 5), "holding goes straight down")
+        sleep(1); snap("53-held")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'minutes so far'")).firstMatch.exists, "with no limit")
+    }
+
+    private func pull(_ app: XCUIApplication, from: Double, to: Double) {
+        let w = app.windows.firstMatch
+        w.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
+            .press(forDuration: 0.1, thenDragTo: w.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        sleep(1)
     }
 }

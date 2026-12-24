@@ -4,6 +4,9 @@ import SwiftUI
 struct OceanView: View {
     let world: World
     var paused: Bool
+    /// Whether tipping the phone does anything right now.
+    var tips = false
+    @State private var tilt = Tilt()
     @Environment(\.accessibilityReduceMotion) private var calm
 
     var body: some View {
@@ -11,61 +14,84 @@ struct OceanView: View {
             Canvas(opaque: true) { c, size in
                 world.size = Pt(size.width, size.height)
                 world.calm = calm
+                world.lean = tilt.lean
                 world.advance(to: tl.date.timeIntervalSinceReferenceDate)
                 world.draw(Brush(CanvasPen(c)))
             }
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
+        .onChange(of: tips && !calm, initial: true) { _, on in tilt.listen(on) }
     }
 }
 
-/// Touching the sea: poke and drag the strays, pull the sub down to dive, tap the water for a ping.
+/// Touching the sea. The sub goes where you drag it and swings when you let go, the lamp points at your finger, the
+/// strays can be thrown about, whoever is swimming past can be startled, and a tap on the water is a ping.
 struct SeaTouch: View {
     @Environment(Ship.self) private var ship
-    var canDive: Bool
+    /// Down there only the strays and the ping answer: it's for studying.
+    var canPlay: Bool
     @State private var hit: World.Hit?
+    @State private var grip = Pt.zero
     @State private var notch = 0
-    static let far = 118.0
+    @GestureState private var touching = false
 
     var body: some View {
         Color.clear
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                    .updating($touching) { _, s, _ in s = true }
                     .onChanged { g in
-                        let p = Pt(g.location.x, g.location.y)
-                        if hit == nil { hit = ship.world.hit(Pt(g.startLocation.x, g.startLocation.y)); ship.played() }
+                        let p = Pt(g.location.x, g.location.y), start = Pt(g.startLocation.x, g.startLocation.y)
+                        if hit == nil {
+                            hit = ship.world.hit(start)
+                            grip = ship.world.sub - start
+                        }
+                        ship.played()
+                        let moved = (p - start).length > 6
                         switch hit {
-                        case .stray(let id): if hypot(g.translation.width, g.translation.height) > 6 { ship.world.hold(id, at: p) }
-                        case .sub where canDive: pull(max(0, g.translation.height))
+                        case .stray(let id): if moved { ship.world.hold(id, at: p) }
+                        case .sub where canPlay: if moved || notch != 0 { ship.world.grab(p + grip); ratchet((p - start).length) }
+                        case .water where canPlay, .visitor where canPlay: ship.world.shine = p
                         default: break
                         }
                     }
                     .onEnded { g in
-                        let tapped = hypot(g.translation.width, g.translation.height) < 10
+                        let p = Pt(g.location.x, g.location.y), tapped = hypot(g.translation.width, g.translation.height) < 10
                         switch hit {
                         case .stray(let id):
                             ship.world.hold(id, at: nil)
                             if tapped { ship.touch(id) } else { Feel.tug() }
-                        case .sub:
-                            let go = ship.world.pull >= Self.far && canDive
-                            ship.world.pull = 0
-                            if go { ship.dive() } else if tapped { ship.world.shake(); Feel.tug() }
-                        case .water, nil: if tapped { ship.ping() }
+                        case .sub where tapped: ship.world.shake(); Feel.tug()
+                        // Pulled all the way down, it wants to dive.
+                        case .sub where canPlay: if p.y > ship.world.size.y * 0.8 { ship.choose() } else { Feel.tug() }
+                        case .visitor(let id) where tapped: ship.spot(id)
+                        case .water where tapped: ship.world.puff(p); ship.ping()
+                        default: break
                         }
-                        hit = nil
-                        notch = 0
+                        letGo()
                     }
             )
+            .onChange(of: touching) { _, on in if !on { letGo() } }
+            .onDisappear { letGo() }
             .accessibilityHidden(true)
     }
 
-    private func pull(_ d: Double) {
-        ship.world.pull = d < Self.far ? d : Self.far + (d - Self.far) * 0.35
-        let n = d >= Self.far ? 100 : Int(d / 14)
+    /// Also when the system takes the touch away, or nothing would ever drop what it's holding.
+    private func letGo() {
+        if case .stray(let id) = hit { ship.world.hold(id, at: nil) }
+        ship.world.grab(nil)
+        ship.world.shine = nil
+        hit = nil
+        notch = 0
+    }
+
+    /// The line pays out in clicks.
+    private func ratchet(_ far: Double) {
+        let n = 1 + Int(far / 26)
         guard n != notch else { return }
-        if n == 100 { Feel.tap(1) } else { Feel.tick() }
         notch = n
+        Feel.tick()
     }
 }

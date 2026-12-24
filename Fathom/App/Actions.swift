@@ -4,7 +4,7 @@ import AppIntents
 /// inside LiveContainer, where the widget's buttons and fathom:// links do the same jobs.
 struct StartDive: AppIntent {
     static let title: LocalizedStringResource = "Start a dive"
-    static let description = IntentDescription("Starts a focus session on whatever's planned now. Leave Minutes empty for the length on the dial, or use 0 for no limit.")
+    static let description = IntentDescription("Starts a focus session on whatever's planned now. Leave Minutes empty for the length you last chose, or use 0 for no limit.")
     static let openAppWhenRun = true
     @Parameter(title: "Minutes") var minutes: Int?
 

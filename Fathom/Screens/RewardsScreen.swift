@@ -52,18 +52,32 @@ struct ChestView: View, Animatable {
 struct NextReward: View {
     @Environment(Ship.self) private var ship
     @Environment(Store.self) private var store
+    /// Just words under the depth, instead of a button of its own.
+    var quiet = false
 
     var body: some View {
         let next = Rewards.next(after: store.focused), n = store.waiting.count
+        let when = Words.minutes(next.minutes), some = "\(n) reward\(n == 1 ? "" : "s") to use"
         Button { Feel.tick(); ship.showsRewards = true } label: {
-            HStack(spacing: 6) {
-                ChestView(size: next.size, width: 34)
-                Text(n == 0 ? "Next reward in \(Words.minutes(next.minutes))" : "\(n) reward\(n == 1 ? "" : "s") to use, next in \(Words.minutes(next.minutes))")
-                    .font(.subheadline.weight(.medium)).foregroundStyle(Color.foam).lineLimit(1).minimumScaleFactor(0.8)
+            if quiet {
+                HStack(spacing: 4) {
+                    ChestView(size: next.size, width: 24).padding(.leading, -4)
+                    Text(n == 0 ? "\(when) to a reward" : some).font(.caption.weight(.medium)).foregroundStyle(n == 0 ? Color.haze : .lamp)
+                }
+                // Small to look at, easy to hit.
+                .frame(height: 44, alignment: .top).padding(.trailing, 20).contentShape(Rectangle())
+                .shadow(color: .black.opacity(0.5), radius: 8)
+            } else {
+                HStack(spacing: 6) {
+                    ChestView(size: next.size, width: 34)
+                    Text(n == 0 ? "Next reward in \(when)" : "\(some), next in \(when)")
+                        .font(.subheadline.weight(.medium)).foregroundStyle(Color.foam).lineLimit(1).minimumScaleFactor(0.8)
+                }
+                .padding(.leading, 8).padding(.trailing, 16).frame(height: 44).glassEffect(.regular.interactive(), in: Capsule()).contentShape(Capsule())
             }
-            .padding(.leading, 8).padding(.trailing, 16).frame(height: 44).contentShape(Capsule())
         }
-        .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule())
+        .buttonStyle(.plain)
+        .accessibilityLabel(n == 0 ? "Rewards. Next one in \(when)" : "Rewards. \(some), next one in \(when)")
         .accessibilityIdentifier("rewards")
     }
 }

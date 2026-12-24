@@ -151,11 +151,11 @@ struct Settings: SyncRow {
     static var shelf: WritableKeyPath<Book, [Self]> { \.settingsRows }
     var id = UUID()
     var timezone = TimeZone.current.identifier
-    /// How long a new block is, and a dive until you turn the dial.
+    /// How long a new block is, and a dive until you choose a length.
     var focusMinutes = 45
     /// Not used by the app any more: breaks are earned, see `Rules.breaks`.
     var breakMinutes = 10
-    /// Where you left the dial. 0 is no limit.
+    /// The length you last chose. 0 is no limit.
     var diveMinutes: Int?
     var meals: [Meal] = Settings.standardMeals
     /// Days whose meals are different, by date: "2030-01-08".

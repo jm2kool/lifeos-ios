@@ -53,7 +53,7 @@ final class Captain {
 
     // MARK: Going down
 
-    /// `minutes` goes over the dial for this one dive. 0 is no limit.
+    /// `minutes` is just for this one dive. 0 is no limit.
     func start(_ block: Block? = nil, subject: UUID? = nil, chapter: Chapter? = nil, minutes: Int? = nil) {
         guard dive == nil || dive?.phase == .resting else { return }
         let date = Date()

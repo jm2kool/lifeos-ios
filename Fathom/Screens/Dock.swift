@@ -29,19 +29,16 @@ struct Dock: View {
     private var eating: Bool { if case .meal = store.focus { store.chosen == nil && store.again == nil } else { false } }
 
     @ViewBuilder private var idle: some View {
-        round("calendar", "Plan", on: ship.place == .plan) { ship.toggle(.plan) }.glassEffectID("left", in: glass)
+        // The same three buttons while you choose how deep to go, so nothing jumps.
+        let choosing = ship.choice != nil
+        round(choosing ? "xmark" : "calendar", choosing ? "Back" : "Plan", on: ship.place == .plan) { choosing ? ship.stopChoosing() : ship.toggle(.plan) }.glassEffectID("left", in: glass)
         if ship.place == .now {
-            wide(lit: !eating) { ship.dive() } label: {
-                HStack(spacing: 8) {
-                    Text("Dive").font(.system(size: 21, weight: .bold)).fontWidth(.expanded)
-                    Text(store.diveMinutes == 0 ? "no limit" : "\(store.diveMinutes) min").font(.system(size: 15, weight: .medium)).opacity(0.62)
-                        .contentTransition(.numericText(value: Double(store.diveMinutes))).animation(.snappy(duration: 0.25), value: store.diveMinutes)
-                }
+            DiveButton(minutes: choosing ? ship.actual : nil, about: store.target.map(store.title) ?? store.chapter(store.again)?.name, lit: choosing || !eating) {
+                choosing ? ship.go() : ship.choose()
+            } hold: {
+                ship.dive(subject: ship.choice?.subject, minutes: Length.free)
             }
-            .glassEffectID("main", in: glass)
-            .accessibilityLabel("Dive")
-            .accessibilityHint((store.target.map(store.title) ?? store.chapter(store.again)?.name).map { "Starts \($0)" } ?? "Starts a focus session")
-            .accessibilityIdentifier("dive")
+                .glassEffectID("main", in: glass)
         } else {
             wide(lit: false) { ship.place = .now } label: {
                 HStack(spacing: 9) {
@@ -51,7 +48,8 @@ struct Dock: View {
             }
             .glassEffectID("main", in: glass)
         }
-        round("water.waves.and.arrow.down", "Logbook", on: ship.place == .log) { ship.toggle(.log) }.glassEffectID("right", in: glass)
+        round(choosing ? "infinity" : "water.waves.and.arrow.down", choosing ? "No limit" : "Logbook", on: choosing ? ship.length == Length.free : ship.place == .log) { choosing ? ship.toggleLimit() : ship.toggle(.log) }
+            .glassEffectID("right", in: glass)
     }
 
     // MARK: Down there

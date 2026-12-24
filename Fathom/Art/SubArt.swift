@@ -10,6 +10,9 @@ enum SubArt {
         /// 0 is a closed book, 1 is reading.
         var reading = 1.0
         var cone = 1.0
+        /// Where the lamp points: 0 is straight down, going clockwise. `focus` draws the beam in, 0 to 1.
+        var aim = 0.0
+        var focus = 0.0
         /// Small, for the launch icon and thumbnails: no fine lines.
         var simple = false
     }
@@ -22,7 +25,7 @@ enum SubArt {
         let flicker = 0.97 + 0.03 * sin(t * 7.3) * sin(t * 2.1)
         let glow = pose.lamp * flicker
 
-        if pose.cone > 0 { cone(b, t, glow * pose.cone) }
+        if pose.cone > 0 { cone(b.at(Pt(0, 1.06), angle: pose.aim), t, glow * pose.cone, pose.focus) }
         b.light(.zero, 2.9, lamp.alpha(0.34 * glow))
 
         for side in [-1.0, 1.0] { propeller(b.at(Pt(side * 1.06, 0.12)), side: side, t: t, thrust: pose.thrust, simple: pose.simple) }
@@ -62,14 +65,14 @@ enum SubArt {
         window(b, t, glow, pose)
     }
 
-    private static func cone(_ b: Brush, _ t: Double, _ k: Double) {
-        let sway = sin(t * 0.6) * 0.12
+    private static func cone(_ b: Brush, _ t: Double, _ k: Double, _ focus: Double) {
+        let sway = sin(t * 0.6) * 0.12 * (1 - focus), k = k * (1 + 0.9 * focus)
         for i in 0..<9 {
             let q = Double(i) / 8
-            let w = 0.45 + 2.3 * q
-            let from = Pt(0, 1.05), to = Pt(sway * 3, 7)
+            let w = (0.45 + 2.3 * q) * (1 - 0.32 * focus)
+            let from = Pt(0, -0.01), to = Pt(sway * 3, 5.94 + focus)
             let shade = [Stop(RGBA.lamp.alpha(0.055 * k), 0), Stop(RGBA.lamp.alpha(0.024 * k), 0.4), Stop(RGBA.lamp.alpha(0), 1)]
-            b.fill(.polygon([Pt(-0.15, 1.06), Pt(0.15, 1.06), Pt(w + sway * 3, 7.2), Pt(-w + sway * 3, 7.2)]), .linear(shade, from: from, to: to), glow: true)
+            b.fill(.polygon([Pt(-0.15, 0), Pt(0.15, 0), Pt(w + sway * 3, 6.14 + focus), Pt(-w + sway * 3, 6.14 + focus)]), .linear(shade, from: from, to: to), glow: true)
         }
     }
 

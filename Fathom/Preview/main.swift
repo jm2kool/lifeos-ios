@@ -71,6 +71,27 @@ func sheet(_ name: String) -> (Double, Double, [Recorder]) {
         if name == "point" { w.settle() }
         w.draw(b)
         return (w.size.x, w.size.y, [r])
+    // The first screen being played with, and choosing how deep: `choose-45`, `choose-0` for no limit, `-night` for the dark.
+    case "swing", "shine", "hold":
+        let w = World()
+        w.depth = 40
+        w.words = 270
+        for _ in 0..<900 { w.step(1 / 60) }
+        if name == "swing" { for i in 0..<14 { w.grab(Pt(196 - Double(i) * 9, 510 - Double(i) * 13)); w.step(1 / 60) }; w.grab(nil); for _ in 0..<5 { w.step(1 / 60) } }
+        if name == "shine" { w.shine = Pt(330, 330); for _ in 0..<200 { w.step(1 / 60) } }
+        if name == "hold" { w.charge = 0.8; for _ in 0..<40 { w.step(1 / 60) } }
+        w.draw(b)
+        return (w.size.x, w.size.y, [r])
+    case let n where n.hasPrefix("choose-"):
+        let w = World(), m = Int(n.split(separator: "-")[1]) ?? 45
+        w.depth = 40 + Double(m) * 4
+        w.daylight = n.hasSuffix("night") ? 0.2 : 1
+        w.mode = .choosing
+        w.level = m == 0 ? nil : Length.level(m)
+        w.unbound = m == 0
+        w.settle()
+        w.draw(b)
+        return (w.size.x, w.size.y, [r])
     case "tide":
         for (i, l) in Tide.stops.enumerated() {
             let t = Tide()

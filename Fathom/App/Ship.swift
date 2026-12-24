@@ -23,7 +23,7 @@ final class Ship {
     @ObservationIgnored let world = World()
 
     enum Place: Equatable { case plan, now, log }
-    var place: Place = .now
+    var place: Place = .now { didSet { if place != .now { choice = nil } } }
     /// The dock's side buttons: there, and back again.
     func toggle(_ p: Place) { place = place == p ? .now : p }
     var showsSettings = false
@@ -46,6 +46,21 @@ final class Ship {
     private(set) var touched: Stray?
     private(set) var pointing = false
     private(set) var pingReady = true
+    /// Whoever you just touched on their way past.
+    private(set) var spotted: Species?
+    @ObservationIgnored private var forget: Task<Void, Never>?
+
+    /// Choosing how deep to go, and for which subject if you picked one.
+    struct Choice: Equatable {
+        var subject: UUID?
+        /// Going over something again takes as long as it needs. It starts there, and your usual length is left alone.
+        var suggested: Int?
+    }
+    private(set) var choice: Choice?
+    /// Where the water stands, in minutes. 0 is no limit.
+    private(set) var length = 45
+    /// How long it would really be: a dive comes up in time for a meal.
+    var actual: Int { store.schedule.diveMinutes(startingAt: store.now, wanting: length) }
 
     @ObservationIgnored private var playSince: Date?
     @ObservationIgnored private var lastPlay: Date?
@@ -77,11 +92,69 @@ final class Ship {
         showsSettings = false
         showsRewards = false
         touched = nil
+        choice = nil
+        world.charge = 0
         world.drop(0.9)
         let target = subject == nil ? block ?? store.target : block
         let over = subject == nil && target == nil ? store.chapter(store.again) : nil
         let long = minutes ?? target.flatMap(store.revision) ?? over?.minutes
         withAnimation(.smooth(duration: 0.7)) { captain.start(target, subject: subject, chapter: over, minutes: long) }
+        if captain.dive?.free == true { world.unleash() }
+        updateSea()
+    }
+
+    // MARK: How deep?
+
+    func choose(subject: UUID? = nil) {
+        guard captain.dive == nil else { return }
+        let suggested = subject == nil ? store.goingOver : nil
+        length = suggested ?? store.settings.dialled
+        world.level = length == Length.free ? nil : Length.level(length)
+        world.sliding = false
+        withAnimation(.smooth(duration: 0.45)) { choice = Choice(subject: subject, suggested: suggested) }
+        updateSea()
+    }
+
+    func stopChoosing() {
+        withAnimation(.smooth(duration: 0.45)) { choice = nil }
+        updateSea()
+    }
+
+    func go() { dive(subject: choice?.subject, minutes: length) }
+
+    /// The water follows your finger.
+    func slide(to level: Double) {
+        let m = Length.minutes(at: level, was: length)
+        world.sliding = true
+        world.level = m == Length.free ? nil : level < 0 ? level * 0.35 : level
+        set(m)
+    }
+
+    /// Let go: it comes to rest on the length it's nearest, and that's remembered for next time.
+    func settle() {
+        world.sliding = false
+        world.level = length == Length.free ? nil : Length.level(length)
+        guard choice?.suggested == nil else { return }
+        if length != Length.free { UserDefaults.standard.set(length, forKey: "lastLength") }
+        if store.settings.dialled != length { store.update { $0.diveMinutes = length } }
+    }
+
+    func pick(_ minutes: Int) {
+        set(minutes)
+        settle()
+    }
+
+    /// No limit, or back to the length before it.
+    func toggleLimit() {
+        let last = UserDefaults.standard.integer(forKey: "lastLength")
+        if length != Length.free, choice?.suggested == nil { UserDefaults.standard.set(length, forKey: "lastLength") }
+        pick(length == Length.free ? choice?.suggested ?? (last > 0 ? last : 45) : Length.free)
+    }
+
+    private func set(_ m: Int) {
+        guard m != length else { return }
+        if m == Length.free { Feel.unbound() } else { Feel.tick() }
+        length = m
         updateSea()
     }
 
@@ -150,7 +223,7 @@ final class Ship {
         let now = Date()
         if lastPlay.map({ now.timeIntervalSince($0) > 25 }) ?? true { playSince = now }
         lastPlay = now
-        guard captain.dive == nil, let since = playSince, now.timeIntervalSince(since) > 16, !store.sea.strays.isEmpty, !pointing else { return }
+        guard captain.dive == nil, let since = playSince, now.timeIntervalSince(since) > 30, !store.sea.strays.isEmpty, !pointing else { return }
         withAnimation(.snappy) { pointing = true }
         world.pointing = true
         Feel.tick()
@@ -163,8 +236,21 @@ final class Ship {
         }
     }
 
+    /// They light up and leave, and you learn who it was.
+    func spot(_ id: Int) {
+        guard let s = world.startle(id) else { return }
+        Feel.ping()
+        withAnimation(.smooth) { spotted = s }
+        forget?.cancel()
+        forget = Task {
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            withAnimation(.smooth) { spotted = nil }
+        }
+    }
+
     func ping() {
-        guard pingReady else { return }
+        guard pingReady else { return Feel.tap(0.4) }
         pingReady = false
         world.ping()
         Feel.ping()
@@ -179,7 +265,11 @@ final class Ship {
 
     func updateSea() {
         let sea = store.sea
-        world.depth = Double(captain.dive.map { $0.isUnderway ? $0.depth(at: captain.now) : sea.depth } ?? sea.depth)
+        let choosing = choice != nil && place == .now && captain.dive == nil
+        // While you choose, the water is already the colour of where you'd end up.
+        world.depth = choosing ? Double(sea.reached + (length == Length.free ? 700 : Rules.metres(seconds: length * 60)))
+            : Double(captain.dive.map { $0.isUnderway ? $0.depth(at: captain.now) : sea.depth } ?? sea.depth)
+        world.unbound = choosing ? length == Length.free : captain.dive.map { $0.free && $0.isUnderway } ?? false
         let h = Calendar.current.component(.hour, from: Date())
         world.daylight = (7..<18).contains(h) ? 1 : (5..<20).contains(h) ? 0.6 : 0.2
         switch captain.dive?.phase {
@@ -188,7 +278,7 @@ final class Ship {
         case .adrift: world.mode = .adrift
         case .arrived: world.mode = .arrived
         case .resting: world.mode = place == .now ? .resting : place == .plan ? .planning : .reading
-        case nil: world.mode = place == .now ? .drifting : place == .plan ? .planning : .reading
+        case nil: world.mode = choosing ? .choosing : place == .now ? .drifting : place == .plan ? .planning : .reading
         }
         let shaken = captain.dive.map { $0.isUnderway && $0.focused(at: captain.now) >= Double(Rules.shakesThemOff) } ?? false
         var guests = shaken ? [] : sea.strays.map { World.Guest(id: $0.id, look: look($0.block, $0.stage), holding: $0.holding) }

@@ -46,7 +46,7 @@ If something came from Google Calendar, change it there as well, or the next cop
 | `sessions` | What was really focused on, written by the app. `planned_minutes` 0 means a dive with no limit. Read only | |
 | `calendar_events` | Your copy of Google Calendar, apart from study. Grey in the app, and can't be started | `external_id`, `title`, `start_at`, `end_at`, `all_day` |
 | `requests` | What they asked you for in the app. `wish` is `move_meal`, `move_study` or `decide`; `item_ids` are the blocks or events it's about | Use `answer()` |
-| `settings` | One row: timezone, meals (`meals` every day, `meal_days` for single days; use `set_meal()`), day range, `focus_minutes` (length of a new block), `dive_minutes` (where the dial was left, 0 is no limit) | |
+| `settings` | One row: timezone, meals (`meals` every day, `meal_days` for single days; use `set_meal()`), day range, `focus_minutes` (length of a new block), `dive_minutes` (the length they last chose, 0 is no limit) | |
 | `rewards` | What focusing can win them, by `size`: `nice`, `great`, `intense`, `super_intense`. Rows with an `idea` replace one that comes with the app | `title`, `size` |
 | `prizes` | What they've won, one per two hours of focus (`mark`). `used_at` null means it's still waiting. Read only | |
 | `widget_keys` | A hash of the widget's key. Leave it alone | |
@@ -173,6 +173,16 @@ sizes. In the app: Settings → Set up the widget. It has a key of its own that 
 
 `node Widget/preview/render.js <folder>` draws every size in eight situations without a phone, and reports text that doesn't
 fit. `Widget/preview/art.sh` redraws the pictures in `Widget/art` from the app's own art code.
+
+## The first screen
+
+- What it's about is centred at the top. Above the dock there's one quiet thing at most (`Below` in `NowScreen.swift`). Keep it that way.
+- **Dive** asks how deep (`LengthScreen`). The water over the sub is the dive: slide it up for longer, over the top for no limit.
+  Lengths and levels are in `Core/Length.swift`, the surface is `Art/Swell.swift`. The water that asks how hard a chapter was is `Art/Tide.swift`; up is
+  deeper in both.
+- **Holding Dive** goes straight down with no limit. The line lets go and the deep lights up (`Art/Glow.swift`).
+- When not diving, the sea can be played with (`SeaTouch`): drag or throw the sub, point the lamp with a finger, touch whoever swims past, tip the phone.
+  Pulling the sub down to the dock also asks how deep. Playing never starts a dive by itself.
 
 ## Links
 
