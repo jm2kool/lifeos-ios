@@ -162,6 +162,16 @@ sizes. In the app: Settings → Set up the widget. It has a key of its own that 
 `node Widget/preview/render.js <folder>` draws every size in eight situations without a phone, and reports text that doesn't
 fit. `Widget/preview/art.sh` redraws the pictures in `Widget/art` from the app's own art code.
 
+## The first screen
+
+- What it's about is centred at the top. Above the dock there's one quiet thing at most (`Below` in `NowScreen.swift`). Keep it that way.
+- **Dive** asks how deep (`LengthScreen`). The water over the sub is the dive: slide it up for longer, over the top for no limit.
+  Lengths and levels are in `Core/Length.swift`, the surface is `Art/Swell.swift`. The water that asks how hard a chapter was is `Art/Tide.swift`; up is
+  deeper in both.
+- **Holding Dive** goes straight down with no limit. The line lets go and the deep lights up (`Art/Glow.swift`).
+- When not diving, the sea can be played with (`SeaTouch`): drag or throw the sub, point the lamp with a finger, touch whoever swims past, tip the phone.
+  Pulling the sub down to the dock also asks how deep. Playing never starts a dive by itself.
+
 ## Links
 
 `fathom://now`, `fathom://dive`, `fathom://dive?block=<id>&minutes=<n>` (both optional, 0 minutes is no limit), `fathom://plan`, `fathom://log`.
