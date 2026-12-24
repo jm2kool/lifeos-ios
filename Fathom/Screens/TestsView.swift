@@ -123,7 +123,7 @@ struct ChaptersView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(c.title.isEmpty ? "Chapter \(c.number ?? 0)" : c.title).font(.system(size: 17)).foregroundStyle(done ? Color.deep : .foam).multilineTextAlignment(.leading)
                     if let b = next { Text("\(Words.day(b.startAt)), \(Words.time(b.startAt))").font(.caption).foregroundStyle(Color.lamp) }
-                    else if done { Text(left > 0 ? "Again \(Words.again(left)), for \(Words.minutes(c.minutes))" : Voice.beenAWhile(c, at: store.now)).font(.caption).foregroundStyle(left > 0 ? Color.deep : .lamp) }
+                    else if done { Text(left > 0 ? "Again \(Words.again(left)), for \(Words.minutes(c.minutes))" : Voice.howLongAgo(c, at: store.now)).font(.caption).foregroundStyle(left > 0 ? Color.deep : .lamp) }
                     else if let n = c.number { Text("Chapter \(n)").font(.caption).foregroundStyle(Color.deep) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())

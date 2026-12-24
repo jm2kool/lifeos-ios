@@ -106,7 +106,7 @@ private struct Briefing: View {
             return Lines(label: when(b), title: store.title(b), detail: context(b), color: subject)
         }
         if let c = store.chapter(store.again) {
-            return Lines(label: "Once more", title: c.name, detail: "\(Voice.beenAWhile(c, at: store.now)). \(Voice.howLong(c))", color: store.color(c.subjectId))
+            return Lines(label: "Once more", title: c.name, detail: "\(Voice.howLongAgo(c, at: store.now)). \(Voice.howLong(c))", color: store.color(c.subjectId))
         }
         switch store.focus {
         case .current(let b): return Lines(label: "Now · until \(Words.time(b.endAt))", title: store.title(b), detail: context(b), color: store.color(b.subjectId))
