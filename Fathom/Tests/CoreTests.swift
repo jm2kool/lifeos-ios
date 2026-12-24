@@ -190,6 +190,44 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(Dive.self, from: JSONEncoder().encode(d)), d)
     }
 
+    // MARK: the day view
+
+    private func span(_ h: Int, _ m: Int, _ h2: Int, _ m2: Int) -> Span { Span(start: at(h, m), end: at(h2, m2)) }
+
+    func testThingsAtTheSameTimeSitSideBySide() {
+        let ids = (0..<5).map { _ in UUID() }
+        let spans = [span(10, 0, 11, 5), span(10, 0, 10, 40), span(10, 40, 11, 5), span(11, 55, 12, 5), span(12, 5, 12, 20)]
+        let got = DayLayout.columns(Array(zip(ids, spans)).map { (id: $0, span: $1) })
+        XCTAssertEqual(ids.map { got[$0]?.of }, [2, 2, 2, 1, 1], "back to back isn't overlapping")
+        XCTAssertNotEqual(got[ids[0]]?.column, got[ids[1]]?.column)
+        XCTAssertEqual(got[ids[1]]?.column, got[ids[2]]?.column, "the second one frees its place for the third")
+    }
+
+    func testAShortSessionMakesTheDayTaller() {
+        XCTAssertEqual(DayLayout.scale([]), 66)
+        XCTAssertEqual(DayLayout.scale([2700, 5400]), 66)
+        XCTAssertEqual(DayLayout.scale([2700, 600]), 162, accuracy: 0.01)
+        XCTAssertEqual(DayLayout.scale([60]), 170)
+    }
+
+    func testMealClashes() {
+        let test = Clash.Item(id: UUID(), title: "Chemistry test", span: span(13, 15, 15, 30))
+        let food = Clash.Item(id: UUID(), title: "Rest + breakfast", span: span(8, 30, 10, 0))
+        let brush = Clash.Item(id: UUID(), title: "Biology", span: span(14, 0, 14, 45))
+        var s = Settings()
+        let found = Clash.find([test, food, brush], schedule: DaySchedule(settings: s, calendar: cal), now: at(7))
+        XCTAssertEqual(found.map(\.meal.name), ["Lunch"], "touching isn't clashing, and breakfast isn't in its own way")
+        XCTAssertEqual(found.first?.items, [test])
+        XCTAssertEqual(found.first?.begins, at(13, 15))
+        XCTAssertEqual(Clash.find([test], schedule: DaySchedule(settings: s, calendar: cal), now: at(16)), [], "over is over")
+
+        s.mealDays = [DaySchedule(settings: s, calendar: cal).key(at(7)): [Meal(name: "Lunch", start: "12:15", end: "13:00")]]
+        let moved = DaySchedule(settings: s, calendar: cal)
+        XCTAssertEqual(Clash.find([test], schedule: moved, now: at(7)), [], "lunch moved out of the way")
+        XCTAssertEqual(moved.meals(on: at(7)).count, 1)
+        XCTAssertEqual(moved.meals(on: at(7, day: 1)).count, 3, "only that day")
+    }
+
     // MARK: now
 
     func testNowPicksOneThing() {

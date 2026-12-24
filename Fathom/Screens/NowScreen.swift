@@ -18,7 +18,8 @@ struct NowScreen: View {
                     .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Circle())
                     .accessibilityLabel("Settings")
                 }
-                Spacer(minLength: 230)
+                Notices().padding(.top, 14)
+                Spacer(minLength: 200)
                 Briefing().allowsHitTesting(true)
             }
             .padding(.horizontal, 22).padding(.top, 4).padding(.bottom, 20)

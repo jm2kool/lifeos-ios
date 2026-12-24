@@ -4,7 +4,7 @@ import UserNotifications
 @MainActor
 enum Alerts {
     private static var center: UNUserNotificationCenter { .current() }
-    static let diveNow = "dive", dipNow = "dip"
+    static let diveNow = "dive", dipNow = "dip", letClaude = "claude", itsFine = "fine"
 
     static var wanted: Bool {
         get { !UserDefaults.standard.bool(forKey: "alertsOff") }
@@ -17,6 +17,10 @@ enum Alerts {
             UNNotificationCategory(identifier: "block", actions: [
                 UNNotificationAction(identifier: diveNow, title: "Dive", options: [.foreground]),
                 UNNotificationAction(identifier: dipNow, title: "Just 5 minutes", options: [.foreground]),
+            ], intentIdentifiers: []),
+            UNNotificationCategory(identifier: "clash", actions: [
+                UNNotificationAction(identifier: letClaude, title: "Let Claude sort it"),
+                UNNotificationAction(identifier: itsFine, title: "It's fine"),
             ], intentIdentifiers: []),
         ])
     }
@@ -40,6 +44,31 @@ enum Alerts {
         }
     }
 
+    /// Meals that something runs into: once when it turns up, and again two hours before if it's still there.
+    static func clashes(_ open: [Clash], now: Date) {
+        Task {
+            let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix("clash") }
+            center.removePendingNotificationRequests(withIdentifiers: old)
+            let stale = await center.deliveredNotifications().filter { n in
+                (n.request.content.userInfo["clash"] as? String).map { id in !open.contains { $0.id == id } } ?? false
+            }
+            center.removeDeliveredNotifications(withIdentifiers: stale.map(\.request.identifier))
+            var told = UserDefaults.standard.stringArray(forKey: "clashesTold") ?? []
+            let new = open.filter { !told.contains($0.id) }
+            told = told.filter { id in open.contains { $0.id == id } }
+            defer { UserDefaults.standard.set(told, forKey: "clashesTold") }
+            guard wanted, !open.isEmpty else { return }
+            if await center.notificationSettings().authorizationStatus == .notDetermined { await ask() }
+            if let c = new.first {
+                add("clash", c.headline, "\(Words.day(c.begins))\n\(c.detail)\(new.count > 1 ? "\nAnd \(new.count - 1) more like it." : "")", at: now, now: now, clash: c)
+                told += new.map(\.id)
+            }
+            for (i, c) in open.prefix(4).enumerated() where c.begins < now.addingTimeInterval(2 * 86_400) {
+                add("clash-soon-\(i)", c.headline, "\(c.detail)\nStill time to sort it out.", at: c.begins.addingTimeInterval(-7200), now: now, clash: c)
+            }
+        }
+    }
+
     static func dive(_ d: Dive?, now: Date, meal: MealSpan?, next: String?) {
         center.removePendingNotificationRequests(withIdentifiers: ["dive-end", "dive-meal", "dive-drift", "dive-drift-2", "dive-rest"])
         guard wanted, let d else { return }
@@ -58,7 +87,7 @@ enum Alerts {
         }
     }
 
-    private static func add(_ id: String, _ title: String, _ body: String, at date: Date, now: Date, block: Block? = nil) {
+    private static func add(_ id: String, _ title: String, _ body: String, at date: Date, now: Date, block: Block? = nil, clash: Clash? = nil) {
         let wait = date.timeIntervalSince(now)
         guard wait > -1 else { return }
         let c = UNMutableNotificationContent()
@@ -68,6 +97,10 @@ enum Alerts {
         if let block {
             c.categoryIdentifier = "block"
             c.userInfo = ["block": block.id.uuidString]
+        }
+        if let clash {
+            c.categoryIdentifier = "clash"
+            c.userInfo = ["clash": clash.id]
         }
         center.add(UNNotificationRequest(identifier: id, content: c, trigger: wait < 1 ? nil : UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false)))
     }

@@ -57,6 +57,23 @@ final class BookTests: XCTestCase {
         XCTAssertEqual(other.blocks.first?.startAt, pushed.startAt)
     }
 
+    func testAskingClaudeAndHearingBack() throws {
+        let server = Server()
+        var phone = Book()
+        let ask = Ask(message: "Lunch clashes with the test.", wish: .moveMeal, day: "2030-01-08", meal: "Lunch", itemIds: [UUID()])
+        phone.put(ask)
+        XCTAssertEqual(phone.outbox.first?["table"] as? String, "requests")
+        XCTAssertEqual((phone.outbox.first?["fields"] as? [String: Any])?["wish"] as? String, "move_meal")
+        XCTAssertEqual(sync(&phone, server), [])
+        server.set("requests", ask.id, ["status": "done", "reply": "Lunch is at 12:15 that day."])
+        server.set("settings", phone.settings.id, try SyncCodec.dictionary(phone.settings).merging(["meal_days": ["2030-01-08": [["name": "Lunch", "start": "12:15", "end": "13:00"]]]]) { $1 })
+        _ = sync(&phone, server)
+        XCTAssertEqual(phone.asks.first?.reply, "Lunch is at 12:15 that day.")
+        XCTAssertEqual(phone.asks.first?.itemIds, ask.itemIds)
+        XCTAssertEqual(phone.settings.mealDays?["2030-01-08"]?.first?.start, "12:15")
+        XCTAssertEqual(try Book(data: phone.data()).settings.mealDays, phone.settings.mealDays, "and it's kept on the phone")
+    }
+
     func testAssistantAndPhoneCanChangeTheSameBlock() {
         let server = Server()
         var phone = Book()

@@ -19,6 +19,16 @@ Changes reach the open app within a second or two, or the next time it's opened.
 - Look at `session_log` before planning a week, and plan what actually happens, not what should.
 - Never add to `sessions`: only real focus counts.
 
+**Look in every 15 to 20 minutes.** The app can't call you, so it leaves notes in `requests`:
+
+1. `select * from fathom.inbox;` is what they've asked for and are waiting on. Do it, then `select fathom.answer(id, 'what you did')`.
+   The answer shows up in the app, so write it the way you'd say it, with times. If you can't, answer with status `declined` and why.
+2. `select * from fathom.clashes;` is everything in the next two weeks that runs into a meal. The app has already told them about
+   these and offered to send you a request, so don't change one nobody asked about. Do check it's no longer there after a change.
+3. Then bring the calendar up to date. Study goes in `blocks`, everything else in `calendar_events` (see the examples).
+
+If something came from Google Calendar, change it there as well, or the next copy puts it back.
+
 ### Tables
 
 | Table | What it holds | You'll mostly set |
@@ -29,14 +39,16 @@ Changes reach the open app within a second or two, or the next time it's opened.
 | `blocks` | Study blocks | `subject_id`, `chapter_id`, `test_id`, `title` (optional), `start_at`, `end_at`, `status` (`planned`, `done`, `let_go`) |
 | `block_moves` | Every move of a block, by whom, and whether it counted. Read only | |
 | `sessions` | What was really focused on, written by the app. `planned_minutes` 0 means a dive with no limit. Read only | |
-| `calendar_events` | Your copy of Google Calendar, shown as grey bands | `external_id`, `title`, `start_at`, `end_at`, `all_day` |
-| `settings` | One row: timezone, meals, day range, `focus_minutes` (length of a new block), `dive_minutes` (where the dial was left, 0 is no limit) | |
+| `calendar_events` | Your copy of Google Calendar, apart from study. Grey in the app, and can't be started | `external_id`, `title`, `start_at`, `end_at`, `all_day` |
+| `requests` | What they asked you for in the app. `wish` is `move_meal`, `move_study` or `decide`; `item_ids` are the blocks or events it's about | Use `answer()` |
+| `settings` | One row: timezone, meals (`meals` every day, `meal_days` for single days; use `set_meal()`), day range, `focus_minutes` (length of a new block), `dive_minutes` (where the dial was left, 0 is no limit) | |
 | `widget_keys` | A hash of the widget's key. Leave it alone | |
 
-Views to read: `agenda` (the plan, in words and local time), `session_log` (how each session went), `progress` (one line).
+Views to read: `agenda` (the plan, in words and local time), `session_log` (how each session went), `progress` (one line),
+`inbox` (requests waiting for you), `clashes` (what runs into a meal).
 
 Deleting a row only marks it (`deleted_at`), so the phone hears about it. Set `deleted_at` back to null to undo. A planned
-block over a meal is refused with an explanation.
+block over a meal is refused with an explanation, unless it has an `external_id`: what's in the calendar is let in and shown as a clash.
 
 ### Examples
 
@@ -69,11 +81,37 @@ update fathom.blocks set status = 'done' where id = '<block id>';
 update fathom.blocks set status = 'let_go' where id = '<block id>';
 delete from fathom.blocks where id = '<block id>';
 
+-- What are they waiting for, and what runs into a meal?
+select id, asked, message, wish, day, meal, item_ids, still_clashing from fathom.inbox;
+select day, meal, meal_time, kind, id, title, item_time from fathom.clashes;
+
+-- Move a meal for one day, for good, or skip it. The answer says what it still runs into.
+select fathom.set_meal('Lunch', '12:15', '13:00', '2027-01-08');
+select fathom.set_meal('Dinner', '19:30', '20:15');
+select fathom.set_meal('Breakfast', null, null, '2027-01-08');
+
+-- Tell them it's done, or that it can't be
+select fathom.answer('<request id>', 'Lunch is at 12:15 on Friday, so you can eat before the test.');
+select fathom.answer('<request id>', 'The test can''t move, and there''s no free hour before it. Shall I make lunch shorter?', 'declined');
+
+-- A study session from Google Calendar. Run it again to update it; one they've finished stays finished.
+insert into fathom.blocks (external_id, subject_id, title, start_at, end_at)
+values ('<google event id>', (select id from fathom.subjects where name = 'Chemistry' and deleted_at is null), 'Mole concept', '2027-01-04 10:00+05:30', '2027-01-04 10:45+05:30')
+on conflict (user_id, external_id) do update
+set title = excluded.title, subject_id = excluded.subject_id, start_at = excluded.start_at, end_at = excluded.end_at, deleted_at = null
+where blocks.status = 'planned';
+
 -- A test, with what's on it
 insert into fathom.tests (subject_id, title, held_at, chapter_ids)
 select s.id, 'Physics unit test', '2027-01-15 09:30+05:30',
        array(select id from fathom.chapters where subject_id = s.id and number between 1 and 4 and deleted_at is null)
 from fathom.subjects s where s.name = 'Physics';
+
+-- Move a test, add a chapter to it, or say it's over
+update fathom.tests set held_at = '2027-01-16 09:30+05:30' where id = '<test id>';
+update fathom.tests set chapter_ids = chapter_ids || (select c.id from fathom.chapters c join fathom.subjects s on s.id = c.subject_id
+  where s.name = 'Physics' and c.number = 5 and c.deleted_at is null) where id = '<test id>';
+update fathom.tests set done_at = now() where id = '<test id>';
 
 -- Tick off a chapter
 update fathom.chapters c set done_at = now() from fathom.subjects s

@@ -34,8 +34,19 @@ struct DaySchedule {
         return calendar.date(bySettingHour: h, minute: m, second: 0, of: start) ?? start.addingTimeInterval(Double(h * 3600 + m * 60))
     }
 
+    /// "2030-01-08", how a day is written in the database.
+    func key(_ day: Date) -> String {
+        let c = calendar.dateComponents([.year, .month, .day], from: day)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+
+    func date(_ key: String) -> Date? {
+        let p = key.split(separator: "-").compactMap { Int($0) }
+        return p.count == 3 ? calendar.date(from: DateComponents(year: p[0], month: p[1], day: p[2])) : nil
+    }
+
     func meals(on day: Date) -> [MealSpan] {
-        settings.meals
+        (settings.mealDays?[key(day)] ?? settings.meals)
             .map { MealSpan(name: $0.name, span: Span(start: time($0.start, on: day), end: time($0.end, on: day))) }
             .filter { $0.span.length > 0 }
             .sorted { $0.span.start < $1.span.start }

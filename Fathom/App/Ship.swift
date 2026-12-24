@@ -7,7 +7,7 @@ final class Ship {
     static let shared: Ship = {
         #if DEBUG
         if Demo.on {
-            UserDefaults.standard.removeObject(forKey: "dive")
+            for k in ["dive", "dayScale", "clashesTold"] { UserDefaults.standard.removeObject(forKey: k) }
             let store = Store(file: nil)
             Demo.fill(store)
             return Ship(store: store)
@@ -27,6 +27,12 @@ final class Ship {
     /// The dock's side buttons: there, and back again.
     func toggle(_ p: Place) { place = place == p ? .now : p }
     var showsSettings = false
+    /// The sheet for asking Claude something, about a clash or anything else.
+    struct Asking: Identifiable {
+        let id = UUID()
+        var clash: Clash?
+    }
+    var asking: Asking?
     /// The stray you last touched, and what it said.
     private(set) var touched: Stray?
     private(set) var pointing = false
@@ -48,6 +54,7 @@ final class Ship {
             self?.courier.kick()
             self?.planAlerts()
         }
+        s.arrived = { [weak self] in self?.planAlerts() }
         updateSea()
     }
 
@@ -148,6 +155,25 @@ final class Ship {
             try? await Task.sleep(for: .milliseconds(400))
             guard !Task.isCancelled else { return }
             Alerts.plan(store.blocks.map { ($0, store.title($0)) }, diving: captain.dive?.blockId, now: Date())
+            Alerts.clashes(store.openClashes, now: Date())
+        }
+    }
+
+    /// What you did with a notification about a clash.
+    func sort(_ id: String, _ action: String) async {
+        store.refresh()
+        let clash = store.clashes.first { $0.id == id }
+        switch action {
+        case Alerts.letClaude:
+            guard let clash else { return }
+            store.ask(.decide, about: clash, note: "")
+            await courier.sync()
+        case Alerts.itsFine:
+            store.settle(id)
+            planAlerts()
+        default:
+            showsSettings = false
+            asking = Asking(clash: clash)
         }
     }
 

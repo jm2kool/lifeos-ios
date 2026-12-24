@@ -11,6 +11,9 @@ final class Store {
     /// A stray you picked to do next, instead of what the plan says.
     var chosen: UUID?
     var toast: Toast?
+    private(set) var clashes: [Clash] = []
+    /// Clashes and answers you've already dealt with, by id.
+    private(set) var settled: Set<String> = []
 
     struct Toast: Identifiable {
         let id = UUID()
@@ -19,11 +22,14 @@ final class Store {
     }
 
     @ObservationIgnored var changed: (() -> Void)?
+    /// Something came in from the server.
+    @ObservationIgnored var arrived: (() -> Void)?
     @ObservationIgnored private var saving: Task<Void, Never>?
     @ObservationIgnored private let file: URL?
 
     init(file: URL? = Store.defaultFile) {
         self.file = file
+        if file != nil { settled = Set(UserDefaults.standard.stringArray(forKey: "settled") ?? []) }
         if let file, let data = try? Data(contentsOf: file), let saved = try? Book(data: data) { book = saved }
         refresh()
     }
@@ -60,7 +66,7 @@ final class Store {
     /// What's taken on a day, apart from meals (the schedule knows those).
     func busy(except id: UUID? = nil) -> [Span] {
         blocks.filter { $0.status == .planned && $0.id != id && $0.endAt > now }.map(\.span)
-            + book.events.filter { $0.deletedAt == nil && !$0.allDay }.map { Span(start: $0.startAt, end: $0.endAt) }
+            + book.events.filter { $0.deletedAt == nil && !$0.allDay }.map(\.span)
     }
 
     func title(_ b: Block) -> String {
@@ -112,6 +118,15 @@ final class Store {
         change(&book)
         refresh()
         save()
+        arrived?()
+    }
+
+    /// That one's dealt with. A clash comes back only if something moves.
+    func settle(_ id: String) {
+        settled.insert(id)
+        let live = Set(clashes.map(\.id) + book.asks.map(\.id.uuidString))
+        settled.formIntersection(live)
+        if file != nil { UserDefaults.standard.set(Array(settled), forKey: "settled") }
     }
 
     func wipe() {
@@ -126,6 +141,8 @@ final class Store {
         now = date
         sea = Sea.build(blocks: book.blocks, sessions: book.sessions, now: date, calendar: .current)
         focus = Now.find(blocks: book.blocks, strays: sea.strays, schedule: schedule, now: date)
+        let found = Clash.find(inTheWay, schedule: schedule, now: date)
+        if found != clashes { clashes = found }
         if let c = chosen, block(c)?.status != .planned { chosen = nil }
     }
 

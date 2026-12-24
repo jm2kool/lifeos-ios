@@ -37,6 +37,13 @@ struct SettingsScreen: View {
                             clock("\(m.name) ends", m.end) { t in store.update { $0.meals[i].end = t } }
                         }
                     }
+                    // Days Claude has changed.
+                    ForEach(otherDays, id: \.self) { key in
+                        LabeledContent(Words.day(store.schedule.date(key) ?? store.now)) {
+                            Text((store.settings.mealDays?[key] ?? []).map { "\($0.name) \(Words.time(store.schedule.time($0.start, on: store.now)))" }.joined(separator: "\n")).font(.footnote).multilineTextAlignment(.trailing)
+                        }
+                        .swipeActions { Button("Usual times") { store.update { $0.mealDays?[key] = nil } } }
+                    }
                 } header: { Text("Meals stay free") } footer: { Text("Nothing gets planned over these, and a dive comes up in time for them.") }
                 Section {
                     Toggle("Tell me when it's time", isOn: $alerts).onChange(of: alerts) { _, on in
@@ -55,6 +62,8 @@ struct SettingsScreen: View {
         }
         .presentationDragIndicator(.visible)
     }
+
+    private var otherDays: [String] { (store.settings.mealDays ?? [:]).keys.filter { $0 >= store.schedule.key(store.now) }.sorted() }
 
     private func bind(_ path: WritableKeyPath<Settings, Int>) -> Binding<Int> {
         Binding(get: { store.settings[keyPath: path] }, set: { v in store.update { $0[keyPath: path] = v } })

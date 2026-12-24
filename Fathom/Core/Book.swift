@@ -9,6 +9,7 @@ struct Book {
     var blocks: [Block] = []
     var sessions: [Session] = []
     var events: [CalendarEvent] = []
+    var asks: [Ask] = []
     var settingsRows: [Settings] = [Settings()]
 
     var settings: Settings { settingsRows.first ?? Settings() }
@@ -22,7 +23,7 @@ struct Book {
     private(set) var cursor = 0
 
     /// Rows point at each other, so they're sent in this order.
-    static let order = [Settings.table, Subject.table, Chapter.table, Exam.table, Block.table, Session.table, CalendarEvent.table]
+    static let order = [Settings.table, Subject.table, Chapter.table, Exam.table, Block.table, Session.table, CalendarEvent.table, Ask.table]
 
     // MARK: Changing things
 
@@ -58,7 +59,7 @@ struct Book {
         let rows = reply["rows"] as? [String: [[String: Any]]] ?? [:]
         let all = asked == 0
         take(Subject.self, rows, all); take(Chapter.self, rows, all); take(Exam.self, rows, all); take(Block.self, rows, all)
-        take(Session.self, rows, all); take(CalendarEvent.self, rows, all)
+        take(Session.self, rows, all); take(CalendarEvent.self, rows, all); take(Ask.self, rows, all)
         takeSettings(rows[Settings.table]?.last)
         if let rev = (reply["rev"] as? NSNumber)?.intValue { cursor = max(cursor, rev) }
 
@@ -105,7 +106,7 @@ struct Book {
         func dicts<T: SyncRow>(_ rows: [T]) throws -> [[String: Any]] { try rows.map { try SyncCodec.dictionary($0) } }
         let rows: [String: Any] = try [
             Subject.table: dicts(subjects), Chapter.table: dicts(chapters), Exam.table: dicts(exams), Block.table: dicts(blocks),
-            Session.table: dicts(sessions), CalendarEvent.table: dicts(events), Settings.table: dicts(settingsRows),
+            Session.table: dicts(sessions), CalendarEvent.table: dicts(events), Ask.table: dicts(asks), Settings.table: dicts(settingsRows),
         ]
         return try JSONSerialization.data(withJSONObject: ["rows": rows, "pending": outbox, "cursor": cursor])
     }
@@ -118,7 +119,7 @@ struct Book {
         }
         func read<T: SyncRow>(_ t: T.Type) -> [T] { (rows[T.table] ?? []).compactMap { try? SyncCodec.row(t, from: $0) } }
         subjects = read(Subject.self); chapters = read(Chapter.self); exams = read(Exam.self); blocks = read(Block.self)
-        sessions = read(Session.self); events = read(CalendarEvent.self)
+        sessions = read(Session.self); events = read(CalendarEvent.self); asks = read(Ask.self)
         let s = read(Settings.self)
         if !s.isEmpty { settingsRows = s }
         for change in d["pending"] as? [[String: Any]] ?? [] {

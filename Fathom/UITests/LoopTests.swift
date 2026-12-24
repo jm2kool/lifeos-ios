@@ -82,6 +82,34 @@ final class LoopTests: XCTestCase {
         app.buttons["Settings"].tap(); sleep(1); snap("17-settings")
     }
 
+    /// A packed day: nothing on top of anything else, close enough to read, and a clash that can be sent to Claude.
+    func testABusyDay() {
+        let app = launch(["FATHOM_BUSY": "1"])
+        XCTAssertTrue(app.buttons["Plan"].waitForExistence(timeout: 20))
+        allowAlerts()
+        sleep(2); snap("30-clash-told")
+        app.buttons["Plan"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tomorrow'")).firstMatch.tap()
+        sleep(2); snap("31-busy")
+        let events = app.buttons.matching(NSPredicate(format: "label CONTAINS 'formulas' OR label CONTAINS 'naming' OR label CONTAINS 'error list' OR label CONTAINS 'Reset'")).allElementsBoundByIndex.map(\.frame).filter { $0.height > 0 }
+        for (i, a) in events.enumerated() { for b in events[(i + 1)...] { XCTAssertFalse(a.insetBy(dx: 1, dy: 1).intersects(b), "two things are on top of each other") } }
+        app.scrollViews.element(boundBy: 1).pinch(withScale: 2.2, velocity: 1.2)
+        sleep(1); snap("32-closer")
+        XCTAssertTrue(app.buttons["fit"].waitForExistence(timeout: 3), "pinching zooms")
+        app.scrollViews.element(boundBy: 1).pinch(withScale: 0.2, velocity: -1.5)
+        sleep(1); snap("33-further")
+        app.buttons["fit"].tap(); sleep(1)
+        app.buttons["notice"].tap()
+        XCTAssertTrue(app.buttons["Move lunch"].waitForExistence(timeout: 4))
+        app.buttons["Move lunch"].tap()
+        sleep(1); snap("34-ask")
+        app.buttons["save"].tap()
+        sleep(1); snap("35-sent")
+        XCTAssertFalse(app.buttons["notice"].exists, "Claude has it now")
+        app.buttons["ask"].tap(); sleep(1); snap("36-waiting")
+        XCTAssertTrue(app.staticTexts["Waiting for Claude"].exists)
+    }
+
     /// The very first launch: no account, nothing planned. It should still be one tap from starting.
     func testFirstLaunch() {
         let app = launch(["FATHOM_EMPTY": "1"])

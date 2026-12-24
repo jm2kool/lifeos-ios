@@ -8,6 +8,8 @@ extension Color {
     static let foam = Color(hex: "#EAF4FB")
     static let haze = Color(hex: "#9DB6C9")
     static let deep = Color(hex: "#5F7A8F")
+    /// Something's in the way of something else.
+    static let coral = Color(hex: "#FF9F7A")
 }
 
 extension Font {
@@ -30,6 +32,12 @@ extension View {
 
 enum Words {
     static func time(_ d: Date) -> String { d.formatted(date: .omitted, time: .shortened) }
+
+    /// "1:15", for next to an hour that already says which half of the day it is.
+    static func short(_ d: Date) -> String { d.formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute()) }
+
+    /// "1:15 – 3:30 PM", or however the phone says it.
+    static func span(_ s: Span) -> String { (s.start..<max(s.start, s.end)).formatted(date: .omitted, time: .shortened) }
 
     static func day(_ d: Date, now: Date = Date()) -> String {
         let c = Calendar.current

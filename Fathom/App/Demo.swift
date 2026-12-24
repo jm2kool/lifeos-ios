@@ -24,6 +24,21 @@ enum Demo {
             s.focusMinutes = Int(env["FATHOM_FOCUS"] ?? "") ?? 45
             b.settingsRows = [s]
             if env["FATHOM_EMPTY"] != nil { b.settingsRows[0].meals = Settings.standardMeals; return }
+            if env["FATHOM_BUSY"] != nil {
+                // Tomorrow, with a lot of short things in a row and something over lunch.
+                b.settingsRows[0].meals = Settings.standardMeals
+                b.settingsRows[0].dayStart = "07:00"; b.settingsRows[0].dayEnd = "23:00"
+                let t = day.addingTimeInterval(86_400)
+                let list: [(String, Double, Double)] = [("Rest + breakfast", 8.5, 10), ("Compounds: ammonia, acids", 10, 11.05), ("Snack", 11.05, 11.25), ("Metallurgy recall", 11.25, 11.9), ("Reset", 11.9, 12.08), ("Mole concept formulas", 12.08, 12.33),
+                    ("Organic naming drill", 12.33, 12.58), ("Last look at the error list", 12.58, 12.83), ("Pack the bag", 12.83, 13), ("Chemistry test, full syllabus", 13.25, 15.5), ("Walk", 15.5, 16)]
+                b.events = list.enumerated().map { i, e in CalendarEvent(id: id(UInt8(60 + i)), title: e.0, startAt: t.addingTimeInterval(e.1 * 3600), endAt: t.addingTimeInterval(e.2 * 3600)) }
+                func study(_ n: UInt8, _ subject: UInt8, _ chapter: UInt8, _ hour: Double, _ minutes: Double, _ pushes: Int) -> Block {
+                    let start = t.addingTimeInterval(hour * 3600)
+                    return Block(id: id(n), subjectId: id(subject), chapterId: id(chapter), startAt: start, endAt: start.addingTimeInterval(minutes * 60), pushCount: pushes, createdAt: day)
+                }
+                b.blocks = [study(1, 100, 123, 17, 45, 2), study(2, 101, 131, 18, 45, 0), study(3, 103, 150, 19, 10, 0)]
+                return
+            }
             func block(_ n: UInt8, _ s: UInt8, _ c: UInt8, _ start: Date, pushes: Int = 0, status: Block.Status = .planned) -> Block {
                 Block(id: id(n), subjectId: id(100 + s), chapterId: id(120 + s * 10 + c), startAt: start, endAt: start.addingTimeInterval(2700), status: status, pushCount: pushes,
                       pushedAt: pushes > 0 ? now.addingTimeInterval(-3600) : nil, createdAt: day)

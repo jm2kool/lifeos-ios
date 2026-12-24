@@ -39,13 +39,16 @@ final class Deck: NSObject, UIApplicationDelegate, UNUserNotificationCenterDeleg
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions {
-        // While you're looking at the sea, the sea says it.
-        n.request.identifier.hasPrefix("block") ? [.banner, .sound] : []
+        // While you're looking at the sea, the sea says it. And nothing about lunch during a dive.
+        let id = n.request.identifier
+        if id.hasPrefix("clash") { return await MainActor.run { Ship.shared.captain.dive?.isUnderway == true ? [] : [.banner, .sound] } }
+        return id.hasPrefix("block") ? [.banner, .sound] : []
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async {
         let id = (r.notification.request.content.userInfo["block"] as? String).flatMap(UUID.init(uuidString:))
         let action = r.actionIdentifier
+        if let clash = r.notification.request.content.userInfo["clash"] as? String { return await Ship.shared.sort(clash, action) }
         await MainActor.run {
             let ship = Ship.shared
             guard let block = ship.store.block(id) else { return }

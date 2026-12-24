@@ -86,7 +86,7 @@ struct BlockSheet: View {
             if picksTime {
                 DatePicker("Starts", selection: Binding(get: { block.startAt }, set: { set($0) }), displayedComponents: [.date, .hourAndMinute]).datePickerStyle(.graphical).tint(.lamp)
             }
-            if let clash { Label(clash, systemImage: "fork.knife").font(.footnote).foregroundStyle(Color(hex: "#FF9F7A")) }
+            if let clash { Label(clash, systemImage: "fork.knife").font(.footnote).foregroundStyle(Color.coral) }
         }
     }
 

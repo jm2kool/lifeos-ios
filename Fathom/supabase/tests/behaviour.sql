@@ -66,6 +66,34 @@ insert into fathom.calendar_events (external_id, title, start_at, end_at) values
   on conflict (user_id, external_id) do update set title = excluded.title;
 select pg_temp.ok('free time skips meals and events', string_agg(local_time, ' ' order by starts) = '07:00–08:00 15:00–20:00 21:00–23:00') from fathom.free_slots('2030-01-08', '2030-01-08');
 
+-- meals that move, and what runs into them
+select current_date + 3 as d \gset
+select to_char(current_date + 3, 'YYYY-MM-DD') as ds \gset
+insert into fathom.calendar_events (external_id, title, start_at, end_at) values
+  ('c1', 'Chemistry test', (:'ds' || 'T13:15+05:30')::timestamptz, (:'ds' || 'T15:30+05:30')::timestamptz), ('c2', 'Rest + breakfast', (:'ds' || 'T08:30+05:30')::timestamptz, (:'ds' || 'T10:00+05:30')::timestamptz);
+select pg_temp.ok('only the test runs into a meal', count(*) = 1 and min(meal) = 'Lunch' and min(title) = 'Chemistry test') from fathom.clashes;
+insert into fathom.blocks (external_id, title, start_at, end_at) values ('b1', 'Revision', (:'ds' || 'T20:30+05:30')::timestamptz, (:'ds' || 'T21:15+05:30')::timestamptz)
+  on conflict (user_id, external_id) do update set title = excluded.title;
+select pg_temp.ok('study copied from the calendar may land on a meal, and shows up', count(*) = 1) from fathom.clashes where meal = 'Dinner' and kind = 'block';
+select pg_temp.ok('a meal moves for one day', fathom.set_meal('lunch', '12:15', '13:00', :'d') like 'Lunch is 12:15–13:00 on %' and fathom.set_meal('Dinner', '19:30', '20:15', :'d') not like '%Still%');
+select pg_temp.ok('and nothing clashes any more', count(*) = 0) from fathom.clashes;
+select pg_temp.ok('other days keep their times', string_agg(local_time, ' ' order by starts) = '08:00–09:00 13:00–14:00 20:00–21:00') from fathom.meals_on(:A, current_date + 4);
+select pg_temp.ok('free time follows the moved meal', bool_or(local_time = '10:00–12:15')) from fathom.free_slots(:'d', :'d');
+select pg_temp.ok('for good, and it says what is in the way', fathom.set_meal('Breakfast', '09:00', '09:45') = 'Breakfast is 09:00–09:45 every day.');
+select pg_temp.fails('nonsense times are refused', $$select fathom.set_meal('Lunch', '1pm', '2pm')$$, 'like 13:00');
+select pg_temp.fails('and half a time', $$select fathom.set_meal('Lunch', '13:00', null)$$, 'both times');
+select fathom.set_meal('Breakfast', '08:00', '09:00') \g /dev/null
+select fathom.set_meal('Lunch', '13:00', '14:00', :'d') \g /dev/null
+
+-- asking for something
+select pg_temp.sync(:A, :rev, '[{"table":"requests","id":"50000000-0000-0000-0000-000000000001","fields":{"message":"Lunch clashes with the test. Please move lunch.","wish":"move_meal","meal":"Lunch","day":"2030-01-08"}}]') as r \gset
+select pg_temp.ok('a request arrives', jsonb_array_length(:'r'::jsonb->'rejected') = 0 and (select count(*) = 1 and min(wish) = 'move_meal' from fathom.inbox));
+select fathom.answer('50000000-0000-0000-0000-000000000001', 'Lunch is at 12:15 that day.') \g /dev/null
+select pg_temp.ok('answering empties the inbox', count(*) = 0) from fathom.inbox;
+select pg_temp.ok('and the phone hears the answer', exists (select 1 from jsonb_array_elements(pg_temp.sync(:A, :rev)->'rows'->'requests') q where q->>'reply' = 'Lunch is at 12:15 that day.' and q->>'status' = 'done'));
+select pg_temp.fails('a signed-in app cannot call the assistant''s functions', $q$do $x$ begin set local role authenticated; perform fathom.set_meal('Lunch', '12:00', '13:00'); end $x$$q$, 'permission denied');
+reset role;
+
 -- the widget
 create function pg_temp.new_key(who text) returns text language plpgsql as $$
 declare r text;

@@ -111,6 +111,27 @@ struct CalendarEvent: SyncRow {
     var endAt: Date
     var allDay = false
     var deletedAt: Date?
+
+    var span: Span { Span(start: startAt, end: endAt) }
+}
+
+/// Something you asked Claude for in the app. Claude looks in every so often, does it, and writes back.
+struct Ask: SyncRow {
+    static let table = "requests"
+    static var shelf: WritableKeyPath<Book, [Self]> { \.asks }
+    enum Wish: String, Codable, Sendable, CaseIterable { case moveMeal = "move_meal", moveStudy = "move_study", decide }
+    enum Status: String, Codable, Sendable { case open, done, declined }
+
+    var id = UUID()
+    var message = ""
+    var wish = Wish.decide
+    var day: String?
+    var meal: String?
+    var itemIds: [UUID] = []
+    var status = Status.open
+    var reply: String?
+    var answeredAt: Date?
+    var deletedAt: Date?
 }
 
 struct Meal: Codable, Equatable, Sendable {
@@ -131,6 +152,8 @@ struct Settings: SyncRow {
     /// Where you left the dial. 0 is no limit.
     var diveMinutes: Int?
     var meals: [Meal] = Settings.standardMeals
+    /// Days whose meals are different, by date: "2030-01-08".
+    var mealDays: [String: [Meal]]?
     var dayStart = "07:00"
     var dayEnd = "23:00"
     /// The dive going on right now, for the widget.
