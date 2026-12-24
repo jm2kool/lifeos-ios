@@ -184,12 +184,12 @@ function camArt(acc,shots){const k='cz'+(++czN),c=/^#[0-9a-f]{6}$/i.test(acc||''
 <ellipse cx="137" cy="108" rx="9" ry="5" fill="#fff" fill-opacity=".5" transform="rotate(-38 137 108)"/><circle cx="165" cy="140" r="2.6" fill="#c79bff" fill-opacity=".45"/></svg>`}
 /* once the film is developed, a camera and its photos are only for people marked Attended (the database rules say the same) */
 const camCame=eid=>isAdmin()||!!IPREV||!!(mine(eid)||{}).attended;
-const albOut=A=>!!A.meta&&!A.meta.share&&!isAdmin()&&Date.now()>=camMs(A.meta.devAt)&&!camCame(A.meta.eventId);
+const albOut=A=>!!A.meta&&!A.meta.share&&!isAdmin()&&camOut(A.meta)&&!camCame(A.meta.eventId);
 /* your applications changed: an album you're looking at may have just opened to you, or closed */
 function albAgain(){const A=S.alb;if(S.view!=='album'||!A||($('.al')&&!albOut(A)))return;if(A.locked)S.alb=null;render(true)}
-function camsList(){const adm=isAdmin(),L=adm?{...S.rolls,...S.rollAll}:S.rolls||{},k={open:0,early:1,done:2};
+function camsList(){const adm=isAdmin(),L=adm?{...S.rolls,...S.rollAll}:S.rolls||{},k={open:0,early:1,dark:2,done:3};
  return Object.entries(L).filter(([,r])=>r&&r.on).map(([eid,r])=>({eid,r,st:camState(r)})).filter(x=>x.st!=='done'||camCame(x.eid)).sort((a,b)=>k[a.st]-k[b.st]||(a.st==='early'?camMs(a.r.openAt)-camMs(b.r.openAt):camMs(b.r.devAt)-camMs(a.r.devAt)))}
-function camSays(x){if(x.st==='early')return ['Unlocks '+camWhen(x.r.openAt),''];if(x.st==='done')return ['Photos are ready','ok'];const n=Math.max(0,x.r.shots-camLocal(x.r).length);return [n?`${n} shot${n===1?'':'s'} left`:'Off to the darkroom','on']}
+function camSays(x){if(x.st==='early')return [x.r.step?'Opens at the event':'Unlocks '+camWhen(x.r.openAt),''];if(x.st==='dark')return ['In the darkroom',''];if(x.st==='done')return ['Photos are ready','ok'];const n=Math.max(0,x.r.shots-camLocal(x.r).length);return [n?`${n} shot${n===1?'':'s'} left`:'Off to the darkroom','on']}
 function camsView(){const top='<h1 class="hero-t" style="margin-top:4px">Your cameras</h1>',W=x=>`<div class="wrap cms" style="padding-top:84px">${x}</div>`;
  if(!S.authReady)return loading();
  if(!S.user)return W(`${top}<p class="sub" style="margin:10px 0 0">Every event hands you a disposable camera. Sign in to pick yours up.</p><div class="cms-0">${camArt('#8E2733')}</div><button class="btn g" onclick="login({v:'cams'})">${I.g}<span>Continue with Google</span></button>`);
@@ -198,12 +198,12 @@ function camsView(){const top='<h1 class="hero-t" style="margin-top:4px">Your ca
  return W(`${top}<p class="sub" style="margin:10px 0 0">Pick one up. No previews, no second takes.</p><div class="cms-g${L.length===1?' one':''}">${L.map((x,i)=>{const [t,c]=camSays(x);return `<button class="cmsc" style="animation-delay:${Math.min(i,7)*.07}s" onclick="camZoom(this,'${esc(x.eid)}')"><span class="cmsc-a">${camArt(x.r.acc,x.r.shots)}</span><b>${esc(x.r.title)}</b>${x.r.date?`<small>${esc(x.r.date)}</small>`:''}<em class="${c}">${esc(t)}</em></button>`}).join('')}</div>`)}
 /* where a camera leads: the viewfinder or its countdown, or the album once the film is developed */
 function camEnter(eid){const x=camsList().find(y=>y.eid===eid);if(!x)return;
- if(x.st==='done'&&IPREV)return toast('A made-up camera, so there are no photos in it');
- if(x.st==='done'||!(S.rolls||{})[eid])openAlbum(x.r.token);else go('cam',eid)}
+ if((x.st==='done'||x.st==='dark')&&IPREV)return toast('A made-up camera, so there are no photos in it');
+ if(x.st==='done'||x.st==='dark'||!(S.rolls||{})[eid])openAlbum(x.r.token);else go('cam',eid)}
 /* the camera flies up, you go in through the lens, and the aperture opens on what's inside. Only transform and opacity move */
 let czOn=false;
 async function camZoom(btn,eid){if(czOn)return;const x=camsList().find(y=>y.eid===eid),svg=btn.querySelector('svg');if(!x)return;
- if(!svg||!svg.animate||(x.st==='done'&&IPREV)||(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches))return camEnter(eid);
+ if(!svg||!svg.animate||((x.st==='done'||x.st==='dark')&&IPREV)||(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches))return camEnter(eid);
  czOn=true;let entered=false;const el=document.createElement('div');el.className='cmz';
  try{const b=svg.getBoundingClientRect(),W=innerWidth,H=innerHeight,D=Math.ceil(Math.hypot(W,H)),F=Math.round(Math.min(W,H*.8)*2.5),u=F/CZ.w,s0=b.width/F,s1=D*.56/(CZ.p*u);
   const lx=b.left+b.width*CZ.x/CZ.w,ly=b.top+b.height*CZ.y/CZ.h,cx=W/2,cy=H/2;
@@ -225,7 +225,47 @@ async function camZoom(btn,eid){if(czOn)return;const x=camsList().find(y=>y.eid=
  finally{const gone=!el.isConnected&&!entered;el.remove();btn.classList.remove('up');czOn=false;if(!entered&&!gone)camEnter(eid)}}
 window.addEventListener('popstate',()=>document.querySelectorAll('.cmz').forEach(n=>n.remove()));
 function camDemo(){const n=Date.now(),R=(title,date,acc,a,d)=>({title,date,acc,on:true,share:false,shots:10,token:'preview'+acc.slice(1),openAt:new Date(n+a*36e5),devAt:new Date(n+d*36e5)});
- S.rolls={c1:R('Carols & Classics','26 December','#1f4d3a',-2,14),c2:R('First Light Supper','9 January','#1f4d5a',300,320),c3:R('Graze & Bluff','31 October','#8E2733',-1300,-1280),c4:R('Pace & Pour','28 November','#9a5a1c',-640,-620)};S.rollTried=true}
+ S.rolls={c1:R('Carols & Classics','26 December','#1f4d3a',-2,14),c2:{...R('First Light Supper','9 January','#1f4d5a',300,320),step:'out'},c3:R('Graze & Bluff','31 October','#8E2733',-1300,-1280),c4:R('Pace & Pour','28 November','#9a5a1c',-640,-620)};S.rollTried=true}
+
+/* ---------- the camera, run by the admin's buttons ---------- */
+/* step: out (handed out, still locked) > open > dark (closed, photos hidden) > done (revealed). Cameras saved before the buttons have no step and still follow their times.
+   openAt and devAt are kept in line because the database rules go by them: far off until the button is pressed, then the server's own time. */
+const camOut=r=>r.step?r.step==='done':Date.now()>=camMs(r.devAt);
+const camDue=x=>{const r=Object.values({...S.rollAll,...S.rolls}).find(r=>r&&r.token===x.token);return r?camMs(r.devAt)||x.dev:x.dev};
+const camHanded=()=>isAdmin()?{...S.rolls,...Object.fromEntries(Object.entries(S.rollAll||{}).filter(([,r])=>r.step))}:S.rolls||{};
+const camChip=id=>({early:' · handed out',open:' · open',dark:' · closed',done:' · revealed'})[camState((S.rollAll||{})[id])]||'';
+const CAM_STEPS=[['out','Hand it out'],['open','Open camera for everyone'],['dark','Close camera'],['done','Reveal']],CAM_FAR=()=>new Date(2099,0,1);
+const camAt=r=>({early:0,open:1,dark:2,done:3})[camState(r)]??-1;
+function camEdit(id){go('ecam',id)}
+function camNow(r){const k=camAt(r);if(k<0)return 'Not handed out yet.';if(!r.step&&k<2)return k?`Open now. It was set to reveal by itself ${camWhen(r.devAt)}. Press a button to take over.`:`It was set to open by itself ${camWhen(r.openAt)}. Press a button to take over.`;
+ return ['On every guest’s home screen, still locked.','Open. Guests can shoot.','Closed. The photos are in the darkroom.','Revealed. Guests who came can see the photos.'][k]}
+function camAdminView(){if(!S.adminLoaded||!S.rollLoaded)return loading();const e=S.adminEvents.find(x=>x.id===S.id);if(!e){setTimeout(()=>go('admin'),0);return loading()}
+ const r=(S.rollAll||{})[e.id],k=camAt(r),B=S.camBusy;
+ return `<div class="wrap" style="padding-top:84px"><button class="chip" style="color:var(--ox)" onclick="go('admin')">← Back</button><div class="eyebrow" style="margin-top:14px">Disposable camera</div><h1 class="hero-t">${esc(e.title||'')}</h1><p class="sub" style="margin:10px 0 24px" aria-live="polite">${esc(B?'Saving…':camNow(r))}</p>
+ <div class="cbt">${CAM_STEPS.map(([s,t],i)=>`<button class="btn${i===k&&r.step?'':' ghost'}" data-s="${s}" aria-pressed="${i===k&&!!r.step}" ${B||(i>1&&k<1)?'disabled':''} onclick="camPress('${esc(e.id)}','${s}')">${t}</button>`).join('')}
+ <button class="btn ghost" data-s="view" ${r?'':'disabled'} onclick="camPeek('${esc(e.id)}')">View (admin)</button></div></div>`}
+function camPeek(id){const r=(S.rollAll||{})[id];if(!r)return;S.peekT=r.token;openAlbum(r.token)}
+/* going forward is one tap. Revealing, or taking something back from guests, asks first */
+function camPress(id,s){const r=(S.rollAll||{})[id],k=camAt(r),i=CAM_STEPS.findIndex(x=>x[0]===s);if(S.camBusy||(i===k&&r.step))return;
+ const go_=()=>{closeSheet();camSet(id,s)};
+ if(s==='done')return ask('Reveal the photos?','Everyone you’ve marked Attended will see the whole album straight away.','Reveal',go_);
+ if(i<k)return ask(k===3?'Hide the photos again?':s==='out'?'Lock the camera again?':'Open the camera again?',k===3?'Guests won’t be able to see the album until you press Reveal again.':s==='out'?'Guests keep the camera, but can’t shoot until you open it.':'Guests with shots left can carry on shooting.','Yes',go_);
+ camSet(id,s)}
+async function camSet(id,s){const e=S.adminEvents.find(x=>x.id===id);if(!e||S.camBusy)return;const r=(S.rollAll||{})[id],T=firebase.firestore.Timestamp,far=T.fromDate(CAM_FAR()),tok=r?r.token:camToken(),w=db.batch(),was=r&&toDate(r.openAt),past=was&&was.getTime()<=Date.now();
+ w.set(db.collection('albums').doc(tok),{eventId:id,title:stampName(e)||e.title||'Inner Circle',date:e.date||e.short||'',acc:e.acc||'#8E2733',on:true,shots:(r&&r.shots)||CAM_SHOTS,share:!!(r&&r.share),step:s,openAt:s==='out'?far:past?r.openAt:TS(),devAt:s==='done'?TS():far,updatedAt:TS()});
+ w.set(db.collection('rolls').doc(id),{token:tok});const show=()=>{if(S.view==='ecam')render(true)};S.camBusy=true;show();let slow=0;
+ try{await Promise.race([w.commit(),new Promise(k=>setTimeout(()=>{slow=1;k()},12000))]);toast(slow?'Slow connection. Keep this page open until it goes through':{out:'Handed out',open:'The camera is open',dark:'The camera is closed',done:'The photos are out'}[s])}
+ catch(err){console.error(err);toast(rulesMsg(err))}
+ finally{S.camBusy=false;show()}}
+/* the moment a camera is handed out: it lands on the guest's screen once */
+const giftGot=new Set();
+function camGift(){if(IPREV&&IPREV!=='camera')return false;const L=camHanded(),k=r=>'ic_gift_'+r.token+S.user.uid,got=r=>{if(giftGot.has(k(r)))return true;try{return !IPREV&&!!localStorage.getItem(k(r))}catch(_){return false}};
+ const x=Object.entries(L).find(([,r])=>(r.step==='out'||r.step==='open')&&!got(r));if(!x)return false;const [eid,r]=x,open=r.step==='open';
+ giftGot.add(k(r));if(!IPREV)try{localStorage.setItem(k(r),'1')}catch(_){}
+ S.fx={env:1};const el=document.createElement('div');el.className='cgf';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Your camera');el.style.cssText=evTheme(r.acc);
+ el.innerHTML=`<div class="cgf-c">${camArt(r.acc,r.shots)}</div><small>${esc(r.title)}</small><h1>This one’s yours</h1><p>${r.shots} shots. No previews, no second takes. ${open?'It’s open now.':'It opens at the event.'}</p><button class="lbtn">${open?'Start shooting':'Keep it'}</button>`;
+ let shut=false;const end=to=>{if(shut)return;shut=true;el.classList.add('bye');setTimeout(()=>el.remove(),380);S.fx=null;if(to)go('cam',eid);else{refresh();schedStamps(900)}};
+ el.querySelector('button').onclick=()=>end(open);el.addEventListener('click',ev=>{if(ev.target===el)end()});window.addEventListener('popstate',()=>end(),{once:true});document.body.appendChild(el);el.querySelector('button').focus({preventScroll:true});return true}
 
 /* ---------- invitation-only evenings and early access ---------- */
 const iiFree=e=>isInner()||isAdmin()||!!mine(e.id);
