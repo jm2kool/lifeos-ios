@@ -72,13 +72,11 @@ jobs:
 
       - name: Play it on a simulator
         run: |
-          # An iPhone 16 on the simulator that matches this Xcode, starting up while the app compiles.
-          SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)
-          RUNTIME=$(xcrun simctl list runtimes available -j | python3 -c "
-          import json,sys
-          r=[x for x in json.load(sys.stdin)['runtimes'] if x['identifier'].split('.')[-1].startswith('iOS-27')]
-          r.sort(key=lambda x:(x['version'].startswith('$SDK'),x['version'])); print(r[-1]['identifier'])")
-          UDID=$(xcrun simctl create "Fathom iPhone 16" "iPhone 16" "$RUNTIME"); echo "$RUNTIME $UDID"
+          # An iPhone 16, or the nearest thing this Mac can run, starting up while the app compiles.
+          for V in 27-0 27-2 27-3; do for M in "iPhone 16" "iPhone 17"; do
+            [ -n "$UDID" ] || UDID=$(xcrun simctl create "Fathom $M" "$M" "com.apple.CoreSimulator.SimRuntime.iOS-$V" 2>/dev/null) || UDID=""
+            [ -z "$UDID" ] || { echo "$M on iOS $V: $UDID"; break 2; }
+          done; done
           xcrun simctl boot "$UDID"
           (xcrun simctl bootstatus "$UDID" -b > boot.log 2>&1; date >> boot.log) &
           BOOT=$!

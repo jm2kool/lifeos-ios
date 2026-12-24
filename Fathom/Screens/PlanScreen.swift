@@ -74,8 +74,6 @@ struct DaysView: View {
 
     struct Drag: Equatable {
         var block: Block
-        var grip: CGFloat
-        var y: CGFloat
         var start: Date
         var fits: Bool
     }
@@ -192,10 +190,12 @@ struct DaysView: View {
             .onChanged { v in
                 guard case .second(true, let g) = v else { return }
                 if drag == nil {
-                    drag = Drag(block: b, grip: 0, y: y(b.startAt), start: b.startAt, fits: true)
+                    drag = Drag(block: b, start: b.startAt, fits: true)
                     Feel.tug()
                 }
                 guard let g, var d = drag else { return }
+                // Picking one up and putting it straight back changes nothing.
+                guard d.start != b.startAt || hypot(g.translation.width, g.translation.height) > 8 else { return }
                 if let over = chips.first(where: { $0.value.contains(g.location) })?.key, !Calendar.current.isDate(over, inSameDayAs: day) {
                     withAnimation(.snappy) { day = over }
                     Feel.tick()
