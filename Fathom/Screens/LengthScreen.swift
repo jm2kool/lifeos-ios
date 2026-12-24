@@ -71,7 +71,7 @@ struct LengthScreen: View {
     }
 
     private var caption: String {
-        if free { return "Stay as long as you like. The longer the dive, the longer the break." }
+        if free { return "No line to hold you. You fall faster the longer you stay, and a light follows you home." }
         let m = ship.actual
         if m < ship.length, let meal = store.schedule.nextMeal(after: store.now) { return "\(meal.name) is at \(Words.time(meal.span.start)), so you'll be up after \(m) min." }
         let down = Rules.metres(seconds: m * 60), there = Zone.at(store.sea.reached + down)

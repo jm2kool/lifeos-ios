@@ -21,19 +21,24 @@ struct LandingScreen: View {
                     Text("m").font(.dial(18)).foregroundStyle(Color.haze)
                 }
                 .padding(.top, 8)
-                HStack(spacing: 14) {
+                HStack(spacing: 12) {
                     Text("+\(Rules.metres(seconds: l.session.focusedSeconds)) m for \(Words.minutes(max(1, l.session.minutes)))")
-                    if l.session.bonusM > 0 { Text(l.plunge > 0 ? "+\(l.plunge) m plunge" : "+\(l.session.bonusM) m on the bell").foregroundStyle(Color.lamp) }
+                    if l.plunge > 0 { Text("+\(l.plunge) m plunge").foregroundStyle(Color.lamp) } else if l.onTheBell { Text("+\(l.session.bonusM - l.fall) m on the bell").foregroundStyle(Color.lamp) }
+                    if l.fall > 0 { Text("+\(l.fall) m free fall").foregroundStyle(Color(hex: Glow.colors[0])) }
                 }
-                .font(.footnote.weight(.medium)).foregroundStyle(Color.haze).opacity(step > 0 ? 1 : 0)
+                .font(.footnote.weight(.medium)).foregroundStyle(Color.haze).lineLimit(1).minimumScaleFactor(0.75).opacity(step > 0 ? 1 : 0)
                 Spacer()
                 // Seen, once you've answered. Then it's about the break.
                 if !answered { VStack(spacing: 7) {
+                    if let light = l.light {
+                        Text("\(light.kind), yours to keep").label(.lamp)
+                        GlimmerText(text: light.name, font: .story(30, .medium)).padding(.bottom, l.met == nil ? 0 : 8).accessibilityIdentifier("brought-light")
+                    }
                     if let s = l.met {
                         Text(l.firstTime ? "First sighting" : "Seen again").label(l.firstTime ? .lamp : .haze)
                         Text(s.name).font(.story(27, .medium)).foregroundStyle(Color(hex: s.color))
                         Text(s.fact).font(.story(16)).italic().foregroundStyle(Color.haze).multilineTextAlignment(.center)
-                    } else if l.stray == nil {
+                    } else if l.stray == nil, l.light == nil {
                         Text("Stay down fifteen minutes and something usually turns up.").font(.story(16)).italic().foregroundStyle(Color.deep).multilineTextAlignment(.center)
                     }
                     if let id = l.stray { Text("\(Strays.name(for: id)) has let go. It's just pleased to see you now.").font(.footnote).foregroundStyle(Color.haze).multilineTextAlignment(.center).padding(.top, 6) }

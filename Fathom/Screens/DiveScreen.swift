@@ -51,6 +51,13 @@ struct DiveScreen: View {
                 Feel.tug()
                 say("\(Words.minutes(m)) down. \(Voice.mark(d, m))")
             }
+            .onChange(of: d.free ? Light.grade(Int(focused)) : 0) { was, now in
+                guard now > was, let word = Light.word(now) else { return }
+                Feel.bloom()
+                ship.world.unleash()
+                ship.updateSea()
+                say(word)
+            }
             .onChange(of: d.depth(at: captain.now)) { was, now in pass(was, now) }
             .onAppear {
                 if let away = captain.welcomeBack { back(away) }

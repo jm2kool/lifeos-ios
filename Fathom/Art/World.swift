@@ -61,8 +61,17 @@ final class World {
     var level: Double?
     /// The water is following a finger, so it shouldn't lag.
     var sliding = false
-    /// No limit: the line lets go.
+    /// No limit. While you're choosing, the line shows the three clamps that hold it; under way there's no line at all.
     var unbound = false
+    /// How many of the clamps are open. See `unclamp`.
+    private(set) var open = 0
+    private var ajar = [0.0, 0, 0], clamps = 0.0
+    /// The moment after the last clamp, before anything falls: everything goes dark.
+    var hushed = false
+    /// What's following a dive with no limit, and how long it has been growing.
+    var follower: (id: UUID, seconds: Double)? { didSet { if let l = follower, l.id != oldValue?.id { lightArt = LightArt(l.id) } } }
+    private var lightArt: LightArt?
+    private var lightAt: Pt?
     /// Going aboard: 0 is out in the sea, 1 is right up against the window. Drawn as the sea coming closer round the sub.
     var boarding = 0.0
     /// The Dive button is being held, 0 to 1.
@@ -179,6 +188,20 @@ final class World {
     func puff(_ p: Pt) { bubbles.puff(p, 6, spread: 9, &dice) }
     /// The dive with no limit begins.
     func unleash() { glow.wake() }
+    /// One more clamp bangs open. The sub drops a hand's width and the lamp dims.
+    func unclamp() {
+        guard open < 3 else { return }
+        open += 1
+        wobble = 1
+        subSpeed = subSpeed + Pt(open % 2 == 0 ? -70 : 70, calm ? 20 : 130)
+        bubbles.puff(onSub(SubArt.ring), 8, spread: subScale * 0.3, &dice)
+    }
+    /// They all snap shut again.
+    func clampUp() {
+        if open > 0 { wobble = 1 }
+        open = 0
+        hushed = false
+    }
 
     func hold(_ id: UUID, at p: Pt?) { node(id)?.held = p; if p != nil { node(id)?.startled = 1 } }
     func poke(_ id: UUID) {
@@ -250,6 +273,7 @@ final class World {
         case .arrived: home.y = size.y * 0.5; wantThrust = 0
         case .resting: home.y = size.y * 0.42; wantLamp = 0.62; wantThrust = 0
         }
+        wantLamp *= hushed ? 0 : 1 - 0.25 * Double(open)
         gap += (close - gap) * min(1, dt * 4)
         leaning += ((calm ? 0 : lean) - leaning) * min(1, dt * 4)
         home.x += leaning * 46
@@ -260,14 +284,19 @@ final class World {
         subSpeed = subSpeed + ((home - sub) * stiff - subSpeed * (2 * stiff.squareRoot() * damping)) * dt
         sub = sub + subSpeed * dt
         subScale += (scale - subScale) * min(1, dt * 3)
-        lamp += (wantLamp - lamp) * min(1, dt * 2)
+        lamp += (wantLamp - lamp) * min(1, dt * (hushed || open > 0 ? 9 : 2))
         thrust += (max(wantThrust, rush, min(1, subSpeed.length / 420)) - thrust) * min(1, dt * 4)
         point(dt)
         let under = mode == .choosing || mode == .diving || mode == .paused || mode == .adrift
-        tether += ((unbound && under ? 0 : 1) - tether) * min(1, dt * 3.2)
+        tether += ((unbound && under && mode != .choosing ? 0 : 1) - tether) * min(1, dt * 3.2)
+        clamps += (((unbound && mode == .choosing) || open > 0 || charge > 0.3 ? 1 : 0) - clamps) * min(1, dt * 7)
+        for i in 0..<3 { ajar[i] += ((i < open ? 1 : 0) - ajar[i]) * min(1, dt * 16) }
+        follow(dt)
         shownWords += ((mode == .drifting ? words : 0) - shownWords) * min(1, dt * 5)
         swell.step(to: mode == .choosing ? level.map { Swell.y($0, size.y) } : nil, held: sliding, dt, calm: calm)
-        glow.step(to: max(charge, unbound ? (mode == .choosing ? 1 : mode == .diving ? 0.26 : 0) : 0), dt)
+        // It wakes a little more for every minute you stay.
+        let long = min(1, (follower?.seconds ?? 0) / 7_200)
+        glow.step(to: hushed ? 0 : max(charge, unbound ? (mode == .choosing ? 0.55 : mode == .diving ? 0.26 + 0.3 * long : 0) : 0), dt)
         if !calm, mode == .drifting { bubbles.trail(sub + Pt(0, -subScale * 0.4), speed: subSpeed.length, dt, &dice) }
         bubbles.step(dt, time, surface: swell.at)
 
@@ -324,6 +353,15 @@ final class World {
         if turn > .pi { turn -= 2 * .pi } else if turn < -.pi { turn += 2 * .pi }
         aim += turn * min(1, dt * 7)
         focus += ((shine != nil && mode == .drifting ? 1 : 0) - focus) * min(1, dt * 5)
+    }
+
+    /// The light keeps above the sub, where the line used to be. Landed, it moves over if there's somebody to meet.
+    private func follow(_ dt: Double) {
+        guard follower != nil else { return lightAt = nil }
+        let landed = mode == .arrived, sway = calm ? 0.0 : 1.0
+        let goal = landed ? Pt(size.x * (star == nil ? 0.5 : 0.78), size.y * 0.285) : Pt(sub.x, sub.y - subScale * 2.45)
+        let from = lightAt ?? goal
+        lightAt = from + (goal + Pt(sin(time * 0.6) * 5, sin(time * 0.9) * 4) * sway - from) * min(1, dt * 2)
     }
 
     /// How much of the pointed lamp falls here.
@@ -400,7 +438,7 @@ final class World {
     }
 
     private func swim(_ dt: Double) {
-        if let s = star { s.age += dt; s.at = s.at + (Pt(size.x * 0.5 + sin(time * 0.5) * 16, size.y * 0.27 + sin(time * 0.9) * 7) - s.at) * min(1, dt * 1.5) }
+        if let s = star { s.age += dt; s.at = s.at + (Pt(size.x * (follower == nil ? 0.5 : 0.3) + sin(time * 0.5) * 16, size.y * 0.27 + sin(time * 0.9) * 7) - s.at) * min(1, dt * 1.5) }
         for v in visitors {
             v.lit += (beam(v.at) - v.lit) * min(1, dt * 4)
             v.dash = max(0, v.dash - dt * 0.55)
@@ -478,6 +516,7 @@ final class World {
         if let s = star { SpeciesArt.draw(b.at(s.at, scale: s.size), s.species, time) }
         glow.plankton(b, size, around: sub, subScale, time, front: false)
         line(b)
+        if let l = follower, let at = lightAt, mode == .diving || mode == .paused || mode == .adrift || mode == .arrived { lightArt?.draw(b.at(at, scale: mode == .arrived ? min(62, size.x * 0.155) : subScale * 0.62, strength: mode == .paused || mode == .adrift ? 0.45 : 1), seconds: l.seconds, time) }
         for p in pets.reversed() { pet(b, p) }
         for (i, n) in strays.enumerated().reversed() { stray(b, n, i) }
         let pose = SubArt.Pose(lamp: lamp, thrust: thrust, reading: mode == .paused || mode == .adrift || mode == .arrived ? 0 : 1, cone: mode == .drifting ? 0.8 : 1, aim: aim - tilt * focus, focus: focus)
@@ -579,6 +618,19 @@ final class World {
         // It fades out below whatever is written at the top.
         let fade = shownWords > 1 && !swell.shows
         b.stroke(.smooth(p), .linear([Stop(RGBA("#8FA9C2", 0.75), 0), Stop(RGBA("#8FA9C2", swell.shows ? 0.5 : fade ? 0 : 0.12), 1)], from: ring, to: Pt(size.x / 2, max(0, fade ? min(shownWords, ring.y - 20) : top))), 1.3)
+        if clamps > 0.02 { for i in 0..<3 { clamp(b.at(ring + (p[1] - ring).unit * (subScale * (0.36 + 0.46 * Double(i))), scale: subScale * 0.21, angle: atan2(p[1].x - ring.x, ring.y - p[1].y), strength: clamps), ajar[2 - i], i) } }
+    }
+
+    /// Two steel jaws round the line. Open, they've swung wide and the light gets out.
+    private func clamp(_ b: Brush, _ k: Double, _ i: Int) {
+        let ink = Glow.ink(Double(i) * 0.3 + time * 0.1)
+        b.light(.zero, 2.6, ink.alpha(0.22 + 0.65 * k))
+        for s in [-1.0, 1] {
+            let j = b.at(Pt(s * (0.1 + 0.75 * k), 0.5 * k), angle: s * 0.95 * k)
+            j.fill(.box(s < 0 ? -1 : 0, -0.62, 1, 1.24, 0.28), .linear([Stop(RGBA("#8296AC"), 0), Stop(RGBA("#2B3848"), 1)], from: Pt(0, -0.62), to: Pt(0, 0.62)))
+            j.fill(.circle(Pt(s * 0.55, 0), 0.17), RGBA("#141C26"))
+        }
+        b.fill(.box(-0.07, -0.5, 0.14, 1, 0.06), ink.lighter(0.4).alpha(0.9 * (1 - k)), glow: true)
     }
 
     private func grip(_ n: Node, _ i: Int) -> Pt { n.at + Pt((i % 2 == 0 ? -0.86 : 0.86) * n.radius, 0.5 * n.radius) }

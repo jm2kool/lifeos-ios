@@ -38,6 +38,8 @@ struct Dock: View {
                 choosing ? ship.go() : ship.choose()
             } hold: {
                 ship.dive(subject: ship.choice?.subject, minutes: Length.free)
+            } almost: {
+                ship.almost()
             }
                 .glassEffectID("main", in: glass)
         } else {
@@ -60,6 +62,7 @@ struct Dock: View {
         round(paused ? "play.fill" : "pause.fill", paused ? "Carry on" : "Pause", on: paused) { paused ? captain.resume() : captain.pause() }
             .glassEffectID("left", in: glass)
         HoldButton(title: "Hold to come up") { captain.surface() }
+            .overlay { if captain.dive?.free == true { GlimmerRim().opacity(paused ? 0.3 : 0.8) } }
             .glassEffectID("main", in: glass)
     }
 

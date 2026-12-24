@@ -145,7 +145,7 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(d.free)
         XCTAssertFalse(d.arriveIfDone(at: at(11, 20)), "nothing ends it at 45 minutes")
         XCTAssertEqual(d.depth(at: at(10, 30)), 220)
-        XCTAssertEqual(d.depth(at: at(11, 20)), 420, "the longer, the deeper")
+        XCTAssertEqual(d.depth(at: at(11, 20)), 560, "320 m for the time, and 140 for falling with no line")
         d.pause(at: at(11, 20))
         d.resume(at: at(11, 30))
         d.surface(at: at(11, 45))

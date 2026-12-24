@@ -21,6 +21,10 @@ final class Captain {
         var stray: UUID?
         var plunge = 0
         var onTheBell = false
+        /// Metres on top, for sinking with no line.
+        var fall = 0
+        /// What followed you home from a dive with no limit.
+        var light: Light?
         var block: Block?
         /// The chests it reached.
         var prizes: [Prize] = []
@@ -70,7 +74,7 @@ final class Captain {
         if carryingOn { d.carriesOn = true }
         d.testId = paper?.id
         change(d)
-        Feel.dive()
+        if d.free, !carryingOn { Feel.letGo() } else { Feel.dive() }
         run()
         Task { await Alerts.ask(); self.diveAlerts(); self.planAlerts?() }
     }
@@ -103,9 +107,11 @@ final class Captain {
         let entry = store.sea.log.last { $0.id == s.id }
         s.met = entry?.sighting?.name
         store.put(s)
+        // What the fall added isn't a bonus for the block.
+        let fall = s.plannedMinutes == 0 ? Rules.fall(seconds: s.focusedSeconds) : 0, bonus = s.bonusM - fall
         landing = Landing(session: s, from: entry?.from ?? 0, to: entry?.to ?? 0, met: entry?.sighting, firstTime: entry?.firstSighting ?? false,
-                          stray: s.strayPushes > 0 ? s.blockId : nil, plunge: s.strayPushes > 0 ? s.bonusM : 0, onTheBell: s.strayPushes == 0 && s.bonusM > 0, block: block, prizes: store.award(for: s))
-        if s.strayPushes > 0, s.bonusM > 0 { Feel.plunge(s.strayPushes) } else { Feel.arrive() }
+                          stray: s.strayPushes > 0 ? s.blockId : nil, plunge: s.strayPushes > 0 ? bonus : 0, onTheBell: s.strayPushes == 0 && bonus > 0, fall: fall, light: Light(s), block: block, prizes: store.award(for: s))
+        if s.strayPushes > 0, bonus > 0 { Feel.plunge(s.strayPushes) } else { Feel.arrive() }
         diveAlerts()
     }
 

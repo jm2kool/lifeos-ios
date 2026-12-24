@@ -141,6 +141,32 @@ func sheet(_ name: String) -> (Double, Double, [Recorder]) {
         if name == "hold" { w.charge = 0.8; for _ in 0..<40 { w.step(1 / 60) } }
         w.draw(b)
         return (w.size.x, w.size.y, [r])
+    // Letting go of the line: held, one open, two, dark. Then down for 5, 25, 60, 90, 130 and 200 minutes, and landed.
+    case "letgo":
+        for i in 0..<4 {
+            let w = World(), b = b.at(Pt(Double(i) * 403, 0))
+            w.depth = 740; w.mode = .choosing; w.unbound = true; w.settle()
+            for _ in 0..<min(i, 2) { w.unclamp(); w.charge = 0.8; for _ in 0..<30 { w.step(1 / 60) } }
+            if i == 3 { w.unclamp(); w.charge = 0; w.hushed = true; for _ in 0..<27 { w.step(1 / 60) } }
+            w.draw(b)
+        }
+        return (1602, 852, [r])
+    case "nolimit":
+        for (i, m) in [12.0, 25, 60, 130, 200, 90].enumerated() {
+            let w = World()
+            w.depth = 400 + m * 5; w.unbound = i < 5; w.mode = i < 5 ? .diving : .arrived
+            w.follower = (UUID(uuid: (UInt8(i * 37 + 3), 2, 3, UInt8(i), 5, 6, 7, 8, 9, 1, 2, 3, 4, 5, 6, 7)), m * 60)
+            if i == 5 { w.welcome(Species.all[8]) }
+            w.settle()
+            w.draw(b.at(Pt(Double(i) * 403, 0)))
+        }
+        return (2408, 852, [r])
+    case "lights":
+        b.fill(.box(0, 0, 1200, 1000, 0), RGBA("#03101B"))
+        for i in 0..<5 { for (j, m) in Light.steps.enumerated() {
+            LightArt(UUID(uuid: (UInt8(i * 53 + 9), 7, 3, UInt8(i), 5, 6, 7, 8, 9, 1, 2, 3, 4, 5, 6, 7))).draw(b.at(Pt(120 + Double(j) * 240, 100 + Double(i) * 200), scale: 72), seconds: Double(m * 60), 1.7)
+        } }
+        return (1200, 1000, [r])
     case let n where n.hasPrefix("choose-"):
         let w = World(), m = Int(n.split(separator: "-")[1]) ?? 45
         w.depth = 40 + Double(m) * 4

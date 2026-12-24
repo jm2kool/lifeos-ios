@@ -132,9 +132,10 @@ final class Ship {
         touched = nil
         choice = nil
         world.charge = 0
+        world.clampUp()
         world.drop(0.9)
         withAnimation(.smooth(duration: 0.7), start)
-        if captain.dive?.free == true { world.unleash() }
+        if captain.dive?.free == true { world.unleash(); world.drop(1.5) }
         updateSea()
     }
 
@@ -152,7 +153,9 @@ final class Ship {
     func choose(subject: UUID? = nil) {
         guard captain.dive == nil else { return }
         let suggested = subject == nil ? store.goingOver : nil
-        length = suggested ?? store.settings.dialled
+        let usual = store.settings.dialled, last = UserDefaults.standard.integer(forKey: "lastLength")
+        // No limit is something you decide each time, never where it starts.
+        length = suggested ?? (usual != Length.free ? usual : last > 0 ? last : 45)
         world.level = length == Length.free ? nil : Length.level(length)
         world.sliding = false
         withAnimation(.smooth(duration: 0.45)) { choice = Choice(subject: subject, suggested: suggested) }
@@ -179,13 +182,20 @@ final class Ship {
         world.sliding = false
         world.level = length == Length.free ? nil : Length.level(length)
         guard choice?.suggested == nil else { return }
-        if length != Length.free { UserDefaults.standard.set(length, forKey: "lastLength") }
+        guard length != Length.free else { return }
+        UserDefaults.standard.set(length, forKey: "lastLength")
         if store.settings.dialled != length { store.update { $0.diveMinutes = length } }
     }
 
     func pick(_ minutes: Int) {
         set(minutes)
         settle()
+    }
+
+    /// You let go of the button before the line let go of you: no limit is lined up, and the clamps are still shut.
+    func almost() {
+        if choice == nil { choose() }
+        if choice != nil, length != Length.free { pick(Length.free) }
     }
 
     /// No limit, or back to the length before it.
@@ -352,6 +362,7 @@ final class Ship {
         world.depth = choosing ? Double(sea.reached + (length == Length.free ? 700 : Rules.metres(seconds: length * 60)))
             : Double(captain.dive.map { $0.isUnderway ? $0.depth(at: captain.now) : sea.depth } ?? sea.depth)
         world.unbound = choosing ? length == Length.free : captain.dive.map { $0.free && $0.isUnderway } ?? false
+        world.follower = captain.landing?.light.map { ($0.id, Double($0.seconds)) } ?? captain.dive.flatMap { $0.free && $0.isUnderway ? ($0.id, $0.focused(at: captain.now)) : nil }
         world.light = Daylight.at(Date(), .current)
         switch captain.dive?.phase {
         case .down: world.mode = .diving
@@ -381,6 +392,7 @@ final class Ship {
         park()
         world.drop(l.plunge > 0 ? 0.5 + Double(l.session.strayPushes) * 0.3 : 0.25)
         world.welcome(l.met)
+        if l.light != nil { world.unleash() }
         updateSea()
     }
 

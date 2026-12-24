@@ -86,7 +86,10 @@ struct Dive: Codable, Equatable, Sendable {
 
     /// When it will be over if nothing stops it.
     func endsAt(from now: Date) -> Date { now.addingTimeInterval(remaining(at: now)) }
-    func depth(at now: Date) -> Int { fromDepth + Rules.metres(seconds: Int(focused(at: now))) }
+    func depth(at now: Date) -> Int {
+        let s = Int(focused(at: now))
+        return fromDepth + Rules.metres(seconds: s) + (free ? Rules.fall(seconds: s) : 0)
+    }
 
     mutating func pause(at now: Date) {
         guard phase == .down else { return }
@@ -163,6 +166,7 @@ struct Dive: Codable, Equatable, Sendable {
                         driftCount: driftCount, driftSeconds: driftSeconds, strayPushes: strayPushes, outcome: outcome)
         s.testId = testId
         s.bonusM = carriesOn == true ? 0 : Rules.bonus(block: block, startedAt: startedAt, focusedSeconds: seconds)
+        if free { s.bonusM += Rules.fall(seconds: seconds) }
         return s
     }
 }

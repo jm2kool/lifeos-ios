@@ -29,6 +29,13 @@ enum Rules {
 
     static func metres(seconds: Int) -> Int { Int((Double(seconds) / 60 * metresPerMinute).rounded()) }
 
+    /// With no line to hold it back the sub sinks faster and faster: half as fast again after half an hour, twice as fast after an
+    /// hour. What that adds, in metres.
+    static func fall(seconds: Int) -> Int {
+        let m = Double(seconds) / 60
+        return Int(((max(0, m - 30) + max(0, m - 60)) * metresPerMinute / 2).rounded())
+    }
+
     /// How far one stray lifts the sub while it holds on.
     static func lift(pushes: Int) -> Int { [0, 8, 20, 36][max(0, min(3, pushes))] }
 

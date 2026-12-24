@@ -26,6 +26,14 @@ enum Feel {
     static func unbound() {
         play([swell(0, 0.34, 0.6, 0.2), hit(0.34, 1, 0.35)] + (0..<7).map { hit(0.44 + Double($0) * 0.07, 0.65 - Float($0) * 0.07, 0.95) }) { tap(1) }
     }
+    /// A clamp banging open. Each one is heavier.
+    static func clamp(_ n: Int) { play([hit(0, 0.75 + Float(n) * 0.1, 0.8), hit(0.05, 1, 0.25), swell(0.06, 0.28, 0.35 + Float(n) * 0.12, 0.05)], fade: (0.06, 0.28)) { tap(1) } }
+    /// Nothing holding you: a long fall, and small lights waking up all the way down.
+    static func letGo() {
+        play([hit(0, 1, 0.2), swell(0, 2.2, 0.9, 0.05)] + (0..<12).map { hit(0.35 + Double($0) * 0.15, 0.75 - Float($0) * 0.045, 0.95) }, fade: (0.1, 2.1)) { tap(1) }
+    }
+    /// The light grew.
+    static func bloom() { play([swell(0, 0.5, 0.35, 0.3)] + (0..<5).map { hit(0.45 + Double($0) * 0.09, 0.35 + Float($0) * 0.1, 0.9) }) { tap() } }
     static func ping() { play([hit(0, 0.6, 0.95), swell(0.03, 0.8, 0.25, 0.6)], fade: (0.03, 0.8)) { tap(0.5) } }
     static func arrive() { play([hit(0, 0.8, 0.2), hit(0.18, 0.5, 0.1), hit(0.5, 0.35, 0.5), hit(0.62, 0.55, 0.7)]) { UINotificationFeedbackGenerator().notificationOccurred(.success) } }
     static func drift() { play([swell(0, 0.7, 0.3, 0.1), hit(0.75, 0.6, 0.2)]) { UINotificationFeedbackGenerator().notificationOccurred(.warning) } }
