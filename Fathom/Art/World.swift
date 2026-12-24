@@ -68,7 +68,7 @@ final class World {
     private(set) var strays: [Node] = []
     private var shownDepth = 0.0
     private var lamp = 1.0, thrust = 0.0, rush = 0.0, wobble = 0.0
-    private var loose = 0.0, aim = 0.0, focus = 0.0, tether = 1.0, shownWords = 0.0, leaning = 0.0
+    private var loose = 0.0, aim = 0.0, focus = 0.0, tether = 1.0, shownWords = 0.0, gap = 34.0, leaning = 0.0
     private(set) var swell = Swell()
     private var glow = Glow()
     private var bubbles = Bubbles()
@@ -179,9 +179,15 @@ final class World {
 
         let bob = calm ? 0.0 : 1.0
         var home = Pt(size.x / 2 + sin(time * 0.35) * 7 * bob, size.y * 0.46 + sin(time * 0.8) * 5 * bob)
-        var scale = min(56, size.x * 0.142), wantLamp = 1.0, wantThrust = 0.12
+        var scale = min(56, size.x * 0.142), wantLamp = 1.0, wantThrust = 0.12, close = 34.0
         switch mode {
-        case .drifting: home.y += size.y * 0.13
+        case .drifting:
+            // Lower when there's more to read, and the strays bunch up, so nobody ends up behind the words.
+            let others = Double(max(0, strays.count - 1))
+            let first = shownWords + scale * 1.34 + (strays.isEmpty ? 24 : 70)
+            let rest = max(size.y * 0.59, min(size.y * 0.675, first + others * 34))
+            home.y += rest - size.y * 0.46
+            if others > 0 { close = max(13, min(34, (rest - first) / others)) }
         case .choosing: home.y = size.y * 0.715 + sin(time * 0.8) * 3 * bob; scale *= 0.9
         case .planning: home.y = size.y + 130
         case .reading: home.y = -190
@@ -191,6 +197,7 @@ final class World {
         case .arrived: home.y = size.y * 0.5; wantThrust = 0
         case .resting: home.y = size.y * 0.42; wantLamp = 0.62; wantThrust = 0
         }
+        gap += (close - gap) * min(1, dt * 4)
         leaning += ((calm ? 0 : lean) - leaning) * min(1, dt * 4)
         home.x += leaning * 46
         // Held, it follows the finger. Let go, it swings on its line for a while before it settles.
@@ -261,8 +268,8 @@ final class World {
         let sway = calm ? 0.0 : 1.0
         // Out of the way of the water, peering in from the sides.
         if mode == .choosing { return Pt(sub.x + side * (subScale * 1.9 + Double(i / 2) * 44), sub.y - 8 + Double(i / 2) * 34 + sin(time * 1.3 + Double(i) * 2.4) * 5 * sway) }
-        return Pt(sub.x + side * (47 + Double(i % 3) * 13) + sin(time * 0.9 + Double(i) * 1.9) * 6 * sway,
-                  sub.y - subScale * 1.34 - 28 - Double(i) * 34 + sin(time * 1.3 + Double(i) * 2.4) * 5 * sway)
+        return Pt(sub.x + side * (47 + Double(i % 3) * 13 + (34 - gap) * 1.3) + sin(time * 0.9 + Double(i) * 1.9) * 6 * sway,
+                  sub.y - subScale * 1.34 - 28 - Double(i) * gap + sin(time * 1.3 + Double(i) * 2.4) * 5 * sway)
     }
 
     private func move(_ n: Node, _ i: Int, _ dt: Double) {

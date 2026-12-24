@@ -127,10 +127,11 @@ final class Tide {
         c.fill(.circle(.zero, 1), .radial([Stop(RGBA("#FFE3AE"), 0), Stop(.lamp, 0.45), Stop(RGBA("#B96F24"), 1)], center: Pt(-0.3, -0.4), radius: 1.5))
         c.fill(.box(-1.02, -0.17, 2.04, 0.36, 0.1), RGBA("#FFF6E2"))
         c.stroke(.circle(Pt(0, -1.2), 0.2), RGBA("#FFE3AE"), 0.12)
-        // Which way it goes.
+        // Which way it can go, fading out where there's nowhere left.
         for s in [-1.0, 1.0] {
+            let room = max(0, min(1, ((s < 0 ? 1 - shown : shown) - 0.12) * 6))
             let y = s * (2.25 + (calm || held ? 0 : 0.16 * sin(time * 3)))
-            c.stroke(Outline([.move(Pt(-0.42, y)), .line(Pt(0, y + s * 0.36)), .line(Pt(0.42, y))]), RGBA("#FFF6E2", held ? 0.25 : 0.7), 0.15)
+            c.stroke(Outline([.move(Pt(-0.42, y)), .line(Pt(0, y + s * 0.36)), .line(Pt(0.42, y))]), RGBA("#FFF6E2", (held ? 0.25 : 0.7) * room), 0.15)
         }
     }
 }
