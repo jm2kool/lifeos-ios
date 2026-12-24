@@ -19,7 +19,8 @@ Changes reach the open app within a second or two, or the next time it's opened.
 - Look at `session_log` before planning a week, and plan what actually happens, not what should.
 - Never add to `sessions` or `prizes`: only real focus counts. If they'd like rewards sooner, that's fixed on purpose.
 
-**Look in every 15 to 20 minutes.** The app can't call you, so it leaves notes in `requests`:
+**Look in every 15 to 20 minutes.** It leaves notes in `requests`, and if they've set up the Shortcut you also get `/recheck` the moment one
+is sent. That means look now:
 
 1. `select * from fathom.inbox;` is what they've asked for and are waiting on. Do it, then `select fathom.answer(id, 'what you did')`.
    The answer shows up in the app, so write it the way you'd say it, with times. If you can't, answer with status `declined` and why.
@@ -188,6 +189,13 @@ fit. `Widget/preview/art.sh` redraws the pictures in `Widget/art` from the app's
 
 `fathom://now`, `fathom://dive`, `fathom://dive?block=<id>&minutes=<n>` (both optional, 0 minutes is no limit), `fathom://plan`, `fathom://log`.
 Inside LiveContainer, pass them in its launch URL as `open-url=<base64>`; that's how the widget does it.
+
+## Waking Claude
+
+Settings → Wake Claude when I send. Once a request has reached the database, the app opens `shortcuts://run-shortcut?name=Recheck`, and that
+Shortcut (made by hand, once) uses Claude Duet's own "Send a message" action to send `/recheck`. No key and no server. It's off until it's been tried.
+Offline, during a dive, or from the notification's "Let Claude sort it", nothing opens and the request waits for the next look. The way back is an
+Open App action at the end of the Shortcut: a link back would have to go through LiveContainer's launch URL.
 
 ## How it's built
 
