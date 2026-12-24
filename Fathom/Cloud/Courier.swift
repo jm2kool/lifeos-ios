@@ -83,6 +83,24 @@ final class Courier {
         state = .idle
     }
 
+    /// Sends a request and says whether it got there. Gives up after a few seconds: it still goes later, like any change.
+    func deliver(_ ask: UUID, within seconds: Double = 8) async -> Bool {
+        guard account.signedIn else { return false }
+        let end = Date().addingTimeInterval(seconds)
+        var tries = 0
+        while Date() < end {
+            // A refusal is only known once the round is over.
+            if state != .busy {
+                if store.book.reached(ask) { return true }
+                if tries == 2 { return false }
+                tries += 1
+                Task { await sync() }
+            }
+            try? await Task.sleep(for: .milliseconds(120))
+        }
+        return state != .busy && store.book.reached(ask)
+    }
+
     /// Makes a fresh read-only key for the Scriptable widget. The old one stops working.
     func widgetKey() async -> String? {
         guard let token = await account.accessToken() else { return nil }

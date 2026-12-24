@@ -191,4 +191,22 @@ final class BookTests: XCTestCase {
         _ = sync(&phone, server)
         XCTAssertNotNil(phone.blocks[0].deletedAt)
     }
+
+    func testClaudeIsOnlyWokenForARequestThatArrived() {
+        var phone = Book()
+        let a = Ask(message: "Move lunch to 12:30")
+        XCTAssertFalse(phone.reached(a.id))
+        phone.put(a)
+        XCTAssertFalse(phone.reached(a.id), "still only on the phone")
+        let sent = phone.outbox
+        var refused = phone
+        phone.absorb(["rev": 1, "rows": ["requests": [["id": a.id.uuidString.lowercased(), "message": a.message, "wish": "decide", "item_ids": [], "status": "open"]]]], sent: sent, since: 0)
+        XCTAssertTrue(phone.reached(a.id))
+        refused.absorb(["rev": 1, "rejected": [["table": "requests", "id": a.id.uuidString.lowercased(), "error": "no"]]], sent: sent, since: refused.since)
+        XCTAssertFalse(refused.reached(a.id), "refused isn't there")
+    }
+
+    func testTheShortcutLink() {
+        XCTAssertEqual(Wake.run.absoluteString, "shortcuts://run-shortcut?name=Recheck&input=text&text=/recheck")
+    }
 }

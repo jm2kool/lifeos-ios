@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Ask Claude to change something. It looks in every so often, does it, and writes back here.
+/// Ask Claude to change something. It looks in every so often, or straight away if the Shortcut is set up, and writes back here.
 struct AskSheet: View {
     @Environment(Ship.self) private var ship
     @Environment(Store.self) private var store
@@ -33,8 +33,7 @@ struct AskSheet: View {
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 2) {
                 SheetButton(title: "Send to Claude") {
-                    store.ask(wish, about: clash, note: note)
-                    store.toast = .init(text: "Sent. Claude picks it up next time it looks in.")
+                    if let id = store.ask(wish, about: clash, note: note) { ship.wake(for: id) }
                     Feel.ping()
                     dismiss()
                 }

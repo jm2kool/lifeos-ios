@@ -38,6 +38,11 @@ struct Book {
         if let i { self[keyPath: T.shelf][i] = row } else { self[keyPath: T.shelf].append(row) }
     }
 
+    /// Whether a request is on the server, in full. One the server refused isn't.
+    func reached(_ ask: UUID) -> Bool {
+        pending[Key(table: Ask.table, id: ask)] == nil && asks.contains { $0.id == ask }
+    }
+
     // MARK: Syncing
 
     /// Asks for a few revisions again each time, in case one was still being saved when we last looked.

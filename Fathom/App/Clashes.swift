@@ -30,11 +30,15 @@ extension Store {
     /// Answers you haven't seen yet.
     var news: [Ask] { answered.filter { !settled.contains($0.id.uuidString) } }
 
-    func ask(_ wish: Ask.Wish, about c: Clash?, note: String) {
+    /// Returns the request's id, or nothing if there was nothing to ask.
+    @discardableResult
+    func ask(_ wish: Ask.Wish, about c: Clash?, note: String) -> UUID? {
         let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let c else {
-            guard !note.isEmpty else { return }
-            return put(Ask(message: note))
+            guard !note.isEmpty else { return nil }
+            let a = Ask(message: note)
+            put(a)
+            return a.id
         }
         let what = c.items.map { "\($0.title) (\(Words.span($0.span)))" }.joined(separator: " and ")
         let want = switch wish {
@@ -43,8 +47,10 @@ extension Store {
         case .decide: "Please sort it out however works best."
         }
         settle(c.id)
-        put(Ask(message: "\(c.meal.name) (\(Words.span(c.meal.span))) on \(c.day) clashes with \(what). \(want)\(note.isEmpty ? "" : " \(note)")",
-                wish: wish, day: c.day, meal: c.meal.name, itemIds: c.items.map(\.id)))
+        let a = Ask(message: "\(c.meal.name) (\(Words.span(c.meal.span))) on \(c.day) clashes with \(what). \(want)\(note.isEmpty ? "" : " \(note)")",
+                    wish: wish, day: c.day, meal: c.meal.name, itemIds: c.items.map(\.id))
+        put(a)
+        return a.id
     }
 }
 

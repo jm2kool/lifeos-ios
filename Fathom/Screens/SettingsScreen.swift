@@ -17,6 +17,9 @@ struct SettingsScreen: View {
                     NavigationLink { WidgetSetup() } label: { Label("Set up the widget", systemImage: "square.grid.2x2") }.disabled(!ship.account.signedIn)
                 } footer: { Text(ship.account.signedIn ? "The sea on your Home Screen, through Scriptable. Every size, up to a whole page." : "Sign in first, so the widget has something to show.") }
                 Section {
+                    NavigationLink { WakeSetup() } label: { Label("Wake Claude when I send", systemImage: "bell.and.waves.left.and.right") }
+                } footer: { Text("Claude looks in about once an hour. With a Shortcut, it hears about a request straight away.") }
+                Section {
                     ForEach(Rules.breaks, id: \.from) { b in
                         LabeledContent(b.from == 0 ? "Any dive" : "\(Words.minutes(b.from)) or more", value: "\(b.rest) min")
                     }

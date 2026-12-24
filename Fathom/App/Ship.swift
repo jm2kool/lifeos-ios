@@ -329,6 +329,20 @@ final class Ship {
         }
     }
 
+    /// A request you've just sent. If the Shortcut is set up, Claude is woken once the request is really there to be found.
+    func wake(for ask: UUID) {
+        let later = "Claude picks it up next time it looks in."
+        // Leaving for Shortcuts would stop the clock on a dive.
+        guard UserDefaults.standard.bool(forKey: "wakesClaude"), captain.dive?.isUnderway != true else { return store.toast = .init(text: "Sent. \(later)") }
+        store.toast = .init(text: "Sending, then waking Claude.")
+        Task {
+            guard await courier.deliver(ask) else { return store.toast = .init(text: "Couldn't send it just now. It goes by itself later, and \(later)") }
+            guard UIApplication.shared.applicationState == .active, captain.dive?.isUnderway != true,
+                  await UIApplication.shared.open(Wake.run) else { return store.toast = .init(text: "Sent, but Shortcuts didn't open. \(later)") }
+            store.toast = nil
+        }
+    }
+
     // MARK: Coming and going
 
     func opened() {

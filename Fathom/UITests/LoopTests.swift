@@ -87,6 +87,10 @@ final class LoopTests: XCTestCase {
         app.buttons["Logbook"].tap()
         XCTAssertTrue(app.buttons["dive"].waitForExistence(timeout: 5))
         app.buttons["Settings"].tap(); sleep(1); snap("17-settings")
+        app.buttons["Wake Claude when I send"].tap()
+        XCTAssertTrue(app.buttons["tryShortcut"].waitForExistence(timeout: 4)); snap("18-wake")
+        app.swipeUp(); sleep(1); snap("19-wake-lower")
+        XCTAssertFalse(app.switches["wakesClaude"].firstMatch.isEnabled, "nothing to switch on until it's been tried")
     }
 
     /// A packed day: nothing on top of anything else, close enough to read, and a clash that can be sent to Claude.
