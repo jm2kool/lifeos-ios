@@ -182,8 +182,13 @@ function camArt(acc,shots){const k='cz'+(++czN),c=/^#[0-9a-f]{6}$/i.test(acc||''
 <circle cx="150" cy="127" r="57" fill="#000" fill-opacity=".28"/><circle cx="150" cy="124" r="55" fill="url(#${k}r)"/><circle cx="150" cy="124" r="54.2" fill="none" stroke="#fff" stroke-opacity=".2"/><circle cx="150" cy="124" r="44" fill="none" stroke="#E6CF9F" stroke-opacity=".8" stroke-width="1.5"/><g transform="translate(100 74)">${segRing(50,49.2,1.6,24,6,'#8d8176',.55)}</g>
 <circle cx="150" cy="124" r="37" fill="#080605"/><circle cx="150" cy="124" r="32" fill="url(#${k}g)"/><circle cx="150" cy="124" r="22" fill="#0b1015" stroke="#8fb0c0" stroke-opacity=".28"/><circle cx="150" cy="124" r="${CZ.p}" fill="#050302"/>
 <ellipse cx="137" cy="108" rx="9" ry="5" fill="#fff" fill-opacity=".5" transform="rotate(-38 137 108)"/><circle cx="165" cy="140" r="2.6" fill="#c79bff" fill-opacity=".45"/></svg>`}
+/* once the film is developed, a camera and its photos are only for people marked Attended (the database rules say the same) */
+const camCame=eid=>isAdmin()||!!IPREV||!!(mine(eid)||{}).attended;
+const albOut=A=>!!A.meta&&!A.meta.share&&!isAdmin()&&Date.now()>=camMs(A.meta.devAt)&&!camCame(A.meta.eventId);
+/* your applications changed: an album you're looking at may have just opened to you, or closed */
+function albAgain(){const A=S.alb;if(S.view!=='album'||!A||($('.al')&&!albOut(A)))return;if(A.locked)S.alb=null;render(true)}
 function camsList(){const adm=isAdmin(),L=adm?{...S.rolls,...S.rollAll}:S.rolls||{},k={open:0,early:1,done:2};
- return Object.entries(L).filter(([,r])=>r&&r.on).map(([eid,r])=>({eid,r,st:camState(r)})).sort((a,b)=>k[a.st]-k[b.st]||(a.st==='early'?camMs(a.r.openAt)-camMs(b.r.openAt):camMs(b.r.devAt)-camMs(a.r.devAt)))}
+ return Object.entries(L).filter(([,r])=>r&&r.on).map(([eid,r])=>({eid,r,st:camState(r)})).filter(x=>x.st!=='done'||camCame(x.eid)).sort((a,b)=>k[a.st]-k[b.st]||(a.st==='early'?camMs(a.r.openAt)-camMs(b.r.openAt):camMs(b.r.devAt)-camMs(a.r.devAt)))}
 function camSays(x){if(x.st==='early')return ['Unlocks '+camWhen(x.r.openAt),''];if(x.st==='done')return ['Photos are ready','ok'];const n=Math.max(0,x.r.shots-camLocal(x.r).length);return [n?`${n} shot${n===1?'':'s'} left`:'Off to the darkroom','on']}
 function camsView(){const top='<h1 class="hero-t" style="margin-top:4px">Your cameras</h1>',W=x=>`<div class="wrap cms" style="padding-top:84px">${x}</div>`;
  if(!S.authReady)return loading();
