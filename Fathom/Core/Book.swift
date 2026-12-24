@@ -63,12 +63,18 @@ struct Book {
     /// Folds in the server's answer to `sent`. Returns what the server refused, in words.
     @discardableResult
     mutating func absorb(_ reply: [String: Any], sent: [[String: Any]], since asked: Int) -> [String] {
+        let rows = reply["rows"] as? [String: [[String: Any]]] ?? [:]
+        // A database older than this app has nowhere to put some things yet. They wait here until it does.
+        let noLook = rows[Settings.table]?.last?["look"] == nil
         for change in sent {
             guard let key = Self.key(change), let fields = change["fields"] as? [String: Any], var left = pending[key] else { continue }
-            for (k, v) in fields where left[k].map({ SyncCodec.same($0, v) }) ?? false { left[k] = nil }
+            if key.table == Purchase.table, !rows.isEmpty, rows[key.table] == nil { continue }
+            for (k, v) in fields where left[k].map({ SyncCodec.same($0, v) }) ?? false {
+                if k == "look", key.table == Settings.table, noLook { continue }
+                left[k] = nil
+            }
             pending[key] = left.isEmpty ? nil : left
         }
-        let rows = reply["rows"] as? [String: [[String: Any]]] ?? [:]
         let all = asked == 0
         take(Subject.self, rows, all); take(Chapter.self, rows, all); take(Exam.self, rows, all); take(Block.self, rows, all)
         take(Session.self, rows, all); take(CalendarEvent.self, rows, all); take(Ask.self, rows, all)
@@ -77,7 +83,7 @@ struct Book {
         takeSettings(rows[Settings.table]?.last)
         if let rev = (reply["rev"] as? NSNumber)?.intValue { cursor = max(cursor, rev) }
 
-        let refused = reply["rejected"] as? [[String: Any]] ?? []
+        let refused = (reply["rejected"] as? [[String: Any]] ?? []).filter { !($0["table"] as? String == Purchase.table && !rows.isEmpty && rows[Purchase.table] == nil) }
         // The server's version of a refused row is the true one, so read everything again next time.
         if !refused.isEmpty { cursor = 0 }
         return refused.map { "\($0["table"] ?? "?"): \($0["error"] ?? "?")" }
@@ -90,7 +96,7 @@ struct Book {
 
     private mutating func take<T: SyncRow>(_ type: T.Type, _ rows: [String: [[String: Any]]], _ all: Bool) {
         let incoming = rows[T.table] ?? []
-        guard all || !incoming.isEmpty else { return }
+        guard all || !incoming.isEmpty, T.table != Purchase.table || rows[T.table] != nil else { return }
         var shelf = self[keyPath: T.shelf]
         // A full read is the whole truth, apart from what hasn't been sent yet.
         if all { shelf.removeAll { pending[Key(table: T.table, id: $0.id)] == nil } }

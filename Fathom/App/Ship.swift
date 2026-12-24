@@ -40,6 +40,9 @@ final class Ship {
     var showsRewards = false
     var showsAir = false
     var showsYear = false
+    /// Pinch's shop, and what's in your wardrobe.
+    var showsShop = false
+    var showsWardrobe = false
     /// Inside the sub, walking about. Only while no dive or break is on.
     var aboard = false { didSet { if !aboard { within = false } } }
     /// How far through the hatch, and whether you're right through it.
@@ -135,6 +138,8 @@ final class Ship {
         showsSettings = false
         showsRewards = false
         showsAir = false
+        showsShop = false
+        showsWardrobe = false
         aboard = false
         touched = nil
         choice = nil
@@ -371,6 +376,7 @@ final class Ship {
         world.unbound = choosing ? length == Length.free : captain.dive.map { $0.free && $0.isUnderway } ?? false
         world.follower = captain.landing?.light.map { ($0.id, Double($0.seconds)) } ?? captain.dive.flatMap { $0.free && $0.isUnderway ? ($0.id, $0.focused(at: captain.now)) : nil }
         world.light = Daylight.at(Date(), .current)
+        world.look = store.look
         switch captain.dive?.phase {
         case .down: world.mode = .diving
         case .paused: world.mode = .paused

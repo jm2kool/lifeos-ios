@@ -40,6 +40,8 @@ struct RootView: View {
         .sheet(item: $ship.debriefing, onDismiss: { ship.debriefed() }) { DebriefSheet(exam: $0) }
         .sheet(isPresented: $ship.showsRewards) { RewardsScreen().presentationDetents([.large]).presentationDragIndicator(.visible) }
         .sheet(isPresented: $ship.showsAir) { AirSheet() }
+        .sheet(isPresented: $ship.showsShop) { ShopScreen() }
+        .sheet(isPresented: $ship.showsWardrobe) { WardrobeScreen() }
         .fullScreenCover(isPresented: $ship.showsYear) { YearScreen() }
         .fullScreenCover(item: $ship.exploring) { WreckScreen(exam: $0) }
         .fullScreenCover(item: $ship.partying) { PartyScreen(exam: $0) }
@@ -51,6 +53,7 @@ struct RootView: View {
         .onChange(of: captain.dive?.phase == .down && phase == .active, initial: true) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
         .onChange(of: ship.place) { ship.updateSea() }
         .onChange(of: store.sea) { ship.updateSea() }
+        .onChange(of: store.look) { ship.updateSea(); ship.cabin.look = store.look }
         .onChange(of: store.chosen) { ship.updateSea() }
         .onChange(of: store.again) { ship.updateSea() }
         .task {
@@ -66,6 +69,7 @@ struct RootView: View {
     /// Nobody can see the sea, so it can hold still.
     private var covered: Bool {
         if phase == .background || ship.within || ship.showsYear { return true }
+        if captain.dive?.phase == .resting && ship.place == .now { return true }
         if ship.rating != nil || ship.calming != nil { return true }
         return ship.exploring != nil || ship.partying != nil
     }

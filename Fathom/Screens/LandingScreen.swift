@@ -96,7 +96,7 @@ private struct BreakOffer: View {
 }
 
 /// The block's done, so how hard were its chapters?
-private struct HowHard: View {
+struct HowHard: View {
     @Environment(Store.self) private var store
     @Environment(Captain.self) private var captain
 
@@ -120,39 +120,5 @@ private struct HowHard: View {
         guard let s = captain.landing?.session else { return [] }
         guard let b = store.block(s.blockId) else { return [store.chapter(s.chapterId)].compactMap { $0 } }
         return b.status == .done ? store.chapters(in: b) : []
-    }
-}
-
-/// Ten minutes of nothing.
-struct BreakScreen: View {
-    @Environment(Store.self) private var store
-    @Environment(Captain.self) private var captain
-    @State private var noting: NoteSheet?
-
-    var body: some View {
-        if let d = captain.dive, let end = d.restEndsAt {
-            VStack(spacing: 6) {
-                Text("\(d.breakMinutes(at: captain.now)) min break").label()
-                Text(Words.clock(end.timeIntervalSince(captain.now))).font(.dial(54)).foregroundStyle(Color.foam).contentTransition(.numericText(countsDown: true))
-                    .animation(.smooth(duration: 0.35), value: Int(end.timeIntervalSince(captain.now)))
-                Spacer()
-                Text(advice(end)).font(.story(21)).foregroundStyle(Color.foam).multilineTextAlignment(.center)
-                if let b = Now.after(.open, blocks: store.blocks, now: store.now, calendar: .current) {
-                    Text("Then \(store.title(b)) at \(Words.time(b.startAt))").font(.subheadline).foregroundStyle(Color.haze).padding(.top, 4)
-                }
-                HowHard().padding(.top, 16)
-                NotePills(open: $noting).padding(.top, 14)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 30).padding(.top, 18).padding(.bottom, 24)
-            .shadow(color: .black.opacity(0.6), radius: 8)
-            .sheet(item: $noting) { NoteSheetView(sheet: $0) }
-        }
-    }
-
-    private func advice(_ end: Date) -> String {
-        if let m = store.schedule.meals(on: store.now).first(where: { $0.span.start < end.addingTimeInterval(300) && $0.span.end > store.now }) { return "\(m.name) is at \(Words.time(m.span.start)). Go and eat, properly." }
-        let lines = ["Stand up. Find a window. Look at something far away.", "Water. The drinking kind.", "Stretch. You've been folded up in a very small sub.", "Leave the phone here. It'll keep."]
-        return lines[abs(store.sea.log.count) % lines.count]
     }
 }
