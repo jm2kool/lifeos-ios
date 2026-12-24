@@ -31,6 +31,8 @@ struct Prize: SyncRow {
     /// The other thing in a mystery chest, until you've picked one of the two. The one you pick becomes the title.
     var other: String?
     var size = RewardSize.nice
+    /// Everything in it: two things while you still have to choose, or just the one.
+    var choices: [String] { [title] + (other.map { [$0] } ?? []) }
     /// The dive that reached it.
     var sessionId: UUID?
     var wonAt: Date
@@ -108,13 +110,31 @@ enum Rewards {
         let given = Set(prizes.map(\.mark)), reached = marks(focused(sessions))
         guard reached > 0 else { return [] }
         var luck = Seed(dive.id), all = prizes.sorted { $0.mark < $1.mark }, new: [Prize] = []
+        let list = list(rewards)
         for mark in 1...reached where !given.contains(mark) {
-            guard let r = draw(size(of: mark), from: list(rewards), before: all.map(\.title), &luck) else { break }
-            let p = Prize(mark: mark, title: r.title, size: r.size, sessionId: dive.id, wonAt: dive.endedAt)
+            let before = all.flatMap { $0.choices.reversed() }
+            guard let r = draw(size(of: mark), from: list, before: before, &luck) else { break }
+            var p = Prize(mark: mark, title: r.title, size: r.size, sessionId: dive.id, wonAt: dive.endedAt)
+            if isMystery(mark) { p.other = second(to: r, from: list, before: before, dive, mark) }
             all.append(p)
             new.append(p)
         }
         return new
+    }
+
+    /// About one chest in five holds two things, and you pick one. It goes by the mark alone, so it's settled long before you
+    /// get there, it's the same on every phone, and there are never two of them running.
+    static func isMystery(_ mark: Int) -> Bool {
+        guard mark > 1 else { return false }
+        var luck = Seed(UInt64(mark) &* 7919 &+ 2)
+        return luck.unit() < 0.25 && !isMystery(mark - 1)
+    }
+
+    /// The other thing in a mystery chest: as big as the first, and never the same. Nothing if the list has no other.
+    /// It has luck of its own, so the first things turn up just as they would have.
+    private static func second(to first: Reward, from list: [Reward], before: [String], _ dive: Session, _ mark: Int) -> String? {
+        var luck = Seed(Seed(dive.id).value ^ UInt64(mark) &* 0x9E37_79B9)
+        return draw(first.size, from: list.filter { $0.size == first.size && $0.title != first.title }, before: before, &luck)?.title
     }
 
     /// One at random from that size, leaning away from what came up lately. An empty size borrows from the next one down,

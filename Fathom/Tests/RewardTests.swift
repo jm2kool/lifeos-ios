@@ -98,4 +98,48 @@ final class RewardTests: XCTestCase {
         XCTAssertEqual(again.prizes, [p])
         XCTAssertEqual(again.pending.count, 2)
     }
+
+    // MARK: Mystery chests
+
+    func testAboutOneChestInFiveIsAMysteryAndNeverTwoRunning() {
+        let all = (1...2000).map(Rewards.isMystery)
+        XCTAssertEqual(Double(all.filter { $0 }.count) / 2000, 0.2, accuracy: 0.03)
+        for (a, b) in zip(all, all.dropFirst()) { XCTAssertFalse(a && b) }
+        XCTAssertEqual(all, (1...2000).map(Rewards.isMystery))
+        XCTAssertTrue((2...12).contains { Rewards.isMystery($0) }, "you don't have to wait a year for the first")
+    }
+
+    func testAMysteryChestHoldsTwoDifferentThingsOfOneSizeAndComesWhenItWouldHave() {
+        let long = dive(120 * 200), won = Rewards.won(by: long, sessions: [long], prizes: [], rewards: [])
+        XCTAssertEqual(won.map(\.mark), Array(1...200))
+        XCTAssertEqual(won.map(\.size), (1...200).map(Rewards.size))
+        XCTAssertEqual(won.map { $0.other != nil }, (1...200).map(Rewards.isMystery))
+        for p in won {
+            guard let other = p.other else { continue }
+            XCTAssertNotEqual(other, p.title)
+            XCTAssertEqual(Rewards.ideas.first { $0.title == other }?.size, p.size)
+        }
+        XCTAssertEqual(won.map(\.choices), Rewards.won(by: long, sessions: [long], prizes: [], rewards: []).map(\.choices), "the same dive finds the same two")
+    }
+
+    func testWithOneThingOfASizeThereIsNothingToChoose() {
+        let none = Rewards.ideas.map { i in var r = i; r.id = UUID(); r.deletedAt = t; return r }, long = dive(120 * 60)
+        let one = Rewards.won(by: long, sessions: [long], prizes: [], rewards: none + [Reward(title: "Tea"), Reward(title: "Day off", size: .superIntense)])
+        XCTAssertEqual(one.count, 60)
+        XCTAssertTrue(one.allSatisfy { $0.other == nil })
+        let two = Rewards.won(by: long, sessions: [long], prizes: [], rewards: none + [Reward(title: "Tea"), Reward(title: "Toast")]).filter { $0.other != nil }
+        XCTAssertFalse(two.isEmpty)
+        XCTAssertTrue(two.allSatisfy { Set($0.choices) == ["Tea", "Toast"] })
+    }
+
+    func testPickingOneIsSent() throws {
+        var b = Book(), p = Prize(mark: 4, title: "Tea", other: "Toast", wonAt: t)
+        b.put(p)
+        XCTAssertEqual((b.outbox[0]["fields"] as? [String: Any])?["other"] as? String, "Toast")
+        XCTAssertEqual(try Book(data: b.data()).prizes, [p])
+        p.title = "Toast"; p.other = nil
+        b.put(p)
+        XCTAssertTrue((b.outbox[0]["fields"] as? [String: Any])?["other"] is NSNull)
+        XCTAssertEqual(b.prizes.map(\.choices), [["Toast"]])
+    }
 }

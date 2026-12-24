@@ -126,6 +126,12 @@ func sheet(_ name: String) -> (Double, Double, [Recorder]) {
             ChestArt.draw(b.at(Pt(170 + Double(i) * 300, 150 + Double(j) * 290), scale: 85), z, open: k, 1.7)
         } }
         return (1240, 860, [r])
+    case "mystery":
+        for (i, z) in RewardSize.allCases.enumerated() { for (j, k) in [0.0, 1].enumerated() {
+            let c = b.at(Pt(170 + Double(i) * 300, 150 + Double(j) * 300), scale: 85)
+            ChestArt.draw(c, z, open: k, 1.7); ChestArt.mystery(c, open: k, 1.7 + Double(i))
+        } }
+        return (1240, 580, [r])
     // Everything aboard, large and then as small as it gets. `things-dark` is with the lights out.
     case "things", "things-dark":
         for (i, k) in Thing.all.enumerated() {
