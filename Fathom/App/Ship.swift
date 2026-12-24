@@ -41,6 +41,7 @@ final class Ship {
         captain = Captain(store: s)
         courier = Courier(store: s, account: account)
         captain.planAlerts = { [weak self] in self?.planAlerts() }
+        captain.send = { [weak self] in await self?.courier.sync() }
         s.changed = { [weak self] in
             self?.courier.kick()
             self?.planAlerts()

@@ -25,10 +25,13 @@ struct Dock: View {
 
     // MARK: Nothing going on
 
+    /// At mealtimes the lamp doesn't call you to work, though diving still works.
+    private var eating: Bool { if case .meal = store.focus { store.chosen == nil } else { false } }
+
     @ViewBuilder private var idle: some View {
         round("calendar", "Plan", on: ship.place == .plan) { ship.place = .plan }.glassEffectID("left", in: glass)
         if ship.place == .now {
-            wide(lit: true) { ship.dive() } label: {
+            wide(lit: !eating) { ship.dive() } label: {
                 HStack(spacing: 8) {
                     Text("Dive").font(.system(size: 21, weight: .bold)).fontWidth(.expanded)
                     Text("\(store.schedule.diveMinutes(startingAt: store.now)) min").font(.system(size: 15, weight: .medium)).opacity(0.62)

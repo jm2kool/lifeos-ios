@@ -64,7 +64,7 @@ final class LoopTests: XCTestCase {
         let block = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Quadratics' AND label CONTAINS 'put off'")).firstMatch
         if block.waitForExistence(timeout: 4) {
             let from = block.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
-            from.press(forDuration: 0.6, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 90)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            from.press(forDuration: 0.6, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 175)), withVelocity: .slow, thenHoldForDuration: 0.3)
             XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 4), "putting a block off can be undone")
             snap("12-pushed")
             app.buttons["Undo"].tap()

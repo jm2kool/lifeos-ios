@@ -26,6 +26,8 @@ final class Captain {
 
     @ObservationIgnored let store: Store
     @ObservationIgnored var planAlerts: (() -> Void)?
+    /// Sends what's waiting, so the widget hears about it even while the app is in the background.
+    @ObservationIgnored var send: (() async -> Void)?
     @ObservationIgnored private var ticking: Task<Void, Never>?
     @ObservationIgnored private var watch: Task<Void, Never>?
     @ObservationIgnored private var leftAt: Date?
@@ -150,6 +152,7 @@ final class Captain {
             guard !Task.isCancelled, !locked, app.isProtectedDataAvailable, app.applicationState == .background else { return }
             edit { $0.wander(since: since) }
             store.saveNow()
+            await send?()
         }
     }
 

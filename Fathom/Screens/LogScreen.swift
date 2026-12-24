@@ -18,25 +18,22 @@ struct LogScreen: View {
     }
 
     var body: some View {
-        ScrollViewReader { reader in
-            ScrollView {
-                VStack(spacing: 0) {
-                    Week().padding(.horizontal, 22).padding(.top, 14).padding(.bottom, 30)
-                    ForEach(rows) { r in
-                        switch r {
-                        case .zone(let z): zone(z)
-                        case .entry(let e): Button { Feel.tick(); card = e } label: { entry(e) }.buttonStyle(.plain)
-                        case .quiet(let q): quiet(q)
-                        }
+        ScrollView {
+            VStack(spacing: 0) {
+                Week().padding(.horizontal, 22).padding(.top, 14).padding(.bottom, 30)
+                ForEach(rows) { r in
+                    switch r {
+                    case .zone(let z): zone(z)
+                    case .entry(let e): Button { Feel.tick(); card = e } label: { entry(e) }.buttonStyle(.plain)
+                    case .quiet(let q): quiet(q)
                     }
-                    here.id("here")
-                    ahead
                 }
-                .padding(.bottom, 60)
+                here
+                ahead
             }
-            .scrollIndicators(.hidden)
-            .defaultScrollAnchor(.top)
+            .padding(.bottom, 60)
         }
+        .scrollIndicators(.hidden)
         .sheet(item: $card) { SightingCard(entry: $0) }
     }
 

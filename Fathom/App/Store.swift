@@ -28,7 +28,7 @@ final class Store {
         refresh()
     }
 
-    static var defaultFile: URL? {
+    nonisolated static var defaultFile: URL? {
         guard let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent("book.json")

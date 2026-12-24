@@ -40,7 +40,9 @@ struct BlockSheet: View {
         Menu {
             Button("No chapter") { block.chapterId = nil }
             ForEach(store.chapters(of: s)) { c in
-                Button { block.chapterId = c.id } label: { Label(name(c), systemImage: c.doneAt != nil ? "checkmark.circle" : c.id == block.chapterId ? "checkmark" : "") }
+                Button { block.chapterId = c.id } label: {
+                    if c.doneAt != nil { Label(name(c), systemImage: "checkmark.circle") } else { Text(name(c)) }
+                }
             }
         } label: {
             HStack {
