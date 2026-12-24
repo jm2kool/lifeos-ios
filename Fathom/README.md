@@ -16,6 +16,8 @@ Changes reach the open app within a second or two, or the next time it's opened.
 - Two to four blocks a day, 45 minutes each unless asked. Leave gaps.
 - Always take times from `free_slots`. It keeps clear of meals, the calendar and other blocks.
 - If a block slipped, don't quietly re-plan it. Its stray is waiting, and doing it late is the best-paid thing in the game.
+- `select part, dives, clean, clean_percent from fathom.focus_times;` is when in the day their dives go best. Where there's a choice of free slots, put the hardest
+  chapters in the best part. Under three dives in a part means nothing yet.
 - Look at `session_log` before planning a week, and plan what actually happens, not what should.
 - Never add to `sessions`, `prizes` or `air`: only real focus counts. If they'd like rewards sooner, that's fixed on purpose.
 
@@ -41,6 +43,9 @@ is sent. That means look now:
    each was, when it's due, how long it needs and its id. Give each a time on its due day or soon after with `plan_revision`, and
    answer with the days and times.
 
+A request that starts "I've made today lighter" is a light day: those blocks (`item_ids`) have already moved here. Before the calendar is copied
+again, move the ones with an `external_id` in Google Calendar to match, then answer. Don't move them back or fill the gaps.
+
 If something came from Google Calendar, change it there as well, or the next copy puts it back.
 
 ### Tables
@@ -49,10 +54,10 @@ If something came from Google Calendar, change it there as well, or the next cop
 |---|---|---|
 | `subjects` | Subjects and their colours | `name`, `color` (`#RRGGBB`) |
 | `chapters` | Chapters per subject | `subject_id`, `number`, `title`. The app fills in the rest when they say how hard it is: `effort` (`easy`, `medium`, `hard`), `revised_at`, `gap_days`, `revise_minutes` and `done_at`. A chapter is never finished: `done_at` is only when they first rated it, so don't set it or read it as completed |
-| `tests` | Tests; each is a wreck on the chart | `title`, `subject_id`, `held_at`, `chapter_ids`, `done_at` |
+| `tests` | Tests; each is a wreck on the chart | `title`, `subject_id`, `held_at`, `chapter_ids`, `done_at`, `minutes` (how long the paper is), `score`, `out_of`. Leave `debriefed_at` to the app: empty means it still asks how the test went |
 | `blocks` | Study blocks | `subject_id`, `chapter_ids` (all it covers; `chapter_id` follows as the first), `test_id`, `title` (optional), `start_at`, `end_at`, `status` (`planned`, `done`, `let_go`) |
 | `block_moves` | Every move of a block, by whom, and whether it counted. Read only | |
-| `sessions` | What was really focused on, written by the app. `planned_minutes` 0 means a dive with no limit. Read only | |
+| `sessions` | What was really focused on, written by the app. `planned_minutes` 0 means a dive with no limit. `test_id` means a past paper for that test, with `score` and `out_of` once it's marked. Read only | |
 | `calendar_events` | Your copy of Google Calendar, apart from study. Grey in the app, and can't be started | `external_id`, `title`, `start_at`, `end_at`, `all_day` |
 | `requests` | What they asked you for in the app. `wish` is `move_meal`, `move_study`, `decide` or `plan_revision`; `item_ids` are the blocks or events it's about, or the chapters for `plan_revision` | Use `answer()` |
 | `settings` | One row: timezone, meals (`meals` every day, `meal_days` for single days; use `set_meal()`), day range, `focus_minutes` (length of a new block), `dive_minutes` (the length they last chose, 0 is no limit) | |
@@ -63,7 +68,7 @@ If something came from Google Calendar, change it there as well, or the next cop
 
 Views to read: `agenda` (the plan, in words and local time; `chapter` is every chapter, with commas, or null if nobody has said), `session_log` (how each session went), `progress` (one line),
 `inbox` (requests waiting for you), `clashes` (what runs into a meal), `revisions` (rated chapters, how hard each is, and
-when to go over it again).
+when to go over it again; state `over` has no test left to go over it for), `scores` (tests and past papers), `focus_times` (when dives go best).
 
 Deleting a row only marks it (`deleted_at`), so the phone hears about it. Set `deleted_at` back to null to undo. A planned
 block over a meal is refused with an explanation, unless it has an `external_id`: what's in the calendar is let in and shown as a clash.
@@ -176,6 +181,28 @@ Plan → Chapters shows one subject or **All** of them, and **Hard**, **Medium**
 the day's blocks with their chapters, and the only list with **Complete**: another day's block can't be completed ahead or afterwards, only dived on. **Plan** there sends Claude the ones on show that have no time yet, with how hard each was, when
 it's due and how long it needs (`Revision.request`, `plan_revision` in `requests`).
 
+**Tests change when** (`Chapter.due`, and `fathom.due_day` in the database). A chapter never comes back on the day of a test it's in or, once the last of its tests is
+over, at all. A hard one always comes back three days before a test, unless it's been gone over by then. A chapter that's in no test keeps to the steps.
+
+**After a test** the app asks how it went, for a week: the score, and which chapters went badly. Those count as hard and come back in two days, tests or no tests.
+It asks once the paper's time is up (three hours, if nobody has said how long it is), or straight after **It's over**.
+
+## Past papers
+
+Open a test → **Past papers** → **Do one now** is one dive as long as the real paper. It doesn't come up for meals. The score can go in on landing or any time
+later, and they're listed under the test. `Screens/DebriefSheet.swift` has all of it.
+
+## A light day
+
+With three or more blocks left today, Plan → Today offers one. It keeps two: the nearest test first, then the hardest chapters, then what's been put off most.
+The rest go to the quietest of the next seven days, near the same time and before their test. It never counts as putting off. One with nowhere to go stays.
+When signed in it also leaves Claude a request to move them in Google Calendar. `Core/LightDay.swift` has the rules.
+
+## When dives go best
+
+The logbook compares morning (5 to 12), afternoon (to 17), evening (to 21) and late dives over 60 days: how many were clean, with no wandering off and at least 90% of the
+planned time. It names a best one only with three dives in at least two parts and a lead of 15 points (`Core/Rhythm.swift`, `fathom.focus_times`).
+
 ## Rewards
 
 Every two hours of focus, all dives together, brings up a chest: a nice one, a great one every 8 hours, an intense one every
@@ -204,10 +231,10 @@ The screen stays on while a dive's clock is running (`RootView`), and can sleep 
 ## The widget
 
 `Widget/fathom-widget.js` is for Scriptable, in small, medium, large, iOS 27's full page extra large, and Lock Screen
-sizes. In the app: Settings → Set up the widget. It has a key of its own that can only read what the widget draws
+sizes. It shows what's due to be gone over again as the last line of the day, or as the main thing when nothing is planned. In the app: Settings → Set up the widget. It has a key of its own that can only read what the widget draws
 (`public.fathom_widget`); making a new one switches the old one off.
 
-`node Widget/preview/render.js <folder>` draws every size in eight situations without a phone, and reports text that doesn't
+`node Widget/preview/render.js <folder>` draws every size in nine situations without a phone, and reports text that doesn't
 fit. `Widget/preview/art.sh` redraws the pictures in `Widget/art` from the app's own art code.
 
 ## The first screen
@@ -222,7 +249,7 @@ fit. `Widget/preview/art.sh` redraws the pictures in `Widget/art` from the app's
 
 ## Links
 
-`fathom://now`, `fathom://dive`, `fathom://dive?block=<id>&minutes=<n>` (both optional, 0 minutes is no limit), `fathom://plan`, `fathom://log`.
+`fathom://now`, `fathom://dive`, `fathom://dive?block=<id>&minutes=<n>` (both optional, 0 minutes is no limit), `fathom://dive?chapter=<id>` (goes over a rated chapter again), `fathom://plan`, `fathom://log`.
 Inside LiveContainer, pass them in its launch URL as `open-url=<base64>`; that's how the widget does it.
 
 ## Waking Claude
