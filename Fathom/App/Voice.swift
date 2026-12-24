@@ -40,6 +40,8 @@ enum Voice {
 
     static func name(_ e: Effort) -> String { switch e { case .easy: "Easy"; case .medium: "Medium"; case .hard: "Hard" } }
 
+    static func none(_ e: Effort, in subject: String?) -> String { "Nothing \(name(e).lowercased())\(subject.map { " in \($0)" } ?? "") yet." }
+
     static func beenAWhile(_ c: Chapter, at now: Date) -> String {
         c.daysSince(at: now, .current) < 1 ? "\(c.name), once more" : "\(howLongAgo(c, at: now)) since \(c.name)"
     }

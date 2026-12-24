@@ -104,6 +104,12 @@ select pg_temp.ok('what is due, hardest first', string_agg(chapter || ' ' || min
 select pg_temp.ok('the rest are waiting', string_agg(chapter, ', ') = 'Spectrum') from fathom.revisions where state = 'waiting';
 select pg_temp.ok('a revision goes into the plan at its own length', fathom.plan_revision('20000000-0000-0000-0000-000000000011', (:'ds' || 'T17:00+05:30')::timestamptz) like 'Force is planned for %17:00–17:40.');
 select pg_temp.ok('and says so', planned is not null) from fathom.revisions where chapter = 'Force';
+select pg_temp.sync(:A, :rev, '[{"table":"requests","id":"50000000-0000-0000-0000-000000000002","fields":{"message":"Please plan when I go over these again.","wish":"plan_revision","item_ids":["20000000-0000-0000-0000-000000000011","20000000-0000-0000-0000-000000000014"]}},
+  {"table":"requests","id":"50000000-0000-0000-0000-000000000003","fields":{"message":"?","wish":"something_else"}}]') as r \gset
+select pg_temp.ok('asking for a revision plan arrives, and only a wish it knows', jsonb_array_length(:'r'::jsonb->'rejected') = 1 and (select count(*) = 1 from fathom.inbox));
+select pg_temp.ok('with how hard, when, and what is planned already', message like E'Please plan when I go over these again.\n%Force (Physics), hard, due %, 40 min, already planned for %Spectrum (Physics), easy, due %, 15 min, chapter_id 20000000-0000-0000-0000-000000000014%')
+from fathom.inbox where wish = 'plan_revision';
+select fathom.answer('50000000-0000-0000-0000-000000000002', 'Spectrum is on Friday at 17:00.') \g /dev/null
 select pg_temp.fails('not twice', $$select fathom.plan_revision('20000000-0000-0000-0000-000000000011', now() + interval '5 days')$$, 'already planned');
 select pg_temp.fails('not before it is due', $$select fathom.plan_revision('20000000-0000-0000-0000-000000000014', now() + interval '1 day')$$, 'due until');
 select pg_temp.fails('not on top of something', format($$select fathom.plan_revision('20000000-0000-0000-0000-000000000012', %L)$$, :'ds' || 'T17:30+05:30'), 'overlaps');

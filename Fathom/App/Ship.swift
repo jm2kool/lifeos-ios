@@ -27,10 +27,11 @@ final class Ship {
     /// The dock's side buttons: there, and back again.
     func toggle(_ p: Place) { place = place == p ? .now : p }
     var showsSettings = false
-    /// The sheet for asking Claude something, about a clash or anything else.
+    /// The sheet for asking Claude something: about a clash, for a plan to go over chapters again, or anything else.
     struct Asking: Identifiable {
         let id = UUID()
         var clash: Clash?
+        var revise: [Chapter] = []
     }
     var asking: Asking?
     var showsRewards = false

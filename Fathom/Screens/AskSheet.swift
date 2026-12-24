@@ -6,6 +6,8 @@ struct AskSheet: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     var clash: Clash?
+    /// Finished chapters to make a plan for.
+    var revise: [Chapter] = []
     @State private var wish = Ask.Wish.decide
     @State private var note = ""
 
@@ -13,20 +15,21 @@ struct AskSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(clash?.headline ?? "Ask Claude").font(.story(28, .medium)).foregroundStyle(Color.foam)
+                    Text(clash?.headline ?? (revise.isEmpty ? "Ask Claude" : "Plan my revision")).font(.story(28, .medium)).foregroundStyle(Color.foam)
                     if let clash { times(clash) } else {
-                        Text("Move lunch, shift tomorrow's study, add a test. Say it however you like.").font(.subheadline).foregroundStyle(Color.haze)
+                        Text(revise.isEmpty ? "Move lunch, shift tomorrow's study, add a test. Say it however you like." : "Claude gets how hard each one was, when it's time again and how long it needs, then finds the times.").font(.subheadline).foregroundStyle(Color.haze)
                     }
                 }
                 if let clash { wishes(clash) }
-                TextField(clash == nil ? "What should change?" : "Anything else? You don't have to", text: $note, axis: .vertical)
-                    .lineLimit(clash == nil ? 3...8 : 1...5).foregroundStyle(Color.foam)
+                TextField(free ? "What should change?" : "Anything else? You don't have to", text: $note, axis: .vertical)
+                    .lineLimit(free ? 3...8 : 1...5).foregroundStyle(Color.foam)
                     .padding(16).key(in: RoundedRectangle(cornerRadius: 18))
                     .accessibilityIdentifier("note")
                 if !ship.account.signedIn {
                     Label("Sign in from Settings first, or this can't reach Claude.", systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(Color.coral)
                 }
-                if clash == nil { history }
+                if !revise.isEmpty { chapters }
+                if free { history }
             }
             .padding(.horizontal, 22).padding(.top, 34).padding(.bottom, 24)
         }
@@ -35,11 +38,11 @@ struct AskSheet: View {
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 2) {
                 SheetButton(title: "Send to Claude") {
-                    if let id = store.ask(wish, about: clash, note: note) { ship.wake(for: id) }
+                    if let id = revise.isEmpty ? store.ask(wish, about: clash, note: note) : store.askForPlan(revise, note: note) { ship.wake(for: id) }
                     Feel.ping()
                     dismiss()
                 }
-                .disabled(clash == nil && note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(free && note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 if let clash {
                     Button {
                         store.settle(clash.id)
@@ -56,6 +59,25 @@ struct AskSheet: View {
         .presentationDetents([.fraction(0.6), .large]).presentationDragIndicator(.visible)
         .scrollDismissesKeyboard(.interactively)
         .onAppear { for a in store.news { store.settle(a.id.uuidString) } }
+    }
+
+    /// Nothing to go on but what you write.
+    private var free: Bool { clash == nil && revise.isEmpty }
+
+    private var chapters: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            ForEach(revise) { c in
+                let left = c.daysLeft(at: store.now, .current) ?? 0
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Circle().fill(store.color(c.subjectId)).frame(width: 7, height: 7)
+                    Text(c.name).foregroundStyle(Color.foam).lineLimit(2)
+                    Spacer(minLength: 8)
+                    Text("\(Voice.name(c.felt ?? .medium)) · \(left > 0 ? Words.again(left) : "due now")").foregroundStyle(left > 0 ? Color.haze : .lamp).fixedSize()
+                }
+                .font(.subheadline)
+                .accessibilityElement(children: .combine)
+            }
+        }
     }
 
     private func times(_ c: Clash) -> some View {
@@ -107,7 +129,7 @@ struct AskSheet: View {
                                 .buttonStyle(.plain)
                             }
                         }
-                        Text(a.message).font(.subheadline).foregroundStyle(Color.haze)
+                        Text(a.message).font(.subheadline).foregroundStyle(Color.haze).lineLimit(a.wish == .planRevision ? 5 : nil)
                         if a.status != .open {
                             Label(a.reply?.nonEmpty ?? (a.status == .done ? "Done." : "Couldn't do that one."), systemImage: a.status == .done ? "checkmark" : "xmark").font(.subheadline.weight(.medium)).foregroundStyle(Color.foam)
                         }
@@ -148,6 +170,19 @@ struct Notices: View {
     }
 
     private func line(_ symbol: String, _ color: Color, _ text: String, _ button: String, id: String = "notice", _ act: @escaping () -> Void) -> some View {
+        NoticeLine(symbol: symbol, color: color, text: text, button: button, id: id, act: act)
+    }
+}
+
+struct NoticeLine: View {
+    var symbol: String
+    var color: Color
+    var text: String
+    var button: String
+    var id: String
+    var act: () -> Void
+
+    var body: some View {
         Button { Feel.tick(); act() } label: {
             HStack(spacing: 11) {
                 Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(color)
