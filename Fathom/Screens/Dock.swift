@@ -26,7 +26,7 @@ struct Dock: View {
     // MARK: Nothing going on
 
     /// At mealtimes the lamp doesn't call you to work, though diving still works.
-    private var eating: Bool { if case .meal = store.focus { store.chosen == nil } else { false } }
+    private var eating: Bool { if case .meal = store.focus { store.chosen == nil && store.again == nil } else { false } }
 
     @ViewBuilder private var idle: some View {
         round("calendar", "Plan", on: ship.place == .plan) { ship.toggle(.plan) }.glassEffectID("left", in: glass)
@@ -40,7 +40,7 @@ struct Dock: View {
             }
             .glassEffectID("main", in: glass)
             .accessibilityLabel("Dive")
-            .accessibilityHint(store.target.map { "Starts \(store.title($0))" } ?? "Starts a focus session")
+            .accessibilityHint((store.target.map(store.title) ?? store.chapter(store.again)?.name).map { "Starts \($0)" } ?? "Starts a focus session")
             .accessibilityIdentifier("dive")
         } else {
             wide(lit: false) { ship.place = .now } label: {
@@ -65,7 +65,7 @@ struct Dock: View {
     }
 
     @ViewBuilder private var landed: some View {
-        if captain.dive?.blockId != nil {
+        if captain.dive?.blockId != nil || captain.dive?.chapterId != nil {
             wide(lit: false) { captain.finish(.more) } label: { Text("Another go").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.foam) }
                 .glassEffectID("left", in: glass)
             wide(lit: true) { captain.finish(.done) } label: { Text("Finished it").font(.system(size: 17, weight: .bold)) }

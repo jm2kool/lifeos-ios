@@ -71,6 +71,22 @@ func sheet(_ name: String) -> (Double, Double, [Recorder]) {
         if name == "point" { w.settle() }
         w.draw(b)
         return (w.size.x, w.size.y, [r])
+    case "tide":
+        for (i, l) in Tide.stops.enumerated() {
+            let t = Tide()
+            t.level = l
+            t.settle()
+            t.draw(b.at(Pt(Double(i) * 410, 0)))
+        }
+        return (1213, 852, [r])
+    case "tide-moving":
+        for i in 0..<3 {
+            let t = Tide()
+            t.level = 0.2; t.settle(); t.level = 0.95; t.held = true
+            for _ in 0..<(4 + i * 7) { t.step(1 / 60) }
+            t.draw(b.at(Pt(Double(i) * 410, 0)))
+        }
+        return (1213, 852, [r])
     // The widget's pictures, each on clear: the sub at 60 points a radius, and one per species.
     case "sub-art": SubArt.draw(b.at(Pt(220, 180), scale: 60), 1.3); return (440, 600, [r])
     case "sub-dim-art": SubArt.draw(b.at(Pt(220, 180), scale: 60), 1.3, .init(lamp: 0.25)); return (440, 600, [r])

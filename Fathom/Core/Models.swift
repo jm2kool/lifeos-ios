@@ -28,6 +28,12 @@ struct Chapter: SyncRow {
     var title = ""
     var sort = 0
     var doneAt: Date?
+    /// How hard it was the last time, and when that was. See `Revision`.
+    var effort: Effort?
+    var revisedAt: Date?
+    /// Days from then until it's time to go over it again, and how long to give it.
+    var gapDays: Int?
+    var reviseMinutes: Int?
     var deletedAt: Date?
 }
 

@@ -10,7 +10,7 @@ struct RootView: View {
     var body: some View {
         @Bindable var ship = ship
         ZStack {
-            OceanView(world: ship.world, paused: phase == .background)
+            OceanView(world: ship.world, paused: phase == .background || ship.rating != nil)
             Group {
                 switch captain.dive?.phase {
                 case .down, .paused, .adrift: DiveScreen()
@@ -32,11 +32,13 @@ struct RootView: View {
         .animation(.smooth(duration: 0.6), value: captain.dive?.phase)
         .sheet(isPresented: $ship.showsSettings) { SettingsScreen() }
         .sheet(item: $ship.asking) { AskSheet(clash: $0.clash) }
+        .fullScreenCover(item: $ship.rating) { DepthScreen(rating: $0) }
         .onChange(of: captain.landing) { _, l in if let l { ship.landed(l) } }
         .onChange(of: captain.dive?.phase) { ship.updateSea() }
         .onChange(of: ship.place) { ship.updateSea() }
         .onChange(of: store.sea) { ship.updateSea() }
         .onChange(of: store.chosen) { ship.updateSea() }
+        .onChange(of: store.again) { ship.updateSea() }
         .task {
             // Blocks start, slip and swim off by themselves, so look at the clock now and then.
             while !Task.isCancelled {

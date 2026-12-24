@@ -94,6 +94,30 @@ select pg_temp.ok('and the phone hears the answer', exists (select 1 from jsonb_
 select pg_temp.fails('a signed-in app cannot call the assistant''s functions', $q$do $x$ begin set local role authenticated; perform fathom.set_meal('Lunch', '12:00', '13:00'); end $x$$q$, 'permission denied');
 reset role;
 
+-- going over finished chapters again
+insert into fathom.chapters (id, subject_id, number, title, done_at, effort, revised_at, gap_days, revise_minutes) values
+  ('20000000-0000-0000-0000-000000000011', '10000000-0000-0000-0000-000000000001', 1, 'Force', now() - interval '9 days', 'hard', now() - interval '3 days', 2, 40),
+  ('20000000-0000-0000-0000-000000000012', '10000000-0000-0000-0000-000000000001', 2, 'Machines', now() - interval '5 days', 'medium', now() - interval '5 days', 4, 25),
+  ('20000000-0000-0000-0000-000000000013', '10000000-0000-0000-0000-000000000001', 3, 'Lenses', now() - interval '6 days', null, null, null, null),
+  ('20000000-0000-0000-0000-000000000014', '10000000-0000-0000-0000-000000000001', 5, 'Spectrum', now(), 'easy', now(), 7, 15);
+select pg_temp.ok('what is due, hardest first', string_agg(chapter || ' ' || minutes, ', ') = 'Force 40, Lenses 25, Machines 25') from (select * from fathom.revisions where state = 'due') r;
+select pg_temp.ok('the rest are waiting', string_agg(chapter, ', ') = 'Spectrum') from fathom.revisions where state = 'waiting';
+select pg_temp.ok('a revision goes into the plan at its own length', fathom.plan_revision('20000000-0000-0000-0000-000000000011', (:'ds' || 'T17:00+05:30')::timestamptz) like 'Force is planned for %17:00–17:40.');
+select pg_temp.ok('and says so', planned is not null) from fathom.revisions where chapter = 'Force';
+select pg_temp.fails('not twice', $$select fathom.plan_revision('20000000-0000-0000-0000-000000000011', now() + interval '5 days')$$, 'already planned');
+select pg_temp.fails('not before it is due', $$select fathom.plan_revision('20000000-0000-0000-0000-000000000014', now() + interval '1 day')$$, 'due until');
+select pg_temp.fails('not on top of something', format($$select fathom.plan_revision('20000000-0000-0000-0000-000000000012', %L)$$, :'ds' || 'T17:30+05:30'), 'overlaps');
+select pg_temp.fails('not over a meal', format($$select fathom.plan_revision('20000000-0000-0000-0000-000000000012', %L)$$, :'ds' || 'T08:30+05:30'), 'Breakfast');
+select fathom.plan_revision('20000000-0000-0000-0000-000000000012', (:'ds' || 'T18:00+05:30')::timestamptz) \g /dev/null
+select pg_temp.fails('and not a third in a day', format($$select fathom.plan_revision('20000000-0000-0000-0000-000000000013', %L)$$, :'ds' || 'T19:00+05:30'), 'two is plenty');
+select pg_temp.sync(:A, :rev, '[{"table":"chapters","id":"20000000-0000-0000-0000-000000000001","fields":{"done_at":"2030-01-07T12:00:00Z","effort":"hard","revised_at":"2030-01-07T12:00:00Z","gap_days":2,"revise_minutes":40}},
+  {"table":"chapters","id":"20000000-0000-0000-0000-000000000014","fields":{"done_at":null,"effort":null,"revised_at":null,"gap_days":null,"revise_minutes":null}},
+  {"table":"chapters","id":"20000000-0000-0000-0000-000000000013","fields":{"effort":"impossible"}}]') as r \gset
+select pg_temp.ok('the phone says how hard it was, and takes it back', jsonb_array_length(:'r'::jsonb->'rejected') = 1 and exists (select 1 from jsonb_array_elements(:'r'::jsonb->'rows'->'chapters') c where c->>'effort' = 'hard' and (c->>'gap_days')::int = 2 and c->>'title' = 'Refraction'));
+select pg_temp.ok('and that one stops coming back', not exists (select 1 from fathom.revisions where chapter = 'Spectrum'));
+select pg_temp.fails('a signed-in app cannot plan revisions in SQL', $q$do $x$ begin set local role authenticated; perform fathom.plan_revision('20000000-0000-0000-0000-000000000013', now()); end $x$$q$, 'permission denied');
+reset role;
+
 -- the widget
 create function pg_temp.new_key(who text) returns text language plpgsql as $$
 declare r text;

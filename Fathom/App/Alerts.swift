@@ -4,7 +4,7 @@ import UserNotifications
 @MainActor
 enum Alerts {
     private static var center: UNUserNotificationCenter { .current() }
-    static let diveNow = "dive", dipNow = "dip", letClaude = "claude", itsFine = "fine"
+    static let diveNow = "dive", dipNow = "dip", letClaude = "claude", itsFine = "fine", notToday = "later"
 
     static var wanted: Bool {
         get { !UserDefaults.standard.bool(forKey: "alertsOff") }
@@ -21,6 +21,10 @@ enum Alerts {
             UNNotificationCategory(identifier: "clash", actions: [
                 UNNotificationAction(identifier: letClaude, title: "Let Claude sort it"),
                 UNNotificationAction(identifier: itsFine, title: "It's fine"),
+            ], intentIdentifiers: []),
+            UNNotificationCategory(identifier: "again", actions: [
+                UNNotificationAction(identifier: diveNow, title: "Dive", options: [.foreground]),
+                UNNotificationAction(identifier: notToday, title: "Not today"),
             ], intentIdentifiers: []),
         ])
     }
@@ -69,6 +73,19 @@ enum Alerts {
         }
     }
 
+    /// Finished chapters that are due: once a day at most. Not during a dive; landing plans them afresh.
+    static func again(_ list: [Revision.Reminder], diving: Bool, now: Date) {
+        Task {
+            center.removePendingNotificationRequests(withIdentifiers: (0..<7).map { "again-\($0)" })
+            guard wanted else { return }
+            for (i, r) in list.prefix(7).enumerated() where !(diving && Calendar.current.isDate(r.at, inSameDayAs: now)) {
+                guard let c = r.chapters.first else { continue }
+                let more = r.chapters.count - 1
+                add("again-\(i)", Voice.beenAWhile(c, at: r.at), "Want to go over it again? \(Voice.howLong(c))\(more > 0 ? " \(more) more after that, if you like." : "")", at: r.at, now: now, chapter: c)
+            }
+        }
+    }
+
     static func dive(_ d: Dive?, now: Date, meal: MealSpan?, next: String?) {
         center.removePendingNotificationRequests(withIdentifiers: ["dive-end", "dive-meal", "dive-drift", "dive-drift-2", "dive-rest"])
         guard wanted, let d else { return }
@@ -87,7 +104,7 @@ enum Alerts {
         }
     }
 
-    private static func add(_ id: String, _ title: String, _ body: String, at date: Date, now: Date, block: Block? = nil, clash: Clash? = nil) {
+    private static func add(_ id: String, _ title: String, _ body: String, at date: Date, now: Date, block: Block? = nil, clash: Clash? = nil, chapter: Chapter? = nil) {
         let wait = date.timeIntervalSince(now)
         guard wait > -1 else { return }
         let c = UNMutableNotificationContent()
@@ -101,6 +118,10 @@ enum Alerts {
         if let clash {
             c.categoryIdentifier = "clash"
             c.userInfo = ["clash": clash.id]
+        }
+        if let chapter {
+            c.categoryIdentifier = "again"
+            c.userInfo = ["chapter": chapter.id.uuidString]
         }
         center.add(UNNotificationRequest(identifier: id, content: c, trigger: wait < 1 ? nil : UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false)))
     }

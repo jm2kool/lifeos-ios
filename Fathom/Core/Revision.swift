@@ -1,0 +1,105 @@
+import Foundation
+
+/// How hard a chapter was: how deep the water felt.
+enum Effort: String, Codable, Sendable, CaseIterable { case easy, medium, hard }
+
+/// Going back over finished chapters. The gap grows each time it goes well and shrinks when it was hard, and the
+/// harder it was, the longer the next one gets. `fathom.revisions` in the database reads the same columns.
+enum Revision {
+    /// Days from one time to the next. Medium moves one step along, easy two, and hard goes one back.
+    static let gaps = [2, 4, 7, 12, 20, 35, 60]
+    /// Reminders come from this time of day on.
+    static let bringUpFrom = "16:00"
+    /// How many days running a chapter is brought up before it goes quiet. It stays in the app.
+    static let bringUpDays = 3
+
+    static func gap(after last: Int?, _ e: Effort) -> Int {
+        let at = last.flatMap { l in gaps.lastIndex { $0 <= l } } ?? 0
+        let step = switch e { case .easy: 2; case .medium: 1; case .hard: -1 }
+        return gaps[max(0, min(gaps.count - 1, at + step))]
+    }
+
+    static func minutes(_ e: Effort) -> Int { switch e { case .easy: 15; case .medium: 25; case .hard: 40 } }
+
+    /// What it's time to go back over: the hardest first, then whatever has waited longest. A chapter that already has
+    /// a block isn't here, because the plan is looking after it.
+    static func due(_ chapters: [Chapter], blocks: [Block], now: Date, calendar: Calendar) -> [Chapter] {
+        let planned = Set(blocks.filter { $0.deletedAt == nil && $0.status == .planned && !Strays.swamOff($0, at: now) }.compactMap(\.chapterId))
+        return chapters
+            .compactMap { c in c.due(calendar).map { (c, $0) } }
+            .filter { $0.1 <= now && !planned.contains($0.0.id) }
+            .sorted { a, b in (a.0.minutes, b.1, a.0.id.uuidString) > (b.0.minutes, a.1, b.0.id.uuidString) }
+            .map(\.0)
+    }
+
+    struct Reminder: Equatable, Sendable {
+        var at: Date
+        var chapters: [Chapter]
+    }
+
+    /// When to bring them up over the next week: once a day at most, and only at a time that's free.
+    static func reminders(_ chapters: [Chapter], blocks: [Block], schedule: DaySchedule, busy: [Span], now: Date) -> [Reminder] {
+        let cal = schedule.calendar, today = cal.startOfDay(for: now)
+        return (0..<7).compactMap { i in
+            guard let day = cal.date(byAdding: .day, value: i, to: today) else { return nil }
+            let up = due(chapters, blocks: blocks, now: max(now, day), calendar: cal).filter { c in
+                c.due(cal).flatMap { cal.dateComponents([.day], from: $0, to: day).day }.map { $0 < bringUpDays } ?? false
+            }
+            guard let first = up.first else { return nil }
+            let free = schedule.free(on: day, length: Double(first.minutes * 60), busy: busy, from: schedule.time(bringUpFrom, on: day))
+            return free.first.flatMap { $0.start > now ? Reminder(at: $0.start, chapters: up) : nil }
+        }
+    }
+}
+
+extension Chapter {
+    /// One ticked off somewhere that didn't ask how hard it was counts as medium.
+    var gap: Int { gapDays ?? Revision.gap(after: nil, .medium) }
+    var minutes: Int { reviseMinutes ?? Revision.minutes(effort ?? .medium) }
+    var lastOver: Date? { doneAt == nil ? nil : revisedAt ?? doneAt }
+    var name: String { title.isEmpty ? "Chapter \(number ?? 0)" : title }
+
+    /// The day to go over it again, from its first minute.
+    func due(_ cal: Calendar) -> Date? {
+        guard deletedAt == nil, let last = lastOver else { return nil }
+        return cal.date(byAdding: .day, value: gap, to: cal.startOfDay(for: last))
+    }
+
+    /// Days until then. 0 is today, and less than that is overdue.
+    func daysLeft(at now: Date, _ cal: Calendar) -> Int? {
+        due(cal).flatMap { cal.dateComponents([.day], from: cal.startOfDay(for: now), to: $0).day }
+    }
+
+    func daysSince(at now: Date, _ cal: Calendar) -> Int {
+        lastOver.flatMap { cal.dateComponents([.day], from: cal.startOfDay(for: $0), to: cal.startOfDay(for: now)).day } ?? 0
+    }
+
+    /// Finished, or gone over once more. The time to the next one starts here.
+    func goneOver(_ e: Effort, at now: Date) -> Chapter {
+        var c = self
+        c.gapDays = Revision.gap(after: doneAt == nil ? nil : gap, e)
+        c.reviseMinutes = Revision.minutes(e)
+        c.effort = e
+        c.doneAt = doneAt ?? now
+        c.revisedAt = now
+        return c
+    }
+
+    /// Asks again tomorrow. Nothing's lost, and it's not putting anything off.
+    func notToday(at now: Date, _ cal: Calendar) -> Chapter {
+        var c = self
+        c.gapDays = daysSince(at: now, cal) + 1
+        return c
+    }
+
+    /// Not finished after all, so there's nothing to go back over.
+    func notDone() -> Chapter {
+        var c = self
+        c.doneAt = nil
+        c.effort = nil
+        c.revisedAt = nil
+        c.gapDays = nil
+        c.reviseMinutes = nil
+        return c
+    }
+}

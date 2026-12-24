@@ -112,7 +112,7 @@ struct AskSheet: View {
     }
 }
 
-/// One line when a meal is being run into, or when Claude has written back.
+/// One line when a meal is being run into, when Claude has written back, or when a finished chapter is due again.
 struct Notices: View {
     @Environment(Ship.self) private var ship
     @Environment(Store.self) private var store
@@ -125,21 +125,26 @@ struct Notices: View {
                 line("checkmark.bubble", .lamp, a.reply?.nonEmpty ?? (a.status == .done ? "Claude's done it." : "Claude couldn't do that one."), "OK") { store.settle(a.id.uuidString) }
             } else if let c = open.first {
                 line("fork.knife", .coral, open.count > 1 ? "\(c.headline), and \(open.count - 1) more" : c.headline, "Sort it") { ship.asking = .init(clash: c) }
+            } else if day == nil, store.again == nil, !eating, let c = store.due.first {
+                line("arrow.counterclockwise", store.color(c.subjectId), "\(Voice.beenAWhile(c, at: store.now)). Go over it again?", "Let's", id: "again") { ship.goOver(c) }
             }
         }
         .animation(.snappy, value: store.news.count + open.count)
+        .animation(.snappy, value: store.due.first?.id)
     }
+
+    private var eating: Bool { if case .meal = store.focus { true } else { false } }
 
     private var open: [Clash] {
         if let day { return store.openClashes(on: day) }
         return store.openClashes(on: store.now) + store.openClashes(on: store.now.addingTimeInterval(86_400))
     }
 
-    private func line(_ symbol: String, _ color: Color, _ text: String, _ button: String, _ act: @escaping () -> Void) -> some View {
+    private func line(_ symbol: String, _ color: Color, _ text: String, _ button: String, id: String = "notice", _ act: @escaping () -> Void) -> some View {
         Button { Feel.tick(); act() } label: {
             HStack(spacing: 11) {
                 Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(color)
-                Text(text).font(.subheadline).foregroundStyle(Color.foam).lineLimit(2).multilineTextAlignment(.leading)
+                Text(text).font(.subheadline).foregroundStyle(Color.foam).lineLimit(3).multilineTextAlignment(.leading)
                 Spacer(minLength: 4)
                 Text(button).font(.subheadline.weight(.semibold)).foregroundStyle(Color.lamp)
             }
@@ -147,6 +152,6 @@ struct Notices: View {
         }
         .buttonStyle(.plain).glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 20))
         .transition(.scale(scale: 0.95).combined(with: .opacity))
-        .accessibilityIdentifier("notice")
+        .accessibilityIdentifier(id)
     }
 }

@@ -53,6 +53,8 @@ enum Words {
         return m % 60 == 0 ? "\(m / 60) h" : "\(m / 60) h \(m % 60) min"
     }
 
+    static func again(_ days: Int) -> String { days <= 0 ? "today" : days == 1 ? "tomorrow" : "in \(days) days" }
+
     static func away(_ s: TimeInterval) -> String { s < 90 ? "a minute" : "\(Int((s / 60).rounded())) minutes" }
 
     /// A countdown rounds up, a stopwatch rounds down, so neither skips a second.

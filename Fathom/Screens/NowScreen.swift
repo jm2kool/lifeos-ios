@@ -72,8 +72,30 @@ private struct Briefing: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentTransition(.opacity)
         .animation(.smooth, value: l.title)
-        if store.target == nil, !store.subjects.isEmpty { SubjectPicker().padding(.top, 14) }
-        LengthDial().padding(.top, 16)
+        if store.target == nil, store.again == nil, !store.subjects.isEmpty { SubjectPicker().padding(.top, 14) }
+        if store.goingOver != nil {
+            let m = store.diveMinutes
+            // As long as it needs, so there's nothing to dial.
+            VStack(alignment: .leading, spacing: 11) {
+                Text("\(Words.minutes(m)), then a \(Rules.breakMinutes(seconds: m * 60)) min break.").font(.footnote).foregroundStyle(Color.haze)
+                if let c = store.chapter(store.again) {
+                    HStack(spacing: 8) {
+                        if (c.daysLeft(at: store.now, .current) ?? 1) <= 0 { chip("Not today") { ship.notToday(c) } }
+                        chip("Something else") { withAnimation(.snappy) { store.again = nil } }
+                    }
+                }
+            }
+            .padding(.top, 14)
+        } else {
+            LengthDial().padding(.top, 16)
+        }
+    }
+
+    private func chip(_ name: String, _ act: @escaping () -> Void) -> some View {
+        Button { Feel.tick(); act() } label: {
+            Text(name).font(.subheadline.weight(.medium)).foregroundStyle(Color.foam).padding(.horizontal, 15).frame(height: 44).contentShape(Capsule())
+        }
+        .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule())
     }
 
     private var lines: Lines {
@@ -82,6 +104,9 @@ private struct Briefing: View {
             let subject = store.color(b.subjectId)
             if let s = store.sea.strays.first(where: { $0.id == id }) { return Lines(label: s.name, title: store.title(b), detail: "\(Voice.stray(s)) Do it and you drop \(s.lift + Rules.plunge(pushes: s.stage)) m.", color: subject) }
             return Lines(label: when(b), title: store.title(b), detail: context(b), color: subject)
+        }
+        if let c = store.chapter(store.again) {
+            return Lines(label: "Once more", title: c.name, detail: "\(Voice.beenAWhile(c, at: store.now)). \(Voice.howLong(c))", color: store.color(c.subjectId))
         }
         switch store.focus {
         case .current(let b): return Lines(label: "Now · until \(Words.time(b.endAt))", title: store.title(b), detail: context(b), color: store.color(b.subjectId))
@@ -97,7 +122,7 @@ private struct Briefing: View {
     private var today: String? { store.sea.minutesToday > 0 ? "\(Words.minutes(store.sea.minutesToday)) down today." : nil }
 
     private var next: String? {
-        guard !ship.pointing, let b = Now.after(store.focus, blocks: store.blocks, now: store.now, calendar: .current), b.id != store.chosen else { return nil }
+        guard !ship.pointing, let b = Now.after(store.again == nil ? store.focus : .open, blocks: store.blocks, now: store.now, calendar: .current), b.id != store.chosen else { return nil }
         return "Then \(store.title(b)) at \(Words.time(b.startAt))"
     }
 
@@ -111,6 +136,7 @@ private struct Briefing: View {
         if let s = store.subject(b.subjectId), s.name != store.title(b) { bits.append(s.name) }
         if let n = store.chapter(b.chapterId)?.number, store.chapter(b.chapterId)?.title == store.title(b) { bits.append("Chapter \(n)") }
         if let t = store.exams.first(where: { $0.id == b.testId }) { bits.append("for \(t.title)") }
+        if store.revision(b) != nil { bits.append("going over it again") }
         if b.pushCount > 0 { bits.append(Words.pushes(b.pushCount)) }
         return bits.isEmpty ? nil : bits.joined(separator: " · ")
     }

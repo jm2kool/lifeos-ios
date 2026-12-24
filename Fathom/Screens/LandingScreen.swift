@@ -35,7 +35,7 @@ struct LandingScreen: View {
                     if let id = l.stray { Text("\(Strays.name(for: id)) has let go. It's just pleased to see you now.").font(.footnote).foregroundStyle(Color.haze).multilineTextAlignment(.center).padding(.top, 6) }
                 }
                 .opacity(step > 1 ? 1 : 0).offset(y: step > 1 || calm ? 0 : 14)
-                if captain.dive?.blockId != nil { Text(l.session.title).label(.deep).padding(.top, 20).opacity(step > 1 ? 1 : 0) }
+                if captain.dive?.blockId != nil || captain.dive?.chapterId != nil { Text(l.session.title).label(.deep).padding(.top, 20).opacity(step > 1 ? 1 : 0) }
             }
             .padding(.horizontal, 30).padding(.top, 14).padding(.bottom, 20)
             .shadow(color: .black.opacity(0.7), radius: 10)
@@ -53,6 +53,7 @@ struct LandingScreen: View {
 
 /// Ten minutes of nothing.
 struct BreakScreen: View {
+    @Environment(Ship.self) private var ship
     @Environment(Store.self) private var store
     @Environment(Captain.self) private var captain
 
@@ -68,16 +69,14 @@ struct BreakScreen: View {
                     Text("Then \(store.title(b)) at \(Words.time(b.startAt))").font(.subheadline).foregroundStyle(Color.haze).padding(.top, 4)
                 }
                 if let c = finishedChapter {
-                    Button {
-                        var x = c
-                        x.doneAt = x.doneAt == nil ? Date() : nil
-                        store.put(x)
-                        Feel.tap()
-                    } label: {
-                        Label(c.doneAt == nil ? "Tick off \(name(c))" : "\(name(c)) is done", systemImage: c.doneAt == nil ? "circle" : "checkmark.circle.fill")
-                            .font(.subheadline.weight(.medium)).foregroundStyle(c.doneAt == nil ? Color.foam : .lamp).padding(.horizontal, 18).frame(height: 44)
+                    if c.doneAt == nil {
+                        Button { Feel.tap(); ship.finished(c) } label: {
+                            Label("Tick off \(c.name)", systemImage: "circle").font(.subheadline.weight(.medium)).foregroundStyle(Color.foam).padding(.horizontal, 18).frame(height: 44)
+                        }
+                        .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule()).padding(.top, 16)
+                    } else if let n = c.daysLeft(at: store.now, .current), n > 0 {
+                        Label("\(c.name) again \(Words.again(n))", systemImage: "checkmark.circle.fill").font(.subheadline.weight(.medium)).foregroundStyle(Color.lamp).frame(minHeight: 44).padding(.top, 16)
                     }
-                    .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule()).padding(.top, 16)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -86,10 +85,8 @@ struct BreakScreen: View {
         }
     }
 
-    private func name(_ c: Chapter) -> String { c.title.isEmpty ? "chapter \(c.number ?? 0)" : c.title }
-
     private var finishedChapter: Chapter? {
-        guard let l = captain.landing, store.block(l.session.blockId)?.status == .done else { return nil }
+        guard let l = captain.landing, l.session.blockId == nil || store.block(l.session.blockId)?.status == .done else { return nil }
         return store.chapter(l.session.chapterId)
     }
 

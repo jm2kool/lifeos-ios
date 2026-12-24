@@ -110,6 +110,52 @@ final class LoopTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Waiting for Claude"].exists)
     }
 
+    /// Finish a chapter, say how hard it was with the water, then go over one that's due and say it again.
+    func testGoingOverItAgain() {
+        let app = launch(["FATHOM_AGAIN": "1"])
+        XCTAssertTrue(app.buttons["Plan"].waitForExistence(timeout: 20))
+        allowAlerts()
+        app.buttons["Plan"].tap(); sleep(1)
+        app.buttons["Chapters"].tap(); sleep(1)
+        app.buttons["tick-Machines"].tap()
+        let water = app.descendants(matching: .any)["depth"].firstMatch, when = app.staticTexts["again-when"]
+        XCTAssertTrue(water.waitForExistence(timeout: 5), "it asks how hard it was")
+        sleep(2); snap("40-how-hard")
+        XCTAssertEqual(water.value as? String, "Medium")
+        slide(water, from: 0.54, to: 0.4)
+        XCTAssertEqual(water.value as? String, "Hard", "water up is harder")
+        XCTAssertTrue(when.label.contains("in 2 days"), when.label)
+        sleep(1); snap("41-hard")
+        app.buttons["save"].tap(); sleep(1); snap("42-chapters")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Again in 2 days'")).firstMatch.exists, "the time to the next one is running")
+
+        app.buttons["Plan"].tap()
+        XCTAssertTrue(app.buttons["again"].waitForExistence(timeout: 5), "one that's due is brought up")
+        sleep(1); snap("43-been-a-while")
+        app.buttons["again"].tap(); sleep(1); snap("44-once-more")
+        app.buttons["dive"].tap()
+        XCTAssertTrue(app.buttons["surface"].waitForExistence(timeout: 5))
+        sleep(33)
+        app.buttons["surface"].press(forDuration: 1.6)
+        XCTAssertTrue(app.buttons["finished"].waitForExistence(timeout: 8))
+        sleep(3); snap("45-landed")
+        app.buttons["finished"].tap()
+        XCTAssertTrue(water.waitForExistence(timeout: 5), "and asks again")
+        sleep(1)
+        slide(water, from: 0.54, to: 0.69)
+        XCTAssertEqual(water.value as? String, "Easy")
+        XCTAssertTrue(when.label.contains("in 12 days"), when.label)
+        sleep(1); snap("46-easy")
+        app.buttons["save"].tap(); sleep(1); snap("47-break")
+        XCTAssertTrue(app.buttons["endbreak"].exists)
+    }
+
+    private func slide(_ water: XCUIElement, from: Double, to: Double) {
+        water.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
+            .press(forDuration: 0.1, thenDragTo: water.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        sleep(1)
+    }
+
     /// The very first launch: no account, nothing planned. It should still be one tap from starting.
     func testFirstLaunch() {
         let app = launch(["FATHOM_EMPTY": "1"])
