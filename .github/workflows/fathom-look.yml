@@ -26,8 +26,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - part: first
-            only: -only-testing:FathomUITests/LoopTests/testABusyDay -only-testing:FathomUITests/LoopTests/testAReward -only-testing:FathomUITests/LoopTests/testFirstLaunch -only-testing:FathomUITests/LoopTests/testGoingOverItAgain
           - part: rest
             only: -skip-testing:FathomUITests/LoopTests/testABusyDay -skip-testing:FathomUITests/LoopTests/testAReward -skip-testing:FathomUITests/LoopTests/testFirstLaunch -skip-testing:FathomUITests/LoopTests/testGoingOverItAgain
     steps:
