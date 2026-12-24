@@ -428,6 +428,37 @@ func sheet(_ name: String) -> (Double, Double, [Recorder]) {
             WareArt.draw(b.at(at, scale: 58), w.key, 1.7)
         }
         return (1080, Double((list.count + 5) / 6) * 180, [r])
+    // You in everything of one kind: `wear-hat`, `wear-face`, `wear-outfit`, `wear-back`. Front, both sides, behind, sitting, digging, lifting.
+    case let n where n.hasPrefix("wear-"):
+        let list = Ware.all.filter { "\($0.slot)" == n.dropFirst(5) }
+        let poses: [ReaderArt.Pose] = [.init(turn: 0.15), .init(turn: 0.9), .init(turn: -0.9, gait: 0.2, pace: 1), .init(turn: 0.02, gait: 0.1, climb: 1), .init(turn: 0.42, sit: 1, read: 1), .init(turn: 1, dig: 1), .init(turn: 0.1, lift: 1, joy: 1)]
+        for (i, w) in list.enumerated() { for (j, p) in poses.enumerated() {
+            let at = Pt(90 + Double(j) * 170, 200 + Double(i) * 220)
+            b.fill(.box(at.x - 80, at.y - 190, 160, 210, 10), RGBA("#3A5058"))
+            ReaderArt.draw(b.at(at, scale: 54), 1.3 + Double(j) * 0.4, p, Look([w.key]))
+        } }
+        return (1200, Double(list.count) * 220 + 10, [r])
+    // Getting settled, and staying there: `down` is every way of doing it, `down-tea` one of them. The last is dressed up.
+    case let n where n.hasPrefix("down"):
+        let list = Lounge.allCases.filter { n == "down" || n == "down-\($0.rawValue)" }, look = Look(["cape", "buckethat", "raincoat"])
+        for (i, l) in list.enumerated() { for (j, q) in [0.12, 0.25, 0.4, 0.55, 0.7, 0.85, 1, 1, 1].enumerated() {
+            let at = Pt(120 + Double(j) * 200, 190 + Double(i) * 205), t = 1.3 + Double(j) * (j > 6 ? 0.6 : 0.1)
+            let p = ReaderArt.Pose(turn: i % 2 == 0 ? 0.34 : -0.34, lounge: l, rest: q), c = b.at(at, scale: 46)
+            b.fill(.box(at.x - 96, at.y - 180, 192, 196, 10), RGBA("#3A5058"))
+            LoungeArt.behind(c, l, t, q); ReaderArt.draw(c, t, p, j == 8 ? look : Look()); LoungeArt.front(c, l, t, q)
+        } }
+        return (1830, Double(list.count) * 205 + 10, [r])
+    // Hand over hand, and the other things you do.
+    case "moves":
+        var poses = (0..<6).map { ReaderArt.Pose(turn: 0.3, gait: Double($0) / 6, climb: 1) }
+        poses += [.init(turn: 0.9, reach: 1), .init(turn: -0.9, peer: 1), .init(turn: 0.6, joy: 1, dance: 1), .init(turn: 0, joy: 1, dance: 1), .init(turn: -0.6, joy: 1, dance: 1), .init(turn: 0.3, climb: 0.5)]
+        for (i, p) in poses.enumerated() {
+            let at = Pt(120 + Double(i % 6) * 200, 330 + Double(i / 6) * 350)
+            b.fill(.box(at.x - 95, at.y - 310, 190, 340, 10), RGBA("#3A5058"))
+            if i < 6 { for s in [-1.0, 1] { b.fill(.box(at.x + s * 44 - 7, at.y - 310, 14, 330, 4), RGBA("#D9A653")) } }
+            ReaderArt.draw(b.at(at, scale: 88), 1.3 + Double(i) * 0.3, p)
+        }
+        return (1240, 740, [r])
     case "breath":
         let who: [Cabin.Who] = [.animal(Species.all[0]), .animal(Species.all[14]), .pet(StrayLook(id: UUID(uuid: (7, 2, 3, 0, 5, 6, 7, 8, 9, 1, 2, 3, 4, 5, 6, 7)), stage: 3, color: "#FF7A9C"))]
         for (i, open) in [0, 0.5, 1].enumerated() { for (j, w) in who.enumerated() {
