@@ -196,8 +196,11 @@ final class LoopTests: XCTestCase {
         XCTAssertTrue(app.buttons["Complete"].firstMatch.waitForExistence(timeout: 5))
         app.buttons["chapters"].firstMatch.tap(); sleep(1); snap("92-which")
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'The Merchant of Venice'")).firstMatch.tap(); sleep(1)
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap(); sleep(1)
-        if app.buttons["save"].exists { app.buttons["save"].tap() }
+        // The first tap outside the menu only closes it. (One up by the clock doesn't even do that.)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.735)).tap(); sleep(1)
+        app.buttons["save"].tap()
+        XCTAssertTrue(app.buttons["rate-easy-The Merchant of Venice"].waitForExistence(timeout: 5), "now it says which")
+        XCTAssertFalse(app.buttons["Say which chapters"].exists)
         sleep(1); snap("93-named")
         app.buttons["Chapters"].tap(); sleep(1); snap("94-rated")
         app.buttons["chapter-Force"].tap()
