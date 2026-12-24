@@ -299,3 +299,50 @@ function innerDemo(){const T=[['Graze & Bluff','31 OCT 2026','#8E2733'],['Supper
  if(IPREV==='opening'){const more=[['Rooftop Jazz','9 JAN 2027','#7a4a1a'],['Salt & Smoke','23 JAN 2027','#3a4a52'],['The Long Lunch','6 FEB 2027','#7c1b3a'],['Paper Lanterns','20 FEB 2027','#8a3a1c'],['Chess & Chai','6 MAR 2027','#3f3a6e'],['Spring Table','20 MAR 2027','#41602c']].map(([t,d,acc],i)=>({id:'pw'+i,eventId:'pw'+i,eventTitle:t,status:'approved',attended:true,attendedAt:new Date(2027,0,9+i*14),createdAt:new Date(2027,0,2+i*14),stamp:{t,d,acc}}));
   const fr=(i,t,m)=>({id:'pf'+i,eventId:'pf'+i,eventTitle:t,status:'approved',attended:true,tier:{n:'Free evening',p:'₹0',free:true},createdAt:new Date(2027,m,1)});more.length=4;S.myApps.push(...more,fr(0,'Winter Solstice',0));S.profile.stampsSeen.push(...more.map(a=>a.id));S.profile.freeClaims=1}
  setTimeout(()=>{document.body.insertAdjacentHTML('beforeend','<div class="preview-pill">Preview · made-up guest, nothing is saved</div>');render(true);schedStamps()},0)}
+
+/* ---------- film styles: swipe the viewfinder, see it live, shoot it ---------- */
+/* r,g,b: film curves (black, white, gamma, contrast) · sat: how much colour is left · tint: lens colour · grain, edge: strength · glow: colour round the lights
+   'Classic' is the original film, unchanged. The viewfinder and the finished photo go through the same filmTone, so they match. */
+const filmSty=(n,r,g,b,sat,x)=>({n,r:filmCurve(...r),g:filmCurve(...g),b:filmCurve(...b),sat,tint:[1,1,1],grain:1,edge:1,glow:[255,104,44],...x});
+const FILMS=[{n:'Classic',...FILM,sat:[.9,.86,.84],tint:[1,1,1],grain:1,edge:1,glow:[255,104,44]},
+ filmSty('Noir',[8,250,1.08,1],[8,248,1.08,1],[10,244,1.08,1],[0,0,0],{grain:1.5,edge:1.25,glow:[190,184,176],mono:1}),
+ filmSty('Golden Hour',[26,255,.8,.5],[16,240,.96,.5],[10,186,1.24,.45],[1,.96,.9],{tint:[1.06,1,.9],glow:[255,150,50]}),
+ filmSty('Midnight',[6,226,1.22,.6],[16,238,1.04,.55],[40,255,.86,.4],[.82,.86,.95],{tint:[.94,1,1.08],edge:1.2,glow:[90,150,255]}),
+ filmSty('Rosé',[38,255,.82,.35],[24,232,1.02,.35],[38,238,.94,.3],[.86,.84,.86],{tint:[1.04,.97,1.01],grain:.8,edge:.7,glow:[255,120,140]}),
+ filmSty('Seventies',[52,246,.88,.15],[42,228,.96,.15],[34,178,1.06,.1],[.72,.7,.66],{tint:[1.04,1,.92],grain:1.2,glow:[255,140,70]})];
+const styAt=i=>FILMS[(i%FILMS.length+FILMS.length)%FILMS.length];
+CAM.sty=(()=>{try{return Math.max(0,FILMS.findIndex(f=>f.n===localStorage.getItem('ic_film')))}catch(_){return 0}})();
+/* colour, grain and corner fall-off. With o.B, columns from o.split on use the second style (that's the swipe) */
+function filmTone(d,w,h,o,rnd){const N=4096,gr=new Float32Array(N);for(let i=0;i<N;i++)gr[i]=(rnd()+rnd()+rnd()-1.5)*30;
+ const fl=o.flash?1.2:1.03,edge0=o.flash?.72:.46,cx=w/2,cy=h*(o.flash?.47:.5),mr=cx*cx+(h/2)*(h/2),sp=o.B?Math.max(0,Math.min(w,Math.round(o.split))):w,P=[[o.A,0,sp],[o.B||o.A,sp,w]];
+ for(let yy=0,i=0;yy<h;yy++){const dy=(yy-cy)*(yy-cy),j=(rnd()*N)|0;let last=0;
+  for(const [F,x0,x1] of P){const R=F.r,G=F.g,B=F.b,s0=F.sat[0],s1=F.sat[1],s2=F.sat[2],t0=F.tint[0],t1=F.tint[1],t2=F.tint[2],gm=F.grain,edge=edge0*F.edge;
+   for(let xx=x0;xx<x1;xx++,i+=4){const r2=(dy+(xx-cx)*(xx-cx))/mr,v=fl*(1-edge*r2*(.35+.65*r2));
+    let a=d[i]*v,b=d[i+1]*v,e=d[i+2]*v;const l=a*.3+b*.59+e*.11;a=(l+(a-l)*s0)*t0;b=(l+(b-l)*s1)*t1;e=(l+(e-l)*s2)*t2;
+    last=last*.45+gr[(j+xx*7)&(N-1)]*.75;const z=last*(1-Math.abs(l-118)/210)*gm;
+    d[i]=R[a<0?0:a>255?255:a|0]+z;d[i+1]=G[b<0?0:b>255?255:b|0]+z*.94;d[i+2]=B[e<0?0:e>255?255:e|0]+z*.9}}}}
+const styBar=()=>`<canvas id="cmlv" aria-hidden="true"></canvas><div class="cm-sty" role="group" aria-label="Film style"><b id="cmsn" aria-live="polite">${esc(styAt(CAM.sty).n)}</b><div>${FILMS.map((f,i)=>`<button type="button" onclick="styGo(${i})" aria-label="${esc(f.n)}" aria-pressed="${i===CAM.sty}"><i></i></button>`).join('')}</div></div>`;
+let styOff=0,styRun=0,styAnim=0,styW=390;   /* styOff: how far the finger has pulled, as a share of the width; negative brings in the next style */
+function stySet(i){CAM.sty=(i%FILMS.length+FILMS.length)%FILMS.length;styOff=0;const f=styAt(CAM.sty);try{localStorage.setItem('ic_film',f.n)}catch(_){}
+ const n=$('#cmsn');if(n&&n.textContent!==f.n){n.textContent=f.n;if(n.animate)n.animate([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:260,easing:'ease-out'})}
+ document.querySelectorAll('.cm-sty button').forEach((b,k)=>b.setAttribute('aria-pressed',k===CAM.sty));try{navigator.vibrate&&navigator.vibrate(6)}catch(_){}}
+/* let go: the new style slides the rest of the way, or back */
+function stySlide(to){cancelAnimationFrame(styAnim);const from=styOff,t0=performance.now(),ms=Math.max(90,260*Math.abs(to-from));
+ const step=t=>{const k=Math.min(1,Math.max(0,(t-t0)/ms));styOff=from+(to-from)*(1-Math.pow(1-k,3));if(k<1){styAnim=requestAnimationFrame(step);return}styAnim=0;if(to)stySet(CAM.sty-to);else styOff=0};styAnim=requestAnimationFrame(step)}
+function styGo(i){if(i===CAM.sty||styAnim)return;const n=FILMS.length;if(Math.abs(i-CAM.sty)===1||Math.abs(i-CAM.sty)===n-1)return stySlide((i-CAM.sty+n)%n===1?-1:1);stySet(i)}
+function styMount(){const vf=$('.cm-vf'),c=$('#cmlv');if(!vf||!c)return;let x0=null,id=0;cancelAnimationFrame(styAnim);styAnim=0;styOff=0;
+ vf.addEventListener('pointerdown',e=>{if(e.target.closest('button')||styAnim||x0!==null)return;x0=e.clientX;id=e.pointerId;try{vf.setPointerCapture(id)}catch(_){}});
+ vf.addEventListener('pointermove',e=>{if(x0===null||e.pointerId!==id)return;styOff=Math.max(-1,Math.min(1,(e.clientX-x0)/(vf.clientWidth||300)))});
+ const up=e=>{if(x0===null||e.pointerId!==id)return;x0=null;stySlide(e.type==='pointerup'&&Math.abs(styOff)>.18?Math.sign(styOff):0)};vf.addEventListener('pointerup',up);vf.addEventListener('pointercancel',up);
+ /* the live picture: a small copy of the viewfinder, developed about 24 times a second; it gets smaller if the phone can't keep up */
+ const run=++styRun,x=c.getContext('2d',{willReadFrequently:true});let last=0,slow=0;
+ const tick=t=>{if(run!==styRun||!c.isConnected)return;requestAnimationFrame(tick);if(t-last<40)return;const v=$('#cmv'),on=!!(CAM.stream&&v&&v.videoWidth&&v.readyState>=2);vf.classList.toggle('sty',on);if(!on||document.visibilityState==='hidden')return;last=t;
+  const ar=(vf.clientWidth/vf.clientHeight)||.75,w=styW,h=Math.round(w/ar);if(c.width!==w||c.height!==h){c.width=w;c.height=h}
+  const s=performance.now(),vw=v.videoWidth,vh=v.videoHeight,sw=Math.min(vw,vh*ar),sh=sw/ar,me=CAM.facing==='user';
+  try{x.setTransform(me?-1:1,0,0,1,me?w:0,0);x.drawImage(v,(vw-sw)/2,(vh-sh)/2,sw,sh,0,0,w,h);x.setTransform(1,0,0,1,0,0);
+   const im=x.getImageData(0,0,w,h),cur=styAt(CAM.sty),o=styOff,B=o?styAt(CAM.sty+(o<0?1:-1)):null;
+   filmTone(im.data,w,h,o>0?{A:B,B:cur,split:o*w}:{A:cur,B,split:(1+o)*w},Math.random);x.putImageData(im,0,0);
+   if(o){x.fillStyle='rgba(255,244,222,.75)';x.fillRect(Math.round((o>0?o:1+o)*w)-1,0,2,h)}}
+  catch(err){console.warn('live film',err);styRun++;vf.classList.remove('sty');return}
+  slow=slow*.9+(performance.now()-s)*.1;if(slow>22&&styW>200){styW=Math.round(styW*.8);slow=0}};
+ requestAnimationFrame(tick)}
