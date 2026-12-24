@@ -246,6 +246,9 @@ fit. `Widget/preview/art.sh` redraws the pictures in `Widget/art` from the app's
 - **Holding Dive** goes straight down with no limit. The line lets go and the deep lights up (`Art/Glow.swift`).
 - When not diving, the sea can be played with (`SeaTouch`): drag or throw the sub, point the lamp with a finger, touch whoever swims past, tip the phone.
   Pulling the sub down to the dock also asks how deep. Playing never starts a dive by itself.
+- The water follows the clock (`Core/Daylight.swift`): dawn, day, dusk, moonlight, and plankton that glows late at night wherever something moves.
+- The three newest strays you won over trail behind the sub in their hats (`World.keep`). Touch one and it turns a somersault.
+- Settings → Ocean sound, off to begin with. `Core/Drone.swift` makes it up live and `App/Hum.swift` plays it, darker and quieter the deeper you are.
 
 ## Links
 

@@ -71,6 +71,85 @@ struct Glow {
     }
 }
 
+/// The plankton that lights up at night when something goes by. Hardly there when the water's still.
+struct Plankton {
+    private struct Dot { var x, y, z, hue: Double, stirred = 0.0 }
+    private struct Wisp { var at: Pt, drift: Pt, r: Double, hue: Double, age = 0.0, life: Double }
+    private static let inks = [RGBA("#7CF5E0"), RGBA("#6FD3FF"), RGBA("#6FA8FF"), RGBA("#A98BFF")]
+
+    private var dots: [Dot] = []
+    /// What's been churned up, left hanging where it was.
+    private var wisps: [Wisp] = []
+    private var strength = 0.0, settled = false
+    private var seen: [String: Pt] = [:]
+    private var due = 0.0
+
+    init() {
+        var d = Seed(1_977)
+        dots = (0..<58).map { _ in Dot(x: d.unit(), y: d.unit(), z: d.range(0.35...1), hue: d.unit()) }
+    }
+
+    mutating func step(to goal: Double, fall: Double, _ size: Pt, _ dt: Double, calm: Bool, stirred: (Pt) -> Double) {
+        strength += (goal - strength) * (settled ? min(1, dt * 1.2) : 1)
+        settled = true
+        for i in wisps.indices {
+            wisps[i].age += dt
+            wisps[i].at = wisps[i].at + (wisps[i].drift - Pt(0, fall * 0.5)) * dt
+            wisps[i].drift = wisps[i].drift * (1 - min(1, dt * 1.6))
+        }
+        wisps.removeAll { $0.age > $0.life }
+        guard strength > 0.01 else { return }
+        for i in dots.indices {
+            dots[i].y -= (fall * 0.8 * dots[i].z + (calm ? 0 : 2)) / size.y * dt
+            if !calm { dots[i].x += sin(dots[i].y * 9 + dots[i].hue * 20) * 0.006 * dt }
+            if dots[i].y < -0.03 { dots[i].y += 1.06; dots[i].x = (dots[i].x + 0.382).truncatingRemainder(dividingBy: 1) }
+            if dots[i].y > 1.03 { dots[i].y -= 1.06 }
+            let want = max(0, min(1, stirred(Pt(dots[i].x * size.x, dots[i].y * size.y))))
+            dots[i].stirred += (want - dots[i].stirred) * min(1, dt * (want > dots[i].stirred ? 12 : 1.1))
+        }
+    }
+
+    /// Something moving through it leaves a trail. `who` keeps the sub's and the finger's apart.
+    mutating func wake(_ who: String, at p: Pt?, spread: Double, _ dt: Double, _ dice: inout Seed) {
+        let before = seen[who]
+        seen[who] = p
+        guard strength > 0.05, let p, let before, dt > 0 else { return }
+        let moved = p - before, pace = moved.length / dt
+        guard pace > 70, pace < 9_000 else { return }
+        due += moved.length / 9 * min(1, strength * 1.5)
+        while due >= 1 {
+            due -= 1
+            guard wisps.count < 64 else { continue }
+            wisps.append(Wisp(at: before + moved * dice.unit() + .polar(dice.range(0...6.28), spread * dice.unit().squareRoot()), drift: moved * (0.12 / dt) + Pt(dice.range(-9...9), dice.range(-9...9)),
+                              r: dice.range(0.8...2.3), hue: dice.unit(), life: dice.range(1...2.6)))
+        }
+    }
+
+    func draw(_ b: Brush, _ size: Pt, _ t: Double, words: Double, surface: Double) {
+        guard strength > 0.01 else { return }
+        // Two faint clouds of it, too small to see one by one.
+        for f in [0.0, 1] {
+            let p = Pt(size.x * (0.2 + 0.62 * f + 0.05 * sin(t * 0.07 + f)), size.y * (0.86 - 0.42 * f + 0.02 * sin(t * 0.11 + f * 2)))
+            b.light(p, size.x * 0.5, Self.inks[f == 0 ? 1 : 0].alpha(0.075 * strength))
+        }
+        for d in dots {
+            let p = Pt(d.x * size.x, d.y * size.y), twinkle = 0.5 + 0.5 * sin(t * (0.5 + d.hue) + d.hue * 40)
+            guard p.y > surface else { continue }
+            // It keeps out of the way of anything you're reading.
+            let k = strength * (0.14 + 0.66 * twinkle * d.z + d.stirred * 0.9) * (p.y < words ? 0.4 : 1)
+            spark(b, p, 0.7 + d.z * 0.9 + d.stirred, d.hue, min(1, k))
+        }
+        for w in wisps where w.at.y > surface { spark(b, w.at, w.r, w.hue, min(1, w.age * 14) * pow(1 - w.age / w.life, 1.4) * min(1, 0.35 + strength)) }
+    }
+
+    private func spark(_ b: Brush, _ p: Pt, _ r: Double, _ hue: Double, _ k: Double) {
+        guard k > 0.03 else { return }
+        let ink = Self.inks[Int(hue * 3.999)]
+        if k > 0.24 { b.light(p, r * 6.5, ink.alpha(0.5 * k)) }
+        b.fill(.circle(p, r), ink.lighter(0.4).alpha(k), glow: true)
+    }
+}
+
 /// Bubbles: from the sub when it's thrown about, and from wherever you poke the water.
 struct Bubbles {
     private struct One { var at: Pt, r: Double, age = 0.0, life: Double, sway: Double }

@@ -21,6 +21,17 @@ final class World {
         init(_ g: Guest, at p: Pt) { guest = g; at = p }
     }
 
+    /// A stray that stayed. It tags along behind the sub in its hat.
+    final class Pal {
+        var guest: Guest
+        fileprivate(set) var at: Pt, speed = Pt.zero
+        fileprivate(set) var radius: Double
+        /// How much of it is here yet, and how much of its somersault is left.
+        fileprivate(set) var here = 0.0, flip = 0.0
+        fileprivate var leaving = false
+        fileprivate init(_ g: Guest, at p: Pt, radius r: Double) { guest = g; at = p; radius = r }
+    }
+
     private struct Speck { var x, y, z, tint: Double }
     private struct Ping { var at: Pt, age = 0.0 }
     private final class Visitor {
@@ -37,8 +48,8 @@ final class World {
     var size = Pt(393, 852)
     var mode: Mode = .drifting
     var depth = 0.0
-    /// 0 at night, 1 in the day: how much light comes down from above.
-    var daylight = 1.0
+    /// What time of day it is up there.
+    var light = Daylight.day
     var calm = false
     /// Where the sub is being held, if a finger has it.
     private var grabbed: Pt?
@@ -68,7 +79,12 @@ final class World {
     private var subSpeed = Pt.zero
     private var subScale = 54.0
     private(set) var strays: [Node] = []
+    private(set) var pets: [Pal] = []
+    /// Which side of the sub they trail on, -1 or 1, and how far across they are.
+    private var side = -1.0, across = -1.0
     private var shownDepth = 0.0
+    private var sky: Daylight?
+    private var plankton = Plankton()
     private var lamp = 1.0, thrust = 0.0, rush = 0.0, wobble = 0.0
     private var loose = 0.0, aim = 0.0, focus = 0.0, tether = 1.0, shownWords = 0.0, gap = 34.0, leaning = 0.0
     private(set) var swell = Swell()
@@ -98,11 +114,46 @@ final class World {
         }
     }
 
-    enum Hit: Equatable { case stray(UUID), sub, visitor(Int), water }
+    /// Strays that are yours now, the newest first. Three come along, and the rest stay in.
+    func keep(_ guests: [Guest]) {
+        let mine = guests.prefix(3)
+        for p in pets { p.leaving = !mine.contains { $0.id == p.guest.id } }
+        for (i, g) in mine.enumerated() {
+            let n = node(g.id)
+            if let p = pets.first(where: { $0.guest.id == g.id }) {
+                p.guest = g
+            } else if let n, n.leaving {
+                // Just won over: it comes straight across from where it is.
+                strays.removeAll { $0 === n }
+                let p = Pal(g, at: n.at, radius: n.radius)
+                p.speed = n.speed
+                p.here = 1
+                pets.append(p)
+                bubbles.puff(n.at, 7, spread: n.radius, &dice)
+            } else if n == nil {
+                pets.append(Pal(g, at: Pt(-40 - Double(i) * 34, size.y * 0.66), radius: 14))
+            }
+        }
+        // Still a stray, or one again: there's only ever one of anybody.
+        pets.removeAll { p in strays.contains { $0.guest.id == p.guest.id && !$0.leaving } }
+        pets.sort { a, b in (mine.firstIndex { $0.id == a.guest.id } ?? 9) < (mine.firstIndex { $0.id == b.guest.id } ?? 9) }
+    }
+
+    /// A pet you've just said hello to.
+    func cheer(_ id: UUID) {
+        guard let p = pets.first(where: { $0.guest.id == id }) else { return }
+        p.flip = 1
+        if !calm { p.speed = p.speed + Pt(0, -150) }
+        bubbles.puff(p.at, 6, spread: p.radius, &dice)
+    }
+
+    enum Hit: Equatable { case stray(UUID), pet(UUID), sub, visitor(Int), water }
 
     func hit(_ p: Pt) -> Hit {
         if let n = strays.filter({ ($0.at - p).length < $0.radius + 16 }).min(by: { ($0.at - p).length < ($1.at - p).length }) { return .stray(n.guest.id) }
-        if (sub - p).length < subScale + 22 { return .sub }
+        let far = (sub - p).length
+        if far > subScale, let n = pets.filter({ !$0.leaving && ($0.at - p).length < $0.radius + 14 }).min(by: { ($0.at - p).length < ($1.at - p).length }) { return .pet(n.guest.id) }
+        if far < subScale + 22 { return .sub }
         if mode == .drifting, let v = visitors.first(where: { ($0.at - p).length < $0.size * 1.3 + 16 }) { return .visitor(v.id) }
         return .water
     }
@@ -222,9 +273,12 @@ final class World {
 
         for (i, n) in strays.enumerated() { move(n, i, dt) }
         strays.removeAll { $0.leaving && $0.at.y < -80 }
+        trail(dt)
         for i in pings.indices { pings[i].age += dt }
         pings.removeAll { $0.age > 3.2 }
         swim(dt)
+        // It's always the right light when you open the app, and changes gently after that.
+        sky = sky?.mix(light, min(1, dt * 0.6)) ?? light
 
         let fall = (mode == .diving ? 46.0 : mode == .adrift ? -20 : 5) * (calm ? 0.35 : 1) + rush * 1500
         for i in specks.indices {
@@ -234,6 +288,23 @@ final class World {
             if specks[i].y < -0.03 { specks[i].y += 1.06; specks[i].x = dice.unit() }
             if specks[i].y > 1.03 { specks[i].y -= 1.06 }
         }
+        shimmer(fall, dt)
+    }
+
+    /// The glowing plankton lights up for whatever goes past it: the sub, your finger, the lamp, a ping.
+    private func shimmer(_ fall: Double, _ dt: Double) {
+        let finger = mode == .drifting ? shine : nil, pace = min(1, subSpeed.length / 240)
+        plankton.step(to: (sky ?? light).glow * (mode == .diving ? 0.75 : 1), fall: fall, size, dt, calm: calm) { p in
+            var k = 0.0
+            if pace > 0.12 { k = pace * max(0, 1 - (p - sub).length / (subScale * 2.3)) * 1.6 }
+            if focus > 0.02 { k = max(k, beam(p)) }
+            if let f = finger { k = max(k, 1.4 - (p - f).length / 62) }
+            for g in pings { k = max(k, (1 - abs((p - g.at).length - 40 - g.age * 210) / 34) * (1 - g.age / 3.2)) }
+            return k
+        }
+        guard !calm else { return }
+        plankton.wake("sub", at: sub, spread: subScale * 0.8, dt, &dice)
+        plankton.wake("finger", at: finger ?? grabbed, spread: 9, dt, &dice)
     }
 
     /// It hangs along its line, and the water drags at it.
@@ -284,6 +355,50 @@ final class World {
         n.at = n.at + n.speed * dt
     }
 
+    /// Where the pets like to be, in hulls from the sub: sideways, away from the middle, and down.
+    private var spots: [Pt] {
+        if pointing { return [Pt(1.75, -0.15), Pt(2.4, -0.75), Pt(1.8, -1.3)] }
+        switch mode {
+        case .choosing: return [Pt(1.35, 1.12), Pt(-1.35, 1.12), Pt(2.2, 1.3)]
+        // Well back, so there's nothing to look at but the clock.
+        case .diving, .paused, .adrift: return [Pt(1.9, 0.75), Pt(2.4, 1.5), Pt(1.75, 2.15)]
+        case .arrived, .resting: return [Pt(1.95, -0.1), Pt(2.45, 0.62), Pt(1.85, 1.2)]
+        default: return [Pt(1.75, 0.3), Pt(2.35, 1.02), Pt(1.6, 1.7)]
+        }
+    }
+
+    /// They follow each other as much as the sub, so a line of them whips round after it.
+    private func trail(_ dt: Double) {
+        guard !pets.isEmpty else { return }
+        if mode == .arrived || mode == .resting { side = -1 } else if sub.x < size.x * 0.4 { side = 1 } else if sub.x > size.x * 0.6 { side = -1 }
+        across += (side - across) * min(1, dt * 2.6)
+        let away = mode == .planning || mode == .reading, down = mode == .diving || mode == .paused || mode == .adrift
+        let spots = spots, sway = calm ? 0.0 : 1.0
+        var ahead = sub, was = Pt.zero
+        for (i, p) in pets.enumerated() {
+            let f = Double(i), spot = spots[min(i, spots.count - 1)]
+            p.here += ((p.leaving ? 0 : 1) - p.here) * min(1, dt * (p.leaving ? 2.4 : 1.6))
+            p.radius += ((down ? 12 : 15.5 - f * 0.7) - p.radius) * min(1, dt * 1.8)
+            p.flip = max(0, p.flip - dt / 0.85)
+            var goal = ahead + Pt((spot.x - was.x) * across, spot.y - was.y) * subScale
+            goal = goal + Pt(sin(time * 0.83 + f * 2.1) * 7, sin(time * 1.21 + f * 1.4) * 6) * sway
+            if p.leaving { goal = Pt(across > 0 ? size.x + 70 : -70, p.at.y + 10) } else if !away {
+                let hat = p.radius * 2.4
+                goal.x = min(size.x - p.radius - 10, max(p.radius + 10, goal.x))
+                goal.y = min(size.y * 0.785, max(max(shownWords, swell.at) + hat, goal.y))
+                // Round the sub, never through it.
+                let d = goal - sub, room = subScale * 1.18 + p.radius
+                if d.length < room { goal = sub + (d.length < 1 ? Pt(0, 1) : d.unit) * room }
+            }
+            let k = away ? 12.0 : [15.0, 11, 8][min(i, 2)]
+            p.speed = p.speed + ((goal - p.at) * k - p.speed * (2 * k.squareRoot() * (calm ? 1 : 0.62))) * dt
+            p.at = p.at + p.speed * dt
+            ahead = p.at
+            was = spot
+        }
+        pets.removeAll { $0.leaving && $0.here < 0.03 }
+    }
+
     private func swim(_ dt: Double) {
         if let s = star { s.age += dt; s.at = s.at + (Pt(size.x * 0.5 + sin(time * 0.5) * 16, size.y * 0.27 + sin(time * 0.9) * 7) - s.at) * min(1, dt * 1.5) }
         for v in visitors {
@@ -330,16 +445,23 @@ final class World {
         let b = closer(plain)
         let W = size.x, H = size.y
         let (top, mid) = shade()
-        let sun = 0.32 + 0.68 * daylight
-        let sea = [Stop(top.darker(1 - sun), 0), Stop(mid.darker(1 - sun), 0.3), Stop(.black, 0.72), Stop(.black, 1)]
+        let sky = sky ?? light
+        // The sun never reached the deep, so it isn't missed there at night.
+        let near = max(0, 1 - shownDepth / 420), sun = 1 - 0.74 * (1 - sky.sun) * max(0, 1 - shownDepth / 1_400)
+        let warm = RGBA("#C8607C").mix(RGBA("#7A4C9E"), sky.dusk), glowing = max(sky.dawn, sky.dusk) * (0.12 + 0.88 * near)
+        let high = top.darker(1 - sun).mix(RGBA("#1B2F63"), sky.moon * 0.42 * near).mix(warm, glowing * 0.34)
+        let sea = [Stop(high, 0), Stop(mid.darker(1 - sun).mix(RGBA("#2A2A6B"), glowing * 0.4), 0.3), Stop(.black, 0.72), Stop(.black, 1)]
         if swell.shows {
-            swell.sky(b, size, time, daylight: daylight, water: sea[0].color)
+            swell.sky(b, size, time, daylight: sky.sun, warm: max(sky.dawn, sky.dusk), moon: sky.moon, water: sea[0].color)
             if tether > 0.05 { swell.boat(b.at(.zero, strength: tether), W / 2, time) }
-            swell.water(b, size, time, .linear(sea, from: Pt(0, max(0, swell.at)), to: Pt(0, H)), daylight: daylight)
+            swell.water(b, size, time, .linear(sea, from: Pt(0, max(0, swell.at)), to: Pt(0, H)), daylight: sky.sun)
         } else {
             b.fill(.box(0, 0, W, H, 0), .linear(sea, from: .zero, to: Pt(0, H)))
         }
-        shafts(b.at(Pt(0, max(0, swell.at + 14))), max(0, 1 - shownDepth / 260) * sun)
+        let above = b.at(Pt(0, max(0, swell.at + 14)))
+        shafts(above, max(0, 1 - shownDepth / 260) * sun, sky)
+        if glowing > 0.01 { lowSun(above, glowing, sky) }
+        moonlight(above, sky.moon * (0.1 + 0.9 * max(0, 1 - shownDepth / 460)))
         glow.curtains(b, size, time)
         for v in visitors where v.at.y > swell.at + v.size {
             let fade = min(1, v.age / 1.2, max(0, v.life - v.age) / 1.6)
@@ -347,6 +469,7 @@ final class World {
             SpeciesArt.draw(b.at(v.at, scale: v.size, angle: v.dash * (v.speed < 0 ? 0.3 : -0.3), flip: v.speed < 0, strength: fade * max(v.strength, v.lit, min(1, v.dash * 2))), v.species, time + v.life)
         }
         snow(b, near: false)
+        plankton.draw(b, size, time, words: shownWords, surface: swell.at + 14)
         for p in pings {
             let r = 40 + p.age * 210, k = pow(max(0, 1 - p.age / 3.2), 1.6)
             b.stroke(.circle(p.at, r), RGBA("#BFE9FF", 0.5 * k), 1.6, glow: true)
@@ -355,6 +478,7 @@ final class World {
         if let s = star { SpeciesArt.draw(b.at(s.at, scale: s.size), s.species, time) }
         glow.plankton(b, size, around: sub, subScale, time, front: false)
         line(b)
+        for p in pets.reversed() { pet(b, p) }
         for (i, n) in strays.enumerated().reversed() { stray(b, n, i) }
         let pose = SubArt.Pose(lamp: lamp, thrust: thrust, reading: mode == .paused || mode == .adrift || mode == .arrived ? 0 : 1, cone: mode == .drifting ? 0.8 : 1, aim: aim - tilt * focus, focus: focus)
         glow.halo(b, sub, subScale, time)
@@ -364,9 +488,47 @@ final class World {
         snow(b, near: true)
     }
 
-    private func shafts(_ b: Brush, _ k: Double) {
+    /// The sun, low over the water, first thing or last thing.
+    private func lowSun(_ b: Brush, _ k: Double, _ sky: Daylight) {
+        let late = sky.dusk > sky.dawn
+        let gold = RGBA(late ? "#FF9A5C" : "#FFC98A"), rose = RGBA(late ? "#A65CC2" : "#FF8FA3")
+        let at = Pt(size.x * (late ? 0.7 : 0.42), -size.y * 0.1), breath = 1 + (calm ? 0 : 0.05 * sin(time * 0.35))
+        b.light(at, size.y * 0.6 * breath, rose.alpha(0.24 * k))
+        b.light(at, size.y * 0.34 * breath, gold.alpha(0.46 * k))
+        b.fill(.box(0, 0, size.x, size.y * 0.3, 0), .linear([Stop(gold.alpha(0.1 * k), 0), Stop(rose.alpha(0.05 * k), 0.5), Stop(rose.alpha(0), 1)], from: .zero, to: Pt(0, size.y * 0.3)), glow: true)
+    }
+
+    /// A few cool blades of it, fanning out from where the moon is.
+    private func moonlight(_ b: Brush, _ k: Double) {
         guard k > 0.01 else { return }
-        let tint = RGBA("#9FD8F2").mix(RGBA("#C9D6EE"), 1 - daylight)
+        let tint = RGBA("#AFC8FF"), at = Pt(size.x * 0.76, -size.y * 0.03)
+        if !swell.shows {
+            b.light(at, size.y * 0.42, tint.alpha(0.22 * k))
+            b.light(at, size.x * 0.24, RGBA("#E9F0FF", 0.34 * k))
+        }
+        for i in 0..<4 {
+            let f = Double(i), sway = calm ? 0 : sin(time * 0.13 + f * 1.9) * 0.05
+            let angle = 0.86 - f * 0.42 + sway, long = size.y * (0.56 + 0.12 * sin(f * 2.3)), strength = k * (0.75 + 0.25 * sin(time * 0.33 + f * 2.2))
+            let from = at + Pt((1.5 - f) * -30, 0), far = from + Pt(-sin(angle), cos(angle)) * long, out = Pt(cos(angle), sin(angle))
+            for (w, a) in [(1.0, 0.05), (0.62, 0.06), (0.28, 0.07)] {
+                let shape = [from + Pt(20 * w, 0), from + Pt(-20 * w, 0), far + out * (-52 * w), far + out * (52 * w)]
+                b.fill(.polygon(shape), .linear([Stop(tint.alpha(a * strength), 0), Stop(tint.alpha(a * strength * 0.45), 0.5), Stop(tint.alpha(0), 1)], from: from, to: far), glow: true)
+            }
+        }
+    }
+
+    private func pet(_ b: Brush, _ p: Pal) {
+        guard p.here > 0.02, p.at.y > -50, p.at.y < size.y + 50 else { return }
+        let back = mode == .diving || mode == .paused || mode == .adrift
+        let q = 1 - p.flip, turn = calm || p.flip == 0 ? 0 : q * q * (3 - 2 * q) * 2 * .pi * (across > 0 ? 1 : -1)
+        let look = p.flip > 0 ? Pt(0, -0.3) : (sub - p.at).unit
+        StrayArt.draw(b.at(p.at, scale: p.radius, angle: max(-0.4, min(0.4, p.speed.x * 0.0026)) + turn, squash: 1 + min(0.18, abs(p.speed.y) * 0.0007), strength: p.here * (back ? 0.62 : 1)),
+                      p.guest.look, time, .init(look: look, joy: 1, glow: 0.8 + 0.8 * p.flip))
+    }
+
+    private func shafts(_ b: Brush, _ k: Double, _ sky: Daylight) {
+        guard k > 0.01 else { return }
+        let tint = RGBA("#9FD8F2").mix(RGBA("#C9D6EE"), 1 - sky.sun).mix(RGBA("#FFC7A0"), max(sky.dawn, sky.dusk) * 0.8)
         for i in 0..<6 {
             let f = Double(i), sway = calm ? 0 : sin(time * 0.16 + f * 1.7) * 18
             let x = size.x * (0.02 + f * 0.19) + sway, w = 16 + 15 * abs(sin(f * 2.1)), long = size.y * (0.42 + 0.16 * abs(sin(f * 1.3)))

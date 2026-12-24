@@ -8,6 +8,7 @@ struct SettingsScreen: View {
     @Environment(\.dismiss) private var dismiss
     @State private var alerts = Alerts.wanted
     @State private var every = Alerts.every
+    @AppStorage(Hum.key) private var hums = false
     /// Whether the trial notification got through, once it's been tried.
     @State private var heard: Bool?
 
@@ -74,6 +75,9 @@ struct SettingsScreen: View {
                     case false?: Text("The phone said no. In LiveContainer, hold Fathom, open its settings and turn on Fix Local Notifications. Then allow notifications for LiveContainer in the phone's own Settings.").foregroundStyle(.orange)
                     }
                 }
+                Section {
+                    Toggle("Ocean sound", isOn: $hums).onChange(of: hums) { ship.updateSea() }.accessibilityIdentifier("ocean-sound")
+                } footer: { Text("A soft hum that gets darker and quieter as you sink. It plays under your music, follows the silent switch, and stops when you leave the app or lock the phone.") }
                 Section {
                     LabeledContent("Version", value: "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))")
                 }

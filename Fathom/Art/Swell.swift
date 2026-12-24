@@ -36,14 +36,22 @@ struct Swell {
     }
 
     /// What's above the water, and the swell behind.
-    func sky(_ b: Brush, _ size: Pt, _ t: Double, daylight: Double, water: RGBA) {
+    func sky(_ b: Brush, _ size: Pt, _ t: Double, daylight: Double, warm: Double = 0, moon: Double = 0, water: RGBA) {
         let night = 1 - daylight
-        let high = RGBA("#09202F").mix(RGBA("#02060C"), night), low = RGBA("#558FAB").mix(RGBA("#14324A"), night)
+        let high = RGBA("#09202F").mix(RGBA("#02060C"), night), low = RGBA("#558FAB").mix(RGBA("#14324A"), night).mix(RGBA("#F0A08A"), warm * 0.62)
         b.fill(.box(0, 0, size.x, max(1, at + 40), 0), .linear([Stop(high, 0), Stop(high.mix(low, 0.45), 0.62), Stop(low, 1)], from: .zero, to: Pt(0, max(1, at))))
         if night > 0.3 {
             for i in 0..<34 {
                 let p = Pt((Double(i) * 0.618).truncatingRemainder(dividingBy: 1) * size.x, (Double(i * i) * 0.137).truncatingRemainder(dividingBy: 1) * size.y * 0.52)
                 if p.y < at - 24 { b.fill(.circle(p, i % 5 == 0 ? 1.1 : 0.7), RGBA("#DCEBFA", (night - 0.3) * (0.45 + 0.3 * sin(t * 1.4 + Double(i)))), glow: true) }
+            }
+        }
+        if moon > 0.02 {
+            let m = Pt(size.x * 0.8, size.y * 0.235)
+            if m.y < at - 26 {
+                b.light(m, 74, RGBA("#BFD2FF", 0.3 * moon))
+                b.fill(.circle(m, 11), RGBA("#EEF3FF", 0.92 * moon))
+                for (x, y, r) in [(-3.5, -2.0, 2.6), (3, 3.5, 1.8), (4, -4, 1.4)] { b.fill(.circle(m + Pt(x, y), r), RGBA("#B9C6E2", 0.5 * moon)) }
             }
         }
         let behind = crest(size.x, t * 0.8 + 40).map { $0 + Pt(0, -7 - chop * 0.35) }
