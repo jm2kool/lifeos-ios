@@ -17,7 +17,7 @@ Changes reach the open app within a second or two, or the next time it's opened.
 - Always take times from `free_slots`. It keeps clear of meals, the calendar and other blocks.
 - If a block slipped, don't quietly re-plan it. Its stray is waiting, and doing it late is the best-paid thing in the game.
 - Look at `session_log` before planning a week, and plan what actually happens, not what should.
-- Never add to `sessions` or `prizes`: only real focus counts. If they'd like rewards sooner, that's fixed on purpose.
+- Never add to `sessions`, `prizes` or `air`: only real focus counts. If they'd like rewards sooner, that's fixed on purpose.
 
 **Look in every 15 to 20 minutes.** It leaves notes in `requests`, and if they've set up the Shortcut you also get `/recheck` the moment one
 is sent. That means look now:
@@ -50,6 +50,7 @@ If something came from Google Calendar, change it there as well, or the next cop
 | `settings` | One row: timezone, meals (`meals` every day, `meal_days` for single days; use `set_meal()`), day range, `focus_minutes` (length of a new block), `dive_minutes` (the length they last chose, 0 is no limit) | |
 | `rewards` | What focusing can win them, by `size`: `nice`, `great`, `intense`, `super_intense`. Rows with an `idea` replace one that comes with the app | `title`, `size` |
 | `prizes` | What they've won, one per two hours of focus (`mark`). `used_at` null means it's still waiting. Read only | |
+| `air` | Breaks they've saved. `minutes` in from a dive, or below zero for a break taken since; the sum is what's in the tank. Read only | |
 | `widget_keys` | A hash of the widget's key. Leave it alone | |
 
 Views to read: `agenda` (the plan, in words and local time), `session_log` (how each session went), `progress` (one line),
@@ -165,6 +166,24 @@ Every two hours of focus, all dives together, brings up a chest: a nice one, a g
 20 and a super intense one every 40. What's in it is drawn from the person's own list for that size. They can change the list and
 how big each reward is, but the app never offers a way to change when chests come, because they asked for it to be fair. Only
 time counts, not bonus metres. It's all in `Core/Rewards.swift`.
+
+## Breaks and the air tank
+
+Landing asks whether the block's finished, then about the break it earned (`Rules.breaks`): **Break now**, **Save it**, or
+**Keep going**, which saves it and goes straight back down on the same thing. Saved breaks are air in the tank, shown under
+Settings on the first screen when there is any. Tapping it asks how long a break to take, and it starts then. Ending any break early
+puts what's left in the tank. Air doesn't run out by itself. It's in `Core/Air.swift`, `App/Captain.swift` and `Screens/AirSheet.swift`.
+
+A dive that carries straight on from another gets no bonus metres for starting.
+
+## Notifications and the screen
+
+All local, in `App/Alerts.swift`: when a block starts, when a dive or break is over, clashes, chapters to go over again, and how long
+they've been down (every 30 minutes, every hour or never, in Settings). With Fathom on screen a dive's end and the time marks only make
+a sound, because the screen says it already. LiveContainer only lets local notifications through for an app with **Fix Local Notifications**
+switched on in that app's own settings there. Settings → Send me one now shows whether they work.
+
+The screen stays on while a dive's clock is running (`RootView`), and can sleep when it's paused or over.
 
 ## The widget
 

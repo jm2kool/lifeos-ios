@@ -21,6 +21,11 @@ enum Voice {
         pick(["The clock's stopped, nothing's lost. Come back whenever.", "The sub's floating about without you. It's fine. It's humming.", "Lamp's dimmed, clock's stopped. One tap and you're back down."], d.id)
     }
 
+    /// How long you've been down, on the round numbers.
+    static func mark(_ d: Dive, _ minutes: Int) -> String {
+        d.free ? "\(Rules.breakMinutes(seconds: minutes * 60)) min break earned so far." : "\(Words.minutes(d.plannedSeconds / 60 - minutes)) to go."
+    }
+
     static func open(minutesToday: Int, hour: Int) -> String {
         if minutesToday >= 90 { return "A proper day's diving. More is a bonus." }
         if hour >= 22 { return "Late, dark, quiet. The sea doesn't mind." }

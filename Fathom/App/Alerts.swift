@@ -11,6 +11,13 @@ enum Alerts {
         set { UserDefaults.standard.set(!newValue, forKey: "alertsOff") }
     }
 
+    /// How often it says how long you've been down, in minutes. 0 is never.
+    static var every: Int {
+        get { UserDefaults.standard.object(forKey: "markEvery") as? Int ?? 30 }
+        set { UserDefaults.standard.set(newValue, forKey: "markEvery") }
+    }
+    static let steps = [30, 60, 0]
+
     static func setUp(_ delegate: UNUserNotificationCenterDelegate) {
         center.delegate = delegate
         center.setNotificationCategories([
@@ -29,7 +36,17 @@ enum Alerts {
         ])
     }
 
-    static func ask() async { _ = try? await center.requestAuthorization(options: [.alert, .sound]) }
+    @discardableResult
+    static func ask() async -> Bool { (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false }
+
+    /// One in a few seconds, to see that they get through. False if the phone won't have it.
+    static func trial() async -> Bool {
+        guard await ask() else { return false }
+        do {
+            try await center.add(request("trial", "This is how it sounds", "Fathom can tell you when a dive or a break is over.", in: 5))
+            return true
+        } catch { return false }
+    }
     static func clearDelivered() { center.removeAllDeliveredNotifications() }
 
     /// The next two days of blocks: one when it starts, and one light nudge ten minutes in.
@@ -91,21 +108,46 @@ enum Alerts {
     }
 
     static func dive(_ d: Dive?, now: Date, meal: MealSpan?, next: String?) {
-        center.removePendingNotificationRequests(withIdentifiers: ["dive-end", "dive-meal", "dive-drift", "dive-drift-2", "dive-rest"])
+        let marks = stride(from: 30, through: Rules.freeLimit / 60, by: 30).map { "dive-mark-\($0)" }
+        center.removePendingNotificationRequests(withIdentifiers: ["dive-end", "dive-meal", "dive-drift", "dive-drift-2", "dive-rest"] + marks)
         guard wanted, let d else { return }
+        for m in d.marks(every: every, from: now) { add("dive-mark-\(m.minutes)", "\(Words.minutes(m.minutes)) down", "\(d.title). \(Voice.mark(d, m.minutes))", at: m.at, now: now) }
         switch d.phase {
         case .down where d.free:
             add("dive-end", "That's a very long dive", "Four hours on \(d.title). It's safely logged. Come up and see the sky.", at: d.endsAt(from: now), now: now)
             if let meal { add("dive-meal", "\(meal.name) time", "Come up when you're ready. Everything so far counts.", at: meal.span.start, now: now) }
         case .down:
-            add("dive-end", "You're there", "\(d.title), \(Rules.metres(seconds: d.plannedSeconds)) m deeper. Come and see who turned up.", at: d.endsAt(from: now), now: now)
+            add("dive-end", "You're there", there(d), at: d.endsAt(from: now), now: now)
         case .adrift:
             add("dive-drift", "You're drifting up", Voice.drift(d), at: now, now: now)
             add("dive-drift-2", "The lamp's still on", "\(d.title) is right where you left it.", at: now.addingTimeInterval(300), now: now)
         case .resting:
-            if let end = d.restEndsAt { add("dive-rest", "Break's over", next.map { "Next is \($0). Water's lovely." } ?? "Nothing else planned today. Go be a person.", at: end, now: now) }
+            if let end = d.restEndsAt { add("dive-rest", "Break's over", after(next), at: end, now: now) }
         case .paused, .arrived: break
         }
+    }
+
+    /// A dive or a break that ended this second with the app awake. Ending it takes back the one that was waiting, so this
+    /// one is sent instead, or it could pass in silence.
+    static func over(_ d: Dive, next: String?) {
+        guard wanted else { return }
+        let now = Date()
+        if d.phase == .resting { add("dive-rest-here", "Break's over", after(next), at: now, now: now) } else { add("dive-end-here", "You're there", there(d), at: now, now: now) }
+    }
+
+    private static func there(_ d: Dive) -> String {
+        let s = d.free ? Rules.freeLimit : d.plannedSeconds
+        return "\(Words.minutes(s / 60)) on \(d.title), \(Rules.metres(seconds: s)) m deeper. That's a \(Rules.breakMinutes(seconds: s)) min break, now or saved for later."
+    }
+
+    private static func after(_ next: String?) -> String { next.map { "Next is \($0). Water's lovely." } ?? "Nothing else planned today. Go be a person." }
+
+    private static func request(_ id: String, _ title: String, _ body: String, in wait: TimeInterval) -> UNNotificationRequest {
+        let c = UNMutableNotificationContent()
+        c.title = title
+        c.body = body
+        c.sound = .default
+        return UNNotificationRequest(identifier: id, content: c, trigger: UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false))
     }
 
     private static func add(_ id: String, _ title: String, _ body: String, at date: Date, now: Date, block: Block? = nil, clash: Clash? = nil, chapter: Chapter? = nil) {

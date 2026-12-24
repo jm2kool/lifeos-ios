@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The sub settles, the world answers, and there's one question.
+/// The sub settles, the world answers, and there's one question at a time: is it finished, then what about your break?
 struct LandingScreen: View {
     @Environment(Store.self) private var store
     @Environment(Captain.self) private var captain
@@ -11,6 +11,7 @@ struct LandingScreen: View {
 
     var body: some View {
         if let l = captain.landing {
+            let asks = captain.dive?.asksIfDone == true, answered = captain.dive?.answer != nil
             VStack(spacing: 0) {
                 Text(Voice.arrived(l)).font(.story(29, .medium)).foregroundStyle(Color.foam).multilineTextAlignment(.center)
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
@@ -23,9 +24,9 @@ struct LandingScreen: View {
                     if l.session.bonusM > 0 { Text(l.plunge > 0 ? "+\(l.plunge) m plunge" : "+\(l.session.bonusM) m on the bell").foregroundStyle(Color.lamp) }
                 }
                 .font(.footnote.weight(.medium)).foregroundStyle(Color.haze).opacity(step > 0 ? 1 : 0)
-                Text("\(Rules.breakMinutes(seconds: l.session.focusedSeconds)) min break earned").font(.footnote.weight(.medium)).foregroundStyle(Color.haze).padding(.top, 4).opacity(step > 0 ? 1 : 0)
                 Spacer()
-                VStack(spacing: 7) {
+                // Seen, once you've answered. Then it's about the break.
+                if !answered { VStack(spacing: 7) {
                     if let s = l.met {
                         Text(l.firstTime ? "First sighting" : "Seen again").label(l.firstTime ? .lamp : .haze)
                         Text(s.name).font(.story(27, .medium)).foregroundStyle(Color(hex: s.color))
@@ -35,9 +36,15 @@ struct LandingScreen: View {
                     }
                     if let id = l.stray { Text("\(Strays.name(for: id)) has let go. It's just pleased to see you now.").font(.footnote).foregroundStyle(Color.haze).multilineTextAlignment(.center).padding(.top, 6) }
                 }
-                .opacity(step > 1 ? 1 : 0).offset(y: step > 1 || calm ? 0 : 14)
-                if captain.dive?.blockId != nil || captain.dive?.chapterId != nil { Text(l.session.title).label(.deep).padding(.top, 20).opacity(step > 1 ? 1 : 0) }
+                .opacity(step > 1 ? 1 : 0).offset(y: step > 1 || calm ? 0 : 14) }
+                if asks {
+                    Text(l.session.title).label(.deep).padding(.top, 20).opacity(step > 1 ? 1 : 0)
+                } else {
+                    BreakOffer(minutes: Rules.breakMinutes(seconds: l.session.focusedSeconds)).padding(.top, 26).opacity(step > 0 ? 1 : 0)
+                    TickOff().padding(.top, 14)
+                }
             }
+            .animation(.smooth(duration: 0.5), value: asks)
             .padding(.horizontal, 30).padding(.top, 14).padding(.bottom, 20)
             .shadow(color: .black.opacity(0.7), radius: 10)
             .task {
@@ -50,15 +57,53 @@ struct LandingScreen: View {
                 try? await Task.sleep(for: .milliseconds(1600))
                 if !l.prizes.isEmpty, !Task.isCancelled { chest = true }
             }
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .contain)
             .sheet(isPresented: $chest) { PrizeSheet(prizes: l.prizes) }
         }
     }
 }
 
+/// A break doesn't have to be now. There might be a test in the way.
+private struct BreakOffer: View {
+    var minutes: Int
+
+    var body: some View {
+        VStack(spacing: 5) {
+            Text("\(minutes) min break earned").font(.story(22, .medium)).foregroundStyle(Color.foam)
+            Text("Have it now, or save it for later. If you keep going, it's saved.").font(.subheadline).foregroundStyle(Color.haze).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("offer")
+    }
+}
+
+/// The block's done, so maybe the chapter is as well.
+private struct TickOff: View {
+    @Environment(Ship.self) private var ship
+    @Environment(Store.self) private var store
+    @Environment(Captain.self) private var captain
+
+    var body: some View {
+        if let c = finishedChapter {
+            if c.doneAt == nil {
+                Button { Feel.tap(); ship.finished(c) } label: {
+                    Label("Tick off \(c.name)", systemImage: "circle").font(.subheadline.weight(.medium)).foregroundStyle(Color.foam).padding(.horizontal, 18).frame(height: 44).contentShape(Capsule())
+                }
+                .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule())
+            } else if let n = c.daysLeft(at: store.now, .current), n > 0 {
+                Label("\(c.name) again \(Words.again(n))", systemImage: "checkmark.circle.fill").font(.subheadline.weight(.medium)).foregroundStyle(Color.lamp).frame(minHeight: 44)
+            }
+        }
+    }
+
+    private var finishedChapter: Chapter? {
+        guard let l = captain.landing, l.session.blockId == nil || store.block(l.session.blockId)?.status == .done else { return nil }
+        return store.chapter(l.session.chapterId)
+    }
+}
+
 /// Ten minutes of nothing.
 struct BreakScreen: View {
-    @Environment(Ship.self) private var ship
     @Environment(Store.self) private var store
     @Environment(Captain.self) private var captain
 
@@ -73,26 +118,12 @@ struct BreakScreen: View {
                 if let b = Now.after(.open, blocks: store.blocks, now: store.now, calendar: .current) {
                     Text("Then \(store.title(b)) at \(Words.time(b.startAt))").font(.subheadline).foregroundStyle(Color.haze).padding(.top, 4)
                 }
-                if let c = finishedChapter {
-                    if c.doneAt == nil {
-                        Button { Feel.tap(); ship.finished(c) } label: {
-                            Label("Tick off \(c.name)", systemImage: "circle").font(.subheadline.weight(.medium)).foregroundStyle(Color.foam).padding(.horizontal, 18).frame(height: 44).contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule()).padding(.top, 16)
-                    } else if let n = c.daysLeft(at: store.now, .current), n > 0 {
-                        Label("\(c.name) again \(Words.again(n))", systemImage: "checkmark.circle.fill").font(.subheadline.weight(.medium)).foregroundStyle(Color.lamp).frame(minHeight: 44).padding(.top, 16)
-                    }
-                }
+                TickOff().padding(.top, 16)
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 30).padding(.top, 18).padding(.bottom, 24)
             .shadow(color: .black.opacity(0.6), radius: 8)
         }
-    }
-
-    private var finishedChapter: Chapter? {
-        guard let l = captain.landing, l.session.blockId == nil || store.block(l.session.blockId)?.status == .done else { return nil }
-        return store.chapter(l.session.chapterId)
     }
 
     private func advice(_ end: Date) -> String {

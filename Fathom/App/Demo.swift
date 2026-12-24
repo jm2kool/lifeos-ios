@@ -69,6 +69,7 @@ enum Demo {
                 p.usedAt = p.mark < 3 ? now.addingTimeInterval(-80_000) : nil
                 return p
             }
+            if let n = Int(env["FATHOM_AIR"] ?? "") { b.air = [Breath(id: id(33), minutes: n, at: now)] }
             // One more minute and the next one's yours.
             if env["FATHOM_PRIZE"] != nil {
                 let start = now.addingTimeInterval(-9000)

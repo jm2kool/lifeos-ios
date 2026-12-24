@@ -47,10 +47,14 @@ final class LoopTests: XCTestCase {
         XCTAssertTrue(app.buttons["finished"].waitForExistence(timeout: 90), "it arrives by itself")
         sleep(4); snap("04-landed")
         app.buttons["finished"].tap()
+        XCTAssertTrue(app.buttons["break-now"].waitForExistence(timeout: 5), "then it asks about the break")
+        sleep(1); snap("04b-break-when")
+        app.buttons["break-now"].tap()
         XCTAssertTrue(app.buttons["endbreak"].waitForExistence(timeout: 5))
         sleep(1); snap("05-break")
         app.buttons["endbreak"].tap()
         XCTAssertTrue(app.buttons["dive"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["air"].waitForExistence(timeout: 5), "what was left of the break is kept")
         sleep(2); snap("06-now-after")
     }
 
@@ -166,8 +170,51 @@ final class LoopTests: XCTestCase {
         XCTAssertEqual(water.value as? String, "Easy")
         XCTAssertTrue(when.label.contains("in 12 days"), when.label)
         sleep(1); snap("46-easy")
-        app.buttons["save"].tap(); sleep(1); snap("47-break")
-        XCTAssertTrue(app.buttons["endbreak"].exists)
+        app.buttons["save"].tap()
+        XCTAssertTrue(app.buttons["break-save"].waitForExistence(timeout: 5))
+        sleep(1); snap("47-break-when")
+        app.buttons["break-save"].tap()
+        XCTAssertTrue(app.buttons["dive"].waitForExistence(timeout: 5), "saved, so there's no break now")
+        XCTAssertTrue(app.buttons["air"].label.contains("3 min"), app.buttons["air"].label)
+        sleep(1); snap("48-saved")
+    }
+
+    /// Keep going after a dive and its break is saved. Later, take some of what's in the tank, and get back what isn't used.
+    func testTheAirTank() {
+        let app = launch(["FATHOM_AIR": "22"])
+        let air = app.buttons["air"]
+        XCTAssertTrue(air.waitForExistence(timeout: 20))
+        dive(app)
+        allowAlerts()
+        XCTAssertTrue(app.buttons["surface"].waitForExistence(timeout: 5))
+        sleep(32)
+        app.buttons["surface"].press(forDuration: 1.6)
+        XCTAssertTrue(app.buttons["Another go"].waitForExistence(timeout: 8))
+        app.buttons["Another go"].tap()
+        XCTAssertTrue(app.buttons["keep-going"].waitForExistence(timeout: 5))
+        app.buttons["keep-going"].tap()
+        XCTAssertTrue(app.buttons["surface"].waitForExistence(timeout: 5), "straight back down")
+        sleep(1); snap("70-kept-going")
+        app.buttons["surface"].press(forDuration: 1.6)
+        XCTAssertTrue(air.waitForExistence(timeout: 8))
+        XCTAssertTrue(air.label.contains("25 min"), air.label)
+        sleep(1); snap("71-now")
+        air.tap()
+        XCTAssertTrue(app.buttons["air-5"].waitForExistence(timeout: 5))
+        sleep(1); snap("72-tank")
+        app.buttons["air-5"].tap()
+        app.buttons["save"].tap()
+        XCTAssertTrue(app.buttons["endbreak"].waitForExistence(timeout: 5), "the break is running")
+        sleep(1); snap("73-break")
+        app.buttons["endbreak"].tap()
+        XCTAssertTrue(air.waitForExistence(timeout: 5))
+        XCTAssertTrue(air.label.contains("25 min"), "what wasn't used goes back: \(air.label)")
+        app.buttons["Settings"].tap()
+        let trial = app.buttons["trial"]
+        for _ in 0..<6 where !trial.isHittable { app.swipeUp() }
+        trial.tap()
+        sleep(1); snap("74-settings")
+        sleep(5); snap("75-heard")
     }
 
     private func slide(_ water: XCUIElement, from: Double, to: Double) {
@@ -220,6 +267,8 @@ final class LoopTests: XCTestCase {
         app.buttons["Save it for later"].tap()
         XCTAssertTrue(app.buttons["finished"].waitForExistence(timeout: 5))
         app.buttons["finished"].tap()
+        XCTAssertTrue(app.buttons["break-now"].waitForExistence(timeout: 5))
+        app.buttons["break-now"].tap()
         XCTAssertTrue(app.buttons["endbreak"].waitForExistence(timeout: 5))
         app.buttons["endbreak"].tap()
         XCTAssertTrue(app.buttons["Logbook"].waitForExistence(timeout: 5))

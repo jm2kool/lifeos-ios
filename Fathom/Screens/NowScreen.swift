@@ -15,11 +15,14 @@ struct NowScreen: View {
                         NextReward(quiet: true)
                     }
                     Spacer()
-                    Button { ship.showsSettings = true } label: {
-                        Image(systemName: "slider.horizontal.3").font(.system(size: 16, weight: .medium)).foregroundStyle(Color.haze).frame(width: 44, height: 44).contentShape(Circle())
+                    VStack(alignment: .trailing, spacing: 14) {
+                        Button { ship.showsSettings = true } label: {
+                            Image(systemName: "slider.horizontal.3").font(.system(size: 16, weight: .medium)).foregroundStyle(Color.haze).frame(width: 44, height: 44).contentShape(Circle())
+                        }
+                        .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Circle())
+                        .accessibilityLabel("Settings")
+                        AirLeft()
                     }
-                    .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Circle())
-                    .accessibilityLabel("Settings")
                 }
                 VStack(spacing: 14) {
                     Briefing().allowsHitTesting(false)

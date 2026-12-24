@@ -24,6 +24,12 @@ struct Dive: Codable, Equatable, Sendable {
     private(set) var driftSeconds = 0
     private(set) var endedAt: Date?
     private(set) var restEndsAt: Date?
+    /// What you said about the block after landing. The break is asked about next.
+    private(set) var answer: Session.Outcome?
+    /// Minutes of saved air this break is using. Only for a break that isn't the end of a dive.
+    private(set) var fromTank: Int?
+    /// Straight on from the dive before, so nothing extra for starting on time or for finally starting.
+    var carriesOn: Bool?
 
     init(id: UUID = UUID(), block: Block? = nil, title: String, subjectId: UUID? = nil, chapterId: UUID? = nil, startedAt: Date,
          plannedMinutes: Int, strayPushes: Int = 0, fromDepth: Int = 0) {
@@ -39,6 +45,16 @@ struct Dive: Codable, Equatable, Sendable {
         runningSince = startedAt
     }
 
+    /// A break you'd saved, taken now. It has no dive before it.
+    static func breather(minutes: Int, at now: Date) -> Dive {
+        var d = Dive(title: "Break", startedAt: now, plannedMinutes: 0)
+        d.phase = .resting
+        d.runningSince = nil
+        d.fromTank = minutes
+        d.restEndsAt = now.addingTimeInterval(Double(minutes * 60))
+        return d
+    }
+
     var free: Bool { plannedSeconds == 0 }
     private var limit: TimeInterval { Double(free ? Rules.freeLimit : plannedSeconds) }
     var isUnderway: Bool { phase == .down || phase == .paused || phase == .adrift }
@@ -49,7 +65,23 @@ struct Dive: Codable, Equatable, Sendable {
 
     func remaining(at now: Date) -> TimeInterval { limit - focused(at: now) }
     /// What it has earned so far.
-    func breakMinutes(at now: Date) -> Int { Rules.breakMinutes(seconds: Int(focused(at: now).rounded())) }
+    func breakMinutes(at now: Date) -> Int { fromTank ?? Rules.breakMinutes(seconds: Int(focused(at: now).rounded())) }
+    /// Whether there's a question about the block or chapter before the one about the break.
+    var asksIfDone: Bool { phase == .arrived && answer == nil && (blockId != nil || chapterId != nil) }
+    /// What's left of the break, to the nearest minute.
+    func restLeft(at now: Date) -> Int { phase == .resting ? max(0, Int(((restEndsAt?.timeIntervalSince(now) ?? 0) / 60).rounded())) : 0 }
+
+    struct Mark: Equatable, Sendable { var minutes: Int, at: Date }
+    /// When you'll have been down for each round number of minutes, if nothing stops the clock. Not one that's about to end anyway.
+    func marks(every step: Int, from now: Date) -> [Mark] {
+        guard step > 0, phase == .down else { return [] }
+        let done = focused(at: now)
+        return stride(from: step, to: Int(limit) / 60, by: step)
+            .filter { Double($0 * 60) > done && marked($0) }
+            .map { Mark(minutes: $0, at: now.addingTimeInterval(Double($0 * 60) - done)) }
+    }
+    func marked(_ minutes: Int) -> Bool { free || minutes * 60 <= plannedSeconds - Rules.nearlyThere }
+
     /// When it will be over if nothing stops it.
     func endsAt(from now: Date) -> Date { now.addingTimeInterval(remaining(at: now)) }
     func depth(at now: Date) -> Int { fromDepth + Rules.metres(seconds: Int(focused(at: now))) }
@@ -106,6 +138,11 @@ struct Dive: Codable, Equatable, Sendable {
         phase = .arrived
     }
 
+    mutating func answered(_ outcome: Session.Outcome) {
+        guard phase == .arrived else { return }
+        answer = outcome
+    }
+
     mutating func rest(from now: Date) {
         guard phase == .arrived else { return }
         phase = .resting
@@ -122,7 +159,7 @@ struct Dive: Codable, Equatable, Sendable {
         var s = Session(id: id, blockId: blockId, subjectId: subjectId, chapterId: chapterId, title: title, startedAt: startedAt,
                         endedAt: max(startedAt, endedAt ?? startedAt), focusedSeconds: seconds, plannedMinutes: plannedSeconds / 60,
                         driftCount: driftCount, driftSeconds: driftSeconds, strayPushes: strayPushes, outcome: outcome)
-        s.bonusM = Rules.bonus(block: block, startedAt: startedAt, focusedSeconds: seconds)
+        s.bonusM = carriesOn == true ? 0 : Rules.bonus(block: block, startedAt: startedAt, focusedSeconds: seconds)
         return s
     }
 }

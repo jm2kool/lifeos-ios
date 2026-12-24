@@ -33,9 +33,12 @@ struct RootView: View {
         .sheet(isPresented: $ship.showsSettings) { SettingsScreen() }
         .sheet(item: $ship.asking) { AskSheet(clash: $0.clash) }
         .sheet(isPresented: $ship.showsRewards) { RewardsScreen().presentationDetents([.large]).presentationDragIndicator(.visible) }
+        .sheet(isPresented: $ship.showsAir) { AirSheet() }
         .fullScreenCover(item: $ship.rating) { DepthScreen(rating: $0) }
         .onChange(of: captain.landing) { _, l in if let l { ship.landed(l) } }
         .onChange(of: captain.dive?.phase) { ship.updateSea() }
+        // The screen stays on while the clock's running. Paused or landed, it can sleep again.
+        .onChange(of: captain.dive?.phase == .down && phase == .active, initial: true) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
         .onChange(of: ship.place) { ship.updateSea() }
         .onChange(of: store.sea) { ship.updateSea() }
         .onChange(of: store.chosen) { ship.updateSea() }

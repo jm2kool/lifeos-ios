@@ -12,6 +12,7 @@ struct Book {
     var asks: [Ask] = []
     var rewards: [Reward] = []
     var prizes: [Prize] = []
+    var air: [Breath] = []
     var settingsRows: [Settings] = [Settings()]
 
     var settings: Settings { settingsRows.first ?? Settings() }
@@ -26,7 +27,7 @@ struct Book {
 
     /// Rows point at each other, so they're sent in this order.
     static let order = [Settings.table, Subject.table, Chapter.table, Exam.table, Block.table, Session.table, CalendarEvent.table, Ask.table,
-                        Reward.table, Prize.table]
+                        Reward.table, Prize.table, Breath.table]
 
     // MARK: Changing things
 
@@ -68,7 +69,7 @@ struct Book {
         let all = asked == 0
         take(Subject.self, rows, all); take(Chapter.self, rows, all); take(Exam.self, rows, all); take(Block.self, rows, all)
         take(Session.self, rows, all); take(CalendarEvent.self, rows, all); take(Ask.self, rows, all)
-        take(Reward.self, rows, all); take(Prize.self, rows, all)
+        take(Reward.self, rows, all); take(Prize.self, rows, all); take(Breath.self, rows, all)
         takeSettings(rows[Settings.table]?.last)
         if let rev = (reply["rev"] as? NSNumber)?.intValue { cursor = max(cursor, rev) }
 
@@ -116,7 +117,7 @@ struct Book {
         let rows: [String: Any] = try [
             Subject.table: dicts(subjects), Chapter.table: dicts(chapters), Exam.table: dicts(exams), Block.table: dicts(blocks),
             Session.table: dicts(sessions), CalendarEvent.table: dicts(events), Ask.table: dicts(asks), Settings.table: dicts(settingsRows),
-            Reward.table: dicts(rewards), Prize.table: dicts(prizes),
+            Reward.table: dicts(rewards), Prize.table: dicts(prizes), Breath.table: dicts(air),
         ]
         return try JSONSerialization.data(withJSONObject: ["rows": rows, "pending": outbox, "cursor": cursor])
     }
@@ -130,7 +131,7 @@ struct Book {
         func read<T: SyncRow>(_ t: T.Type) -> [T] { (rows[T.table] ?? []).compactMap { try? SyncCodec.row(t, from: $0) } }
         subjects = read(Subject.self); chapters = read(Chapter.self); exams = read(Exam.self); blocks = read(Block.self)
         sessions = read(Session.self); events = read(CalendarEvent.self); asks = read(Ask.self)
-        rewards = read(Reward.self); prizes = read(Prize.self)
+        rewards = read(Reward.self); prizes = read(Prize.self); air = read(Breath.self)
         let s = read(Settings.self)
         if !s.isEmpty { settingsRows = s }
         for change in d["pending"] as? [[String: Any]] ?? [] {

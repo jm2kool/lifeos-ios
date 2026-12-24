@@ -42,7 +42,9 @@ final class Deck: NSObject, UIApplicationDelegate, UNUserNotificationCenterDeleg
         // While you're looking at the sea, the sea says it. And nothing about lunch during a dive.
         let id = n.request.identifier
         if id.hasPrefix("clash") || id.hasPrefix("again") { return await MainActor.run { Ship.shared.captain.dive?.isUnderway == true ? [] : [.banner, .sound] } }
-        return id.hasPrefix("block") ? [.banner, .sound] : []
+        // A screen that's stayed on through the dive still makes a sound when it's time to look up.
+        if id == "dive-end-here" || id.hasPrefix("dive-mark") { return [.sound] }
+        return id.hasPrefix("block") || id == "dive-rest-here" || id == "trial" ? [.banner, .sound] : []
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async {

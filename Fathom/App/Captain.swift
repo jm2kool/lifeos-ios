@@ -54,15 +54,18 @@ final class Captain {
     // MARK: Going down
 
     /// `minutes` is just for this one dive. 0 is no limit.
-    func start(_ block: Block? = nil, subject: UUID? = nil, chapter: Chapter? = nil, minutes: Int? = nil) {
+    func start(_ block: Block? = nil, subject: UUID? = nil, chapter: Chapter? = nil, minutes: Int? = nil, carryingOn: Bool = false) {
         guard dive == nil || dive?.phase == .resting else { return }
+        if dive != nil { endBreak() }
         let date = Date()
         let title = block.map(store.title) ?? chapter?.name ?? store.subject(subject)?.name ?? "Open water"
-        let stage = block.map { Strays.stage(of: $0, at: date) } ?? 0
+        let stage = carryingOn ? 0 : block.map { Strays.stage(of: $0, at: date) } ?? 0
         landing = nil
         welcomeBack = nil
-        change(Dive(block: block, title: title, subjectId: subject ?? chapter?.subjectId, chapterId: chapter?.id, startedAt: date,
-                    plannedMinutes: store.schedule.diveMinutes(startingAt: date, wanting: minutes.map { max(0, min(240, $0)) }), strayPushes: stage, fromDepth: store.sea.depth))
+        var d = Dive(block: block, title: title, subjectId: subject ?? chapter?.subjectId, chapterId: chapter?.id, startedAt: date,
+                     plannedMinutes: store.schedule.diveMinutes(startingAt: date, wanting: minutes.map { max(0, min(240, $0)) }), strayPushes: stage, fromDepth: store.sea.depth)
+        if carryingOn { d.carriesOn = true }
+        change(d)
         Feel.dive()
         run()
         Task { await Alerts.ask(); self.diveAlerts(); self.planAlerts?() }
@@ -91,7 +94,7 @@ final class Captain {
     private func land() {
         guard let d = dive else { return }
         let block = store.block(d.blockId)
-        var s = d.session(outcome: nil, block: block)
+        var s = d.session(outcome: d.answer, block: block)
         store.put(s)
         let entry = store.sea.log.last { $0.id == s.id }
         s.met = entry?.sighting?.name
@@ -102,40 +105,101 @@ final class Captain {
         diveAlerts()
     }
 
-    /// The one question: finished it, or does it need another go?
+    /// The first question, if there was something to finish: is it, or does it need another go? The break comes after.
     func finish(_ outcome: Session.Outcome) {
-        guard let d = dive, d.phase == .arrived else { return }
-        let date = Date()
-        if var s = landing?.session ?? store.book.sessions.first(where: { $0.id == d.id }) {
-            s.outcome = outcome
-            store.put(s)
+        guard let d = dive, d.asksIfDone else { return }
+        record(outcome, d)
+        if outcome == .done, var b = store.block(d.blockId) {
+            b.status = .done
+            b.doneAt = Date()
+            store.put(b)
         }
-        if var b = store.block(d.blockId) {
-            if outcome == .done {
-                b.status = .done
-                b.doneAt = date
-                store.put(b)
-            } else if let next = store.schedule.firstOpening(after: date.addingTimeInterval(Double(d.breakMinutes(at: date) * 60)), length: b.duration, busy: store.busy(except: b.id)) {
-                // Another go isn't putting it off, so this move doesn't count.
-                let long = b.duration
-                b.startAt = next
-                b.endAt = next.addingTimeInterval(long)
-                store.put(b)
-                store.toast = .init(text: "\(store.title(b)) is waiting at \(Words.time(next)). That doesn't count as putting it off.")
-            }
-        }
-        store.chosen = nil
-        store.again = nil
-        edit { $0.rest(from: date) }
+        edit { $0.answered(outcome) }
         planAlerts?()
         Feel.tap()
         if outcome == .done, let c = store.chapter(d.chapterId), c.doneAt != nil { wentOver?(c) }
     }
 
+    /// The break, now.
+    func rest() {
+        guard let d = dive, d.phase == .arrived else { return }
+        let date = Date()
+        if let next = wrapUp(d, from: date.addingTimeInterval(Double(d.breakMinutes(at: date) * 60))) { store.toast = .init(text: next) }
+        edit { $0.rest(from: date) }
+        planAlerts?()
+        Feel.tap()
+    }
+
+    /// The break, later: it goes in the tank until you come up for it.
+    func saveBreak() {
+        guard let d = dive, d.phase == .arrived else { return }
+        let date = Date(), n = d.breakMinutes(at: date)
+        let next = wrapUp(d, from: date)
+        store.air(d.id, minutes: n)
+        close()
+        store.toast = .init(text: ["\(Words.minutes(n)) saved in your air tank.", next].compactMap { $0 }.joined(separator: " "))
+        Feel.tug()
+    }
+
+    /// Straight back down, on the same thing if it isn't finished. The break is saved.
+    func carryOn() {
+        guard let d = dive, d.phase == .arrived else { return }
+        let n = d.breakMinutes(at: Date()), more = d.answer == .more
+        if d.answer == nil { record(.done, d) }
+        store.chosen = nil
+        store.again = nil
+        store.air(d.id, minutes: n)
+        close()
+        start(more ? store.block(d.blockId) : nil, subject: d.subjectId, chapter: more ? store.chapter(d.chapterId) : nil, minutes: d.plannedSeconds / 60, carryingOn: true)
+        store.toast = .init(text: "\(Words.minutes(n)) saved in your air tank.")
+    }
+
+    /// A break you'd saved, now that there's time for it.
+    func breathe(_ minutes: Int) {
+        let n = min(minutes, store.air)
+        guard dive == nil, n > 0 else { return }
+        let d = Dive.breather(minutes: n, at: Date())
+        store.air(d.id, minutes: -n)
+        landing = nil
+        change(d)
+        run()
+        Feel.tug()
+        Task { await Alerts.ask(); self.diveAlerts() }
+    }
+
+    /// Over, or cut short. What's left of it goes in the tank.
     func endBreak() {
+        if let d = dive, case let left = d.restLeft(at: Date()), left > 0 {
+            store.air(d.id, minutes: left - (d.fromTank ?? 0))
+            store.toast = .init(text: "\(Words.minutes(left)) left, back in your air tank.")
+        }
+        close()
+    }
+
+    private func close() {
         change(nil)
         landing = nil
         planAlerts?()
+    }
+
+    private func record(_ outcome: Session.Outcome, _ d: Dive) {
+        guard var s = landing?.session ?? store.book.sessions.first(where: { $0.id == d.id }) else { return }
+        s.outcome = outcome
+        store.put(s)
+    }
+
+    /// Leaves everything in order behind a dive. If the block needs another go, it's found a time, and this says when.
+    private func wrapUp(_ d: Dive, from date: Date) -> String? {
+        if d.answer == nil { record(.done, d) }
+        store.chosen = nil
+        store.again = nil
+        guard d.answer == .more, var b = store.block(d.blockId), let next = store.schedule.firstOpening(after: date, length: b.duration, busy: store.busy(except: b.id)) else { return nil }
+        // Another go isn't putting it off, so this move doesn't count.
+        let long = b.duration
+        b.startAt = next
+        b.endAt = next.addingTimeInterval(long)
+        store.put(b)
+        return "\(store.title(b)) is waiting at \(Words.time(next)). That doesn't count as putting it off."
     }
 
     // MARK: Wandering off
@@ -196,10 +260,12 @@ final class Captain {
         if d.arriveIfDone(at: now) {
             change(d)
             land()
+            if let end = d.endedAt, now.timeIntervalSince(end) < 3 { Alerts.over(d, next: nextTitle) }
         } else if d.phase == .arrived, landing == nil {
             land()
         } else if d.phase == .resting, let end = d.restEndsAt, now >= end {
             endBreak()
+            if now.timeIntervalSince(end) < 3 { Alerts.over(d, next: nextTitle) }
         }
     }
 
@@ -225,5 +291,6 @@ final class Captain {
                         since: down && d.free ? now.addingTimeInterval(-d.focused(at: now)) : nil, plannedMinutes: d.plannedSeconds / 60)
     }
 
-    private func diveAlerts() { Alerts.dive(dive, now: Date(), meal: store.schedule.nextMeal(after: Date()), next: Now.after(.open, blocks: store.blocks, now: Date(), calendar: .current).map(store.title)) }
+    private var nextTitle: String? { Now.after(.open, blocks: store.blocks, now: Date(), calendar: .current).map(store.title) }
+    private func diveAlerts() { Alerts.dive(dive, now: Date(), meal: store.schedule.nextMeal(after: Date()), next: nextTitle) }
 }

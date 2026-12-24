@@ -7,6 +7,9 @@ struct SettingsScreen: View {
     @Environment(Captain.self) private var captain
     @Environment(\.dismiss) private var dismiss
     @State private var alerts = Alerts.wanted
+    @State private var every = Alerts.every
+    /// Whether the trial notification got through, once it's been tried.
+    @State private var heard: Bool?
 
     var body: some View {
         @Bindable var captain = captain
@@ -23,7 +26,7 @@ struct SettingsScreen: View {
                     ForEach(Rules.breaks, id: \.from) { b in
                         LabeledContent(b.from == 0 ? "Any dive" : "\(Words.minutes(b.from)) or more", value: "\(b.rest) min")
                     }
-                } header: { Text("Breaks you earn") } footer: { Text("It's the time you really spent down that counts, whatever you'd planned.") }
+                } header: { Text("Breaks you earn") } footer: { Text("It's the time you really spent down that counts, whatever you'd planned. A break you save waits in your air tank, on the first screen.") }
                 Section {
                     NavigationLink { RewardsScreen().navigationTitle("Rewards") } label: { Label("Rewards", systemImage: "gift") }
                 } footer: { Text("Bigger than a break: every \(Rewards.hours(.nice)) hours of focus brings one up.") }
@@ -56,6 +59,19 @@ struct SettingsScreen: View {
                         Alerts.wanted = on
                         if on { Task { await Alerts.ask() } }
                         ship.planAlerts()
+                    }
+                    if alerts {
+                        Picker("Say how long I've been down", selection: $every) {
+                            ForEach(Alerts.steps, id: \.self) { Text($0 == 0 ? "Never" : $0 == 60 ? "Every hour" : "Every \($0) min") }
+                        }
+                        .onChange(of: every) { _, m in Alerts.every = m }
+                        Button("Send me one now") { Task { heard = await Alerts.trial() } }.accessibilityIdentifier("trial")
+                    }
+                } footer: {
+                    switch heard {
+                    case nil: Text("When a block starts, when a dive or a break is over, and how long you've been down.")
+                    case true?: Text("It's coming in five seconds. Lock the phone to see it there. If nothing comes, hold Fathom in LiveContainer, open its settings and turn on Fix Local Notifications.")
+                    case false?: Text("The phone said no. In LiveContainer, hold Fathom, open its settings and turn on Fix Local Notifications. Then allow notifications for LiveContainer in the phone's own Settings.").foregroundStyle(.orange)
                     }
                 }
                 Section {

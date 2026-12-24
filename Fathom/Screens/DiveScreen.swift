@@ -37,6 +37,12 @@ struct DiveScreen: View {
                 Feel.tug()
                 say(d.strayPushes > 0 ? "Everyone's let go of the line." : "Settling in nicely.")
             }
+            .onChange(of: Alerts.wanted && Alerts.every > 0 ? Int(focused / 60) / Alerts.every : 0) { was, n in
+                let m = n * Alerts.every
+                guard n > was, d.marked(m) else { return }
+                Feel.tug()
+                say("\(Words.minutes(m)) down. \(Voice.mark(d, m))")
+            }
             .onAppear { if let away = captain.welcomeBack { back(away) } }
             .onChange(of: captain.welcomeBack) { _, away in if let away { back(away) } }
         }

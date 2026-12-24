@@ -17,6 +17,8 @@ enum Rules {
     static let trenchFloor = 10_935
     /// A free dive has no end of its own, but one you forgot about shouldn't count all night.
     static let freeLimit = 4 * 3600
+    /// This close to the end, nobody needs telling how long they've been down.
+    static let nearlyThere = 5 * 60
     /// The break a dive earns: from this many minutes down, this many off.
     static let breaks = [(0, 3), (15, 5), (30, 10), (60, 15), (90, 20), (120, 30)].map { Earned(from: $0.0, rest: $0.1) }
     struct Earned: Equatable, Sendable { var from: Int, rest: Int }

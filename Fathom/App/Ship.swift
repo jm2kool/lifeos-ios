@@ -34,6 +34,7 @@ final class Ship {
     }
     var asking: Asking?
     var showsRewards = false
+    var showsAir = false
     /// A chapter just finished, or gone over again. Its next time is already set; this asks how hard it was.
     struct Rating: Identifiable {
         let id = UUID()
@@ -88,18 +89,38 @@ final class Ship {
     /// The big button. Whatever you picked, or whatever the plan says, or just open water.
     func dive(_ block: Block? = nil, subject: UUID? = nil, minutes: Int? = nil) {
         guard captain.dive == nil || captain.dive?.phase == .resting else { return }
+        let target = subject == nil ? block ?? store.target : block
+        let over = subject == nil && target == nil ? store.chapter(store.again) : nil
+        let long = minutes ?? target.flatMap(store.revision) ?? over?.minutes
+        descend { captain.start(target, subject: subject, chapter: over, minutes: long) }
+    }
+
+    /// Landed, and going straight back down.
+    func carryOn() {
+        guard captain.dive?.phase == .arrived else { return }
+        descend { captain.carryOn() }
+    }
+
+    private func descend(_ start: () -> Void) {
         place = .now
         showsSettings = false
         showsRewards = false
+        showsAir = false
         touched = nil
         choice = nil
         world.charge = 0
         world.drop(0.9)
-        let target = subject == nil ? block ?? store.target : block
-        let over = subject == nil && target == nil ? store.chapter(store.again) : nil
-        let long = minutes ?? target.flatMap(store.revision) ?? over?.minutes
-        withAnimation(.smooth(duration: 0.7)) { captain.start(target, subject: subject, chapter: over, minutes: long) }
+        withAnimation(.smooth(duration: 0.7), start)
         if captain.dive?.free == true { world.unleash() }
+        updateSea()
+    }
+
+    /// Time for a break you'd saved.
+    func breathe(_ minutes: Int) {
+        place = .now
+        showsAir = false
+        choice = nil
+        withAnimation(.smooth(duration: 0.7)) { captain.breathe(minutes) }
         updateSea()
     }
 

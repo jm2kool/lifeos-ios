@@ -21,6 +21,7 @@ struct Dock: View {
         }
         .animation(.bouncy(duration: 0.5, extraBounce: 0.05), value: ship.place)
         .animation(.bouncy(duration: 0.5, extraBounce: 0.05), value: captain.dive?.phase)
+        .animation(.bouncy(duration: 0.5, extraBounce: 0.05), value: captain.dive?.asksIfDone)
     }
 
     // MARK: Nothing going on
@@ -63,16 +64,16 @@ struct Dock: View {
     }
 
     @ViewBuilder private var landed: some View {
-        if captain.dive?.blockId != nil || captain.dive?.chapterId != nil {
+        if captain.dive?.asksIfDone == true {
             wide(lit: false) { captain.finish(.more) } label: { Text("Another go").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.foam) }
                 .glassEffectID("left", in: glass)
             wide(lit: true) { captain.finish(.done) } label: { Text("Finished it").font(.system(size: 17, weight: .bold)) }
                 .glassEffectID("main", in: glass)
                 .accessibilityIdentifier("finished")
         } else {
-            wide(lit: true) { captain.finish(.done) } label: { Text("Take your break").font(.system(size: 17, weight: .bold)) }
-                .glassEffectID("main", in: glass)
-                .accessibilityIdentifier("finished")
+            choice("Save it", "break-save", lit: false) { withAnimation(.smooth(duration: 0.6)) { captain.saveBreak() } }.glassEffectID("left", in: glass)
+            choice("Break now", "break-now", lit: true) { captain.rest() }.glassEffectID("main", in: glass)
+            choice("Keep going", "keep-going", lit: false) { ship.carryOn() }.glassEffectID("right", in: glass)
         }
     }
 
@@ -85,6 +86,11 @@ struct Dock: View {
     }
 
     // MARK: Pieces
+
+    private func choice(_ name: String, _ id: String, lit: Bool, _ act: @escaping () -> Void) -> some View {
+        wide(lit: lit, act) { Text(name).font(.system(size: 16, weight: lit ? .bold : .semibold)).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 8) }
+            .accessibilityIdentifier(id)
+    }
 
     private func round(_ symbol: String, _ name: String, on: Bool, _ act: @escaping () -> Void) -> some View {
         Button { Feel.tick(); act() } label: {
