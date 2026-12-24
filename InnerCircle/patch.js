@@ -1,14 +1,14 @@
 const fs=require('fs');const P='public/';
 function edit(f,L){let s=fs.readFileSync(P+f,'utf8');for(const [a,b] of L){if(s.split(a).length!==2)throw new Error(f+': '+(s.split(a).length-1)+'x '+a);s=s.split(a).join(b)}fs.writeFileSync(P+f,s)}
-edit('index.html',[['inner.css?v=4','inner.css?v=5'],['inner.js?v=4','inner.js?v=5'],['app.js?v=23','app.js?v=24']]);
 edit('assets/app.js',[
-["VX=L.used?'V':'VII',nth=L.used?'fifth':'seventh'","VX='VII',nth='seventh'"],
-["${Z===CARD_N?'VII':'V'}","VII"],
-["Inner Inner Circle member</b>","${CLUB} member</b>"],
-["it is on the house.</div>`:''}${tiersOf(e).map(t=>`<div class=\"tier\"><div class=\"p\">${fr?`<s>${esc(t.p)}</s> ₹0`:esc(t.p)}</div>","it is on the house.</div>`:past?'':iiOffNote()}${tiersOf(e).map(t=>`<div class=\"tier\"><div class=\"p\">${fr?`<s>${esc(t.p)}</s> ₹0`:!past&&iiPrice(t.p)?`<s>${esc(t.p)}</s> ${esc(iiPrice(t.p))}`:esc(t.p)}</div>"],
-["<b>₹0</b></div><i>ON THE HOUSE</i>`:`","<b>₹0</b></div><i>ON THE HOUSE</i>`:iiPrice(t.p)?`<div class=\"pr fr\"><s>${esc(t.p)}</s><b>${esc(iiPrice(t.p))}</b></div><i>10% OFF</i>`:`"],
-["was:'',free:true};\n","was:'',free:true};\n else if(tk&&iiPrice(tk.p))tk={...tk,p:iiPrice(tk.p),was:tk.p,off:10};\n"],
-["₹0`:esc(t.p)}</dd>`:''}","₹0`:`${t.off?`<s>${esc(t.was)}</s> `:''}${esc(t.p)}`}</dd>`:''}${t.off?`<dt>MEMBER</dt><dd>10% off</dd>`:''}"],
-["normally '+esc(a.tier.was):''})`:''}</p>","normally '+esc(a.tier.was):''})`:a.tier.off?` (10% off, normally ${esc(a.tier.was)})`:''}</p>"],
-["normally '+a.tier.was:''})`:a.tier.p);","normally '+a.tier.was:''})`:a.tier.off?`${a.tier.p} (10% off, normally ${a.tier.was})`:a.tier.p);"],
-[" if(isFreeApp(a)){const need="," out+=iiOffBox(a,st);\n if(isFreeApp(a)){const need="]]);
+["animation-delay:${i*.12}s;${evTheme(e.acc)}\" onclick=\"go('event','${esc(e.id)}')\" onkeydown=\"if(event.key==='Enter'||event.key===' '){event.preventDefault();go('event','${esc(e.id)}')}\"","animation-delay:${i*.12}s;${evTheme(e.acc)}\" onclick=\"openEv('${esc(e.id)}')\" onkeydown=\"if(event.key==='Enter'||event.key===' '){event.preventDefault();openEv('${esc(e.id)}')}\""],
+["onclick=\"go('event','${esc(a.eventId)}')\"","onclick=\"openEv('${esc(a.eventId)}')\""],
+["[e.id]||{}).on?' · on':''}</button><button class=\"chip\" onclick=\"camEdit","[e.id]||{}).on?' · on':' · off'}</button><button class=\"chip\" onclick=\"camEdit"]]);
+edit('assets/envelope.js',[
+["<button class=\"ex-x\" type=\"button\" aria-label=\"Close\" data-a=\"x\">×</button>","${o.replay?'<button class=\"ex-skip\" type=\"button\" data-a=\"x\">Skip</button>':'<button class=\"ex-x\" type=\"button\" aria-label=\"Close\" data-a=\"x\">×</button>'}"],
+["const showCta=()=>{","const showCta=()=>{const sk=q('.ex-skip');if(sk)sk.remove();"]]);
+{const f=P+'assets/camera.js';let s=fs.readFileSync(f,'utf8');const i=s.indexOf("return [guestAsked['i'+k]"),j=s.indexOf("guestAsked['r'+k]||",i);if(i<0||j<0)throw new Error('camera');
+ s=s.slice(0,i)+"invFollow(eid);\n  return ["+s.slice(j);fs.writeFileSync(f,s)}
+edit('assets/camera.js',[["function clearGuestExtras(){","function clearGuestExtras(){invStop();"],["/* letters are read once; camera settings are","/* letters (invFollow) and camera settings are"]]);
+/* every changed file gets a new version number */
+{let s=fs.readFileSync(P+'index.html','utf8');for(const f of ['app.js','envelope.js','camera.js','inner.js','inner.css']){const n=s.replace(new RegExp('('+f.replace('.','\\.')+'\\?v=)(\\d+)'),(m,a,v)=>a+(+v+1));if(n===s)throw new Error('version '+f);s=n}fs.writeFileSync(P+'index.html',s)}

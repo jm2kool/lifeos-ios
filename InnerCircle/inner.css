@@ -61,7 +61,6 @@ body:has(.iix) #bnav{visibility:hidden}
 .iim .iic-sw{animation:iisw 7s ease-in-out 1.2s infinite}@keyframes iisw{0%{transform:translateX(-160%) skewX(-18deg)}28%,100%{transform:translateX(420%) skewX(-18deg)}}
 .iim-c::before{content:"";position:absolute;z-index:-1;inset:-34px;background:radial-gradient(closest-side,#dba65a73,#dba65a2e 55%,#0000);animation:iib 4.5s ease-in-out infinite alternate}
 .iim-c{cursor:grab;perspective:1100px;touch-action:pan-y;user-select:none;-webkit-user-select:none}.iim-3{position:relative;transform-style:preserve-3d;will-change:transform}.iim-f,.iim-k{-webkit-backface-visibility:hidden;backface-visibility:hidden}.iim-f,.iim-k{border-radius:18px;box-shadow:0 14px 30px #0d030280}.iim-k{position:absolute;inset:0;transform:rotateY(180deg)}
-.iim-r{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 4px 0;font-size:11.5px;color:#cdb48a}.iim-r button{padding:8px 0;background:none;color:var(--ch2);font:600 11.5px var(--sans);text-decoration:underline;text-underline-offset:3px;text-decoration-color:#C99A5C80}
 .lc-g.four{grid-template-columns:repeat(2,1fr);padding:0 13%}
 /* all the cards, side by side: the neighbours peek in at the edges */
 .lcs.many{display:flex;align-items:center;gap:12px;margin:-14px -18px 0;padding:14px 30px 30px;overflow:auto hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}.lcs::-webkit-scrollbar{display:none}
@@ -103,7 +102,7 @@ html.inner,.inner body{background-color:#080706;color:var(--iv)}.inner nav:not(.
 .inner .card.iiz{background:#0a0908;box-shadow:0 0 0 1px var(--gd),inset 0 0 0 7px #0a0908,inset 0 0 0 8px var(--ln)}.inner .iizp{background:#080706}
 .inner .toast{background:var(--gd);color:#0b0a08}.inner .lcd i{background:var(--ln)}.inner .lcd .on i{background:var(--gd)}
 .inner .lc{--brass:#C9A35B;--brass-hi:#E3C98F;--wall1:#0d0b09;--wall2:#0d0b09;--wall3:#0d0b09;--parch:#F5EFE2;filter:drop-shadow(0 0 .6px #C9A35B) drop-shadow(0 0 .6px #C9A35B)}.inner .lc-in,.inner .lc-stub{background:#0d0b09}.inner .seal:not(.ready):not(.claimed){box-shadow:inset 0 0 0 5px #0d0b09,inset 0 0 0 6px #C9A35B4d}
-.inner .iim-r{color:#CFC3AA}.inner .iim-r button{color:var(--gd)}
+
 .inner .preview-pill{background:#0b0a08;box-shadow:0 0 0 1px var(--ln)}
 
 /* the printed ticket: one movement from slot to tilt, clipped only at the slot, torn edge drawn on the paper itself */
@@ -114,3 +113,5 @@ html.inner,.inner body{background-color:#080706;color:var(--iv)}.inner nav:not(.
 .done.pr .ptk img{height:58px}.done.pr .brandl{letter-spacing:.34em;white-space:nowrap}
 @keyframes tkprint{0%{transform:translateY(-104%) rotate(0)}11%,15%{transform:translateY(-82%) rotate(0)}27%,31%{transform:translateY(-58%) rotate(0)}43%,48%{transform:translateY(-34%) rotate(0)}61%,66%{transform:translateY(-10%) rotate(0)}76%{transform:translateY(0%) rotate(0);animation-timing-function:cubic-bezier(.2,.8,.2,1)}100%{transform:translateY(1.4%) rotate(-1.4deg)}}
 @media (prefers-reduced-motion:reduce){.done.pr .ptk{animation:none;transform:none}}
+.ex-skip{position:absolute;z-index:9;right:16px;top:calc(14px + env(safe-area-inset-top,0px));padding:11px 18px;border-radius:99px;background:#0000004d;border:1px solid #C7A46C80;color:#E6CF9F;font:600 12px var(--sans);letter-spacing:.04em}
+.iic-r{display:flex;align-items:center;gap:1.4cqw;margin-right:-3cqw}.iic-pl{display:grid;place-items:center;width:44px;height:44px;margin:-12px 0;padding:0;background:none;color:var(--ch2);cursor:pointer}.iic-pl i{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:1px solid #E9C98C8c;background:#0000004d}.iic-pl svg{width:12px;height:12px}.iic-pl:active i{background:var(--ch2);color:#1a120a}

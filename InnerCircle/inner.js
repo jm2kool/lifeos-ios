@@ -12,7 +12,7 @@
 const CLUB='Inner Circle Reserve';
 document.documentElement.style.setProperty('--club','"'+CLUB.toUpperCase()+'"');
 const INNER_N=6,INNER_M=6,INNER_KEY='ic_inner',INNER_SEEN='inner:1';
-const IPREV=(p=>['preview','opening','guest'].includes(p)?p:'')(new URLSearchParams(location.search).get('inner'));
+const IPREV=(p=>['preview','opening','guest','envelope'].includes(p)?p:'')(new URLSearchParams(location.search).get('inner'));
 const INTRO_HTML=(i=>{const c=i.cloneNode(true);c.classList.remove('ii');return c.outerHTML})(document.getElementById('intro'));
 const iiCalm=()=>!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 const iiLS=v=>{try{if(v===undefined)return localStorage.getItem(INNER_KEY)||'';v?localStorage.setItem(INNER_KEY,v):localStorage.removeItem(INNER_KEY)}catch(_){}return ''};
@@ -43,8 +43,8 @@ function iiEmblem(){const k='ii'+(++IIN),g=`url(#${k})`;return `<svg viewBox="0 
 const iiCrownI=()=>`<svg class="ii-cr" viewBox="-46 -36 92 66" role="img" aria-label="${CLUB}"><path fill="currentColor" d="${CROWN}"/><rect fill="currentColor" x="-34" y="21" width="68" height="6"/></svg>`;
 function iiSince(){const a=loy().att[INNER_N-1],d=a&&toDate(a.attendedAt);return (d||new Date()).toLocaleDateString('en-IN',{month:'short',year:'numeric'}).toUpperCase()}
 const iiRings=Array.from({length:15},(_,i)=>`<circle cx="318" cy="100" r="${26+i*17}"/>`).join('');
-function iiCard(name,since,n){return `<div class="iic"><div class="iic-f"><svg class="iic-gu" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="#E9C98C" stroke-width=".5">${iiRings}</g></svg><div class="iic-wm">${iiEmblem()}</div>
-<div class="iic-t"><span>INNER CIRCLE</span>${iiCrownI()}</div>
+function iiCard(name,since,n,play){return `<div class="iic"><div class="iic-f"><svg class="iic-gu" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="#E9C98C" stroke-width=".5">${iiRings}</g></svg><div class="iic-wm">${iiEmblem()}</div>
+<div class="iic-t"><span>INNER CIRCLE</span>${play?`<div class="iic-r">${iiCrownI()}<button class="iic-pl" type="button" onpointerdown="event.stopPropagation()" onkeydown="event.stopPropagation()" onclick="event.stopPropagation();iiReplay()" aria-label="Play your welcome again"><i><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.6v6.8L9.4 6z" fill="currentColor"/></svg></i></button></div>`:iiCrownI()}</div>
 <div class="iic-c"><div class="iic-m">${CLUB}</div><p>There is always a chair with your name on it.</p></div>
 <div class="iic-b"><span class="nm"><i>HELD BY</i><b style="font-size:${Math.max(3.3,Math.min(5,50/String(name).length)).toFixed(2)}cqw">${esc(name)}</b></span><span><i>EVENINGS</i>${n}</span><span><i>SINCE</i>${esc(since)}</span></div><div class="iic-sw"></div></div></div>`}
 const iiBack=()=>`<div class="iic iic-k"><div class="iic-f"><div class="iic-t"><span>YOUR PRIVILEGES</span>${iiCrownI()}</div>${iiPerks()}</div></div>`;
@@ -59,8 +59,7 @@ const PERKS=[['The member’s price','Every event is 10% off.'],['By invitation 
 const iiPerks=()=>`<div class="iip">${PERKS.map((p,i)=>`<div><em>${ROMAN[i]}</em><p><b>${p[0]}</b>${p[1]}</p></div>`).join('')}</div>`;
 /* Account tab, above the Circle Card */
 function iiMember(){if(!isInner()||!seenSet().has(INNER_SEEN))return '';
- return `<div class="iim"><div class="iim-c" id="iimc" role="button" tabindex="0" aria-label="Your ${CLUB} card. Tap or spin it to see your privileges"><div class="iim-3" style="transform:rotateY(${S.cardTurn||0}deg)"><div class="iim-f">${iiCard(S.user.name||'Member',iiSince(),loy().att.length)}</div><div class="iim-k">${iiBack()}</div></div></div>
- <div class="iim-r"><span>Spin the card for your privileges</span><button onclick="iiReplay()">Relive the moment</button></div></div>`}
+ return `<div class="iim"><div class="iim-c" id="iimc" role="button" tabindex="0" aria-label="Your ${CLUB} card. Tap or spin it to see your privileges"><div class="iim-3" style="transform:rotateY(${S.cardTurn||0}deg)"><div class="iim-f">${iiCard(S.user.name||'Member',iiSince(),loy().att.length,true)}</div><div class="iim-k">${iiBack()}</div></div></div></div>`}
 /* tap to turn, or drag sideways to spin; it always settles flat on one side */
 function turnMount(){const c=$('#iimc'),d=c&&c.firstElementChild;if(!d)return;let a=S.cardTurn||0,x0=0,y0=0,a0=0,on=false,mv=false,lx=0,lt=0,v=0;
  const put=(t,ms)=>{d.style.transition=ms&&!iiCalm()?`transform ${ms}ms cubic-bezier(.2,.75,.2,1)`:'none';d.style.transform=`rotateY(${t}deg)`};
@@ -152,6 +151,19 @@ function innerFx(replay,demo){
   if(!replay&&!demo&&ev.target.closest('[data-a]')&&S.view!=='acct')go('acct');else if(!demo)refresh();
   const f=el.animate?el.animate([{opacity:1},{opacity:0}],{duration:700,easing:'ease-in-out',fill:'both'}):null,rm=()=>el.remove();if(f)f.onfinish=rm;setTimeout(rm,f?900:0)})}
 
+/* ---------- the sealed envelope: arriving, and playing again ---------- */
+/* each approved guest's letter is followed live, so switching an envelope on reaches phones that are already open; a refused or failed read is tried again */
+const invSubs={},invWait={};
+function invFollow(eid){const u=S.user;if(!u||!db||IPREV||invSubs[eid])return;const me=()=>S.user&&S.user.uid===u.uid;clearTimeout(invWait[eid]);
+ invSubs[eid]=db.collection('invites').doc(eid).onSnapshot(s=>{if(!me())return;S.inv=S.inv||{};const was=JSON.stringify(S.inv[eid]||null);if(s.exists)S.inv[eid]=s.data();else if(!s.metadata.fromCache)delete S.inv[eid];
+   if(JSON.stringify(S.inv[eid]||null)!==was){refresh();schedStamps()}},
+  err=>{console.warn('invitation',err&&err.code);delete invSubs[eid];if(me())invWait[eid]=setTimeout(()=>{if(me())invFollow(eid)},20000)})}
+function invStop(){for(const k in invSubs){invSubs[k]();delete invSubs[k]}for(const k in invWait){clearTimeout(invWait[k]);delete invWait[k]}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.user&&S.myLoaded)(S.myApps||[]).filter(a=>a.status==='approved').forEach(a=>invFollow(a.eventId))});
+/* tapping an event you have a seat at: its invitation plays again over the page, with Skip */
+function openEv(id){go('event',id);const a=mine(id),v=(S.inv||{})[id],e=evById(id);
+ if(a&&a.status==='approved'&&v&&v.on&&e&&!isPast(e)&&seenSet().has('env:'+a.id))envReplay(id)}
+
 /* ---------- invitation-only evenings and early access ---------- */
 const iiFree=e=>isInner()||isAdmin()||!!mine(e.id);
 const iiLocked=e=>!!(e&&e.inner)&&!iiFree(e);
@@ -217,8 +229,9 @@ const iiDemoEv=()=>IPREV?[{...STARTER,id:'demo-invite',tag:'By invitation',title
   {...STARTER,id:'demo-invite2',tag:'By invitation',title:'After the Last Course',head:'After the Last Course',sub:'The part of the night nobody posts about.',date:'Date shared with guests',short:'Date with your invitation',poster:'',acc:'#4a2030',inner:true,order:-2},
  {...STARTER,id:'demo-early',tag:'Early access',title:'First Light Supper',head:'First Light Supper',sub:'Dinner that ends at dawn.',date:'Date to be announced',short:'Soon',poster:'',acc:'#1f4d5a',earlyUntil:Date.now()+3*864e5,order:-1}]:[];
 function innerDemo(){const T=[['Graze & Bluff','31 OCT 2026','#8E2733'],['Supper & Vinyl','7 NOV 2026','#1f4d5a'],['The Blind Pour','14 NOV 2026','#4b2a63'],['Garden Party','28 NOV 2026','#2f5a34'],['Monsoon Table','5 DEC 2026','#28486e'],['Candlelight','19 DEC 2026','#9a5a1c']];
- S.user={uid:'preview',email:'',name:'Aarav Khanna',photo:'',verified:false};S.myApps=T.slice(0,IPREV==='guest'?2:6).map(([t,d,acc],i)=>({id:'pv'+i,eventId:'pv'+i,eventTitle:t,status:'approved',attended:true,attendedAt:new Date(2026,9,31+i*8),createdAt:new Date(2026,9,20+i*8),stamp:{t,d,acc}}));
+ S.user={uid:'preview',email:'',name:'Aarav Khanna',photo:'',verified:false};S.myApps=T.slice(0,IPREV==='guest'||IPREV==='envelope'?2:6).map(([t,d,acc],i)=>({id:'pv'+i,eventId:'pv'+i,eventTitle:t,status:'approved',attended:true,attendedAt:new Date(2026,9,31+i*8),createdAt:new Date(2026,9,20+i*8),stamp:{t,d,acc}}));
  S.profile={phone:'+91 98765 43210',stampsSeen:[...S.myApps.map(a=>a.id),...(IPREV==='opening'?[INNER_SEEN]:[])]};S.authReady=S.profileReady=S.myLoaded=true;
+ if(IPREV==='envelope'){const e=S.pubEvents.find(x=>x.id==='demo-early')||iiDemoEv().find(x=>x.id==='demo-early');S.myApps.push({id:'pe',eventId:'demo-early',eventTitle:e.title,name:'Aarav Khanna',status:'approved',createdAt:new Date()});S.inv={'demo-early':{...envDefaults(e),on:true}}}
  if(IPREV==='opening'){const more=[['Rooftop Jazz','9 JAN 2027','#7a4a1a'],['Salt & Smoke','23 JAN 2027','#3a4a52'],['The Long Lunch','6 FEB 2027','#7c1b3a'],['Paper Lanterns','20 FEB 2027','#8a3a1c'],['Chess & Chai','6 MAR 2027','#3f3a6e'],['Spring Table','20 MAR 2027','#41602c']].map(([t,d,acc],i)=>({id:'pw'+i,eventId:'pw'+i,eventTitle:t,status:'approved',attended:true,attendedAt:new Date(2027,0,9+i*14),createdAt:new Date(2027,0,2+i*14),stamp:{t,d,acc}}));
   const fr=(i,t,m)=>({id:'pf'+i,eventId:'pf'+i,eventTitle:t,status:'approved',attended:true,tier:{n:'Free evening',p:'₹0',free:true},createdAt:new Date(2027,m,1)});more.length=4;S.myApps.push(...more,fr(0,'Winter Solstice',0));S.profile.stampsSeen.push(...more.map(a=>a.id));S.profile.freeClaims=1}
  setTimeout(()=>{document.body.insertAdjacentHTML('beforeend','<div class="preview-pill">Preview · made-up guest, nothing is saved</div>');render(true);schedStamps()},0)}
