@@ -233,8 +233,14 @@ struct PrizeSheet: View {
         let p = prizes[min(at, prizes.count - 1)]
         VStack(spacing: 8) {
             Text(open ? "\(p.size.name) reward" : "\(Words.minutes(p.mark * Rewards.step / 60)) of focus").label(.lamp)
-            Button(action: reveal) { ChestView(size: p.size, open: open ? 1 : 0, width: 200, moves: true) }
-                .buttonStyle(.plain).disabled(open).accessibilityLabel("Open the chest").accessibilityIdentifier("chest")
+            ChestView(size: p.size, open: open ? 1 : 0, width: 200, moves: true)
+                // The button lies over the chest, not around it. One that's redrawn while you press it can lose the press, and
+                // this one opens as soon as your finger lands.
+                .overlay {
+                    Button(action: reveal) { Color.clear.contentShape(Rectangle()) }
+                        .buttonStyle(.plain).simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in reveal() })
+                        .disabled(open).accessibilityLabel("Open the chest").accessibilityIdentifier("chest")
+                }
             Text(open ? p.title : "Something came up with you.").font(.story(28, .medium)).foregroundStyle(Color.foam).multilineTextAlignment(.center).minimumScaleFactor(0.7)
             Text(open ? "You earned this one." : "Tap the chest.").font(.story(16)).italic().foregroundStyle(Color.haze)
             Spacer(minLength: 0)
@@ -256,6 +262,7 @@ struct PrizeSheet: View {
     }
 
     private func reveal() {
+        guard !open else { return }
         Feel.plunge(1)
         withAnimation(.spring(duration: 0.9, bounce: 0.3)) { open = true }
         Task {
