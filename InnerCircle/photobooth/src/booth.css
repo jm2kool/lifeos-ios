@@ -23,6 +23,7 @@ body.bth-on{overflow:hidden}
 .bth-p{height:168px;margin-top:4px;border-radius:1px;background:linear-gradient(100deg,#e9dfca,#f6efdf 55%,#ddd1b9);transform:translateY(-100%);display:flex;align-items:center;justify-content:center}
 .bth-p i{width:24px;height:24px;border:1px solid #3a171055;border-radius:50%}
 .bt-n .chip{min-width:46px}
+.shn{display:flex;align-items:center;gap:10px;margin-top:14px}.shn .chip{min-width:46px;min-height:44px;font-size:18px}.shn #shs{margin-left:auto;font-size:13px;padding:0 20px}.shn .chip:disabled{opacity:.4}.shn input{width:64px;height:44px;text-align:center;font:600 26px/1 'Cormorant Garamond',Georgia,serif;font-variant-numeric:lining-nums;color:var(--ink);background:none;border:0;border-bottom:1px solid #0003;border-radius:0;-moz-appearance:textfield;appearance:textfield}.shn input::-webkit-inner-spin-button{display:none}
 /* the album: clean prints, no white card (the Instant camera brings its own) */
 .pr-t{padding:0;background:none;color:inherit;border-radius:0;box-shadow:none;transform:none}.pr-t:active{transform:scale(.985)}
 .pr-i{border-radius:2px;box-shadow:0 10px 22px #0006}

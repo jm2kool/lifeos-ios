@@ -105,9 +105,22 @@ async function boothOut(B){const el=B.el,p=el.querySelector('.bth-p');el.classLi
  await envWait(p.animate([{transform:'translateY(0)',opacity:1},{transform:'translateY(150%) rotate(9deg)',opacity:0}],{duration:620,easing:'cubic-bezier(.5,0,.9,.5)',fill:'both'}).finished,1200);await boothWait(700);
  await envWait(el.animate([{opacity:1},{opacity:0}],{duration:320,fill:'both'}).finished,700)}
 
-/* ---------- admin: strips per guest, for each event ---------- */
-function boothBox(e,r){const n=boothMax(r);return `<div class="box" style="margin-top:26px"><h3>Photobooth</h3><small>${n?`Each guest gets ${n} strip${n===1?'':'s'} at this event, on top of their ${r.shots} shots.`:'Switched off for this event.'}</small><div class="btns bt-n">${[0,1,2,3,4,5].map(i=>`<button class="chip${i===n?' fill':''}" aria-pressed="${i===n}" ${S.camBusy?'disabled':''} onclick="boothSet('${esc(e.id)}',${i})">${i||'Off'}</button>`).join('')}</div></div>`}
-async function boothSet(id,n){const r=(S.rollAll||{})[id];if(!r||S.camBusy||n===boothMax(r))return;S.camBusy=true;render(true);let slow=0;
- try{await Promise.race([db.collection('albums').doc(r.token).update({booth:n,updatedAt:TS()}),new Promise(k=>setTimeout(()=>{slow=1;k()},12000))]);toast(slow?'Slow connection. Keep this page open until it goes through':n?`${n} strip${n===1?'':'s'} per guest`:'Photobooth switched off')}
+/* ---------- admin: shots and strips per guest, for each event ---------- */
+const SHOTS_MAX=50;   /* frame numbers above 100 are strips, so this must stay well under that */
+function boothBox(e,r){const n=boothMax(r),id=esc(e.id),B=S.camBusy?'disabled':'',m=shotsDraft(e.id,r);
+ return `<div class="box" style="margin-top:26px"><h3>Shots</h3><small>Each guest gets ${r.shots} shot${r.shots===1?'':'s'} on their camera at this event.</small><div class="shn"><button class="chip" aria-label="One fewer" ${B||(m<=1?'disabled':'')} onclick="shotsStep('${id}',-1)">−</button><input id="shn" type="number" inputmode="numeric" min="1" max="${SHOTS_MAX}" aria-label="Shots per guest" value="${m}" ${B} oninput="shotsType('${id}',this.value,1)" onchange="shotsType('${id}',this.value)"><button class="chip" aria-label="One more" ${B||(m>=SHOTS_MAX?'disabled':'')} onclick="shotsStep('${id}',1)">+</button><button class="chip fill" id="shs" ${B||(m===r.shots?'disabled':'')} onclick="shotsSave('${id}')">Save</button></div></div>
+ <div class="box" style="margin-top:26px"><h3>Photobooth</h3><small>${n?`Each guest gets ${n} strip${n===1?'':'s'} at this event, on top of their ${r.shots} shot${r.shots===1?'':'s'}.`:'Switched off for this event.'}</small><div class="btns bt-n">${[0,1,2,3,4,5].map(i=>`<button class="chip${i===n?' fill':''}" aria-pressed="${i===n}" ${B} onclick="boothSet('${id}',${i})">${i||'Off'}</button>`).join('')}</div></div>`}
+/* the number being edited, kept until it's saved */
+let shotsNew=null;const shotsDraft=(id,r)=>shotsNew&&shotsNew.id===id?shotsNew.n:r.shots;
+function shotsType(id,v,typing){const r=(S.rollAll||{})[id];if(!r)return;const n=Math.round(+v);shotsNew={id,n:n>=1?Math.min(SHOTS_MAX,n):r.shots};
+ /* changed in place, never redrawn, so tapping Save straight after typing always lands */
+ const m=shotsNew.n,x=$('#shn'),b=$('#shs'),c=x&&x.parentNode.querySelectorAll('button');if(!x)return;if(!typing)x.value=m;c[0].disabled=m<=1;c[1].disabled=m>=SHOTS_MAX;b.disabled=m===r.shots}
+function shotsStep(id,d){const r=(S.rollAll||{})[id];if(r)shotsType(id,Math.max(1,shotsDraft(id,r)+d))}
+function shotsSave(id){const r=(S.rollAll||{})[id];if(!r||S.camBusy)return;const n=shotsDraft(id,r),go_=()=>{closeSheet();albumSet(id,{shots:n},`${n} shot${n===1?'':'s'} per guest`).then(ok=>{if(ok)shotsNew=null;if(S.view==='ecam')render(true)})};if(n===r.shots)return;
+ if(n<r.shots&&camAt(r)>0)return ask(`Lower it to ${n}?`,`Photos already in the album stay. Anyone who has taken ${n} or more can’t take another, and any photo past number ${n} that’s still uploading won’t arrive.`,'Lower it',go_);
+ go_()}
+function boothSet(id,n){const r=(S.rollAll||{})[id];if(r&&n!==boothMax(r))albumSet(id,{booth:n},n?`${n} strip${n===1?'':'s'} per guest`:'Photobooth switched off')}
+async function albumSet(id,v,done){const r=(S.rollAll||{})[id];if(!r||S.camBusy)return false;S.camBusy=true;if(S.view==='ecam')render(true);let slow=0,ok=false;
+ try{await Promise.race([db.collection('albums').doc(r.token).update({...v,updatedAt:TS()}),new Promise(k=>setTimeout(()=>{slow=1;k()},12000))]);ok=true;toast(slow?'Slow connection. Keep this page open until it goes through':done)}
  catch(err){console.error(err);toast(rulesMsg(err))}
- finally{S.camBusy=false;if(S.view==='ecam')render(true)}}
+ finally{S.camBusy=false;if(S.view==='ecam')render(true)}return ok}

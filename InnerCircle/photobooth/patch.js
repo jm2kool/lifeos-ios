@@ -29,5 +29,5 @@ file('assets/story.js',[
  else{x.save();x.translate(W/2,812);x.rotate(-1.6*Math.PI/180);x.translate(-pw/2,-phh/2);`],
  ["x.fillText('by Laksh Malhotra',pw/2,pad+ih+132*k+(1-k)*30);x.restore();","x.fillText('by Laksh Malhotra',pw/2,pad+ih+132*k+(1-k)*30);x.restore()}"]]);
 let h=fs.readFileSync(P+'index.html','utf8');for(const f of ['camera.js','story.js','inner.js'])h=h.replace(new RegExp('('+f.replace('.','\\.')+'\\?v=)(\\d+)'),(m,a,v)=>a+(+v+1));fs.writeFileSync(P+'index.html',h);
-file('index.html',[['</head><body>','\n<link rel="stylesheet" href="assets/booth.css?v=1"></head><body>'],['<script src="assets/inner.js','<script src="assets/booth.js?v=1"></script>\n<script src="assets/inner.js']]);
+file('index.html',[['</head><body>','\n<link rel="stylesheet" href="assets/booth.css?v=2"></head><body>'],['<script src="assets/inner.js','<script src="assets/booth.js?v=2"></script>\n<script src="assets/inner.js']]);
 for(const f of ['booth.js','booth.css'])fs.copyFileSync(D+f,P+'assets/'+f);
