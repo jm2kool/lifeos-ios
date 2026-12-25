@@ -1,0 +1,48 @@
+/* 1. step inside */
+.step-old{position:fixed;inset:0;z-index:44;overflow:hidden;pointer-events:none;will-change:opacity}.step-old>*{will-change:transform}
+.step-old .card{box-shadow:none}
+.step-g{position:fixed;z-index:46;overflow:hidden;pointer-events:none;will-change:clip-path,opacity}.step-g>div,.step-g img{width:100%;height:100%;will-change:transform}
+.step-g img{display:block;object-fit:cover}.step-g i{position:absolute;inset:0;opacity:0;background:linear-gradient(transparent 55%,var(--bg1,#160709) 100%)}
+.stepping .dock{opacity:0}
+
+/* 2. brass that catches the light */
+:root{--gx:50%;--gy:50%}
+.lbtn:not(.ghost){background-image:linear-gradient(105deg,#fff0 42%,#fffdf0b8 50%,#fff0 58%),linear-gradient(135deg,var(--brass-hi),var(--brass) 55%,#A9854F);background-size:320% 100%,100% 100%;background-position:calc(100% - var(--gx)) 0,0 0}
+.inner .lbtn:not(.ghost){background-image:linear-gradient(105deg,#fff0 42%,#fffdf0a6 50%,#fff0 58%)}
+.pill:not(.soon){background-image:linear-gradient(105deg,#fff0 40%,#fffbe6a6 50%,#fff0 60%);background-size:320% 100%;background-position:calc(100% - var(--gx)) 0}
+.lc-in::before,.iic-f::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;border-radius:inherit;background:radial-gradient(circle at var(--gx) var(--gy),#ffe9b83d,#ffdf9c14 34%,#0000 62%),linear-gradient(112deg,#0000 43%,#fff3cf2e 49%,#fffbe940 50%,#fff3cf2e 51%,#0000 57%);background-size:100% 100%,300% 100%;background-position:0 0,calc(100% - var(--gx)) 0}
+.brand{position:relative}.brand::after{content:"";position:absolute;left:0;top:50%;width:36px;height:36px;margin-top:-18px;border-radius:50%;pointer-events:none;mix-blend-mode:screen;background:radial-gradient(circle at var(--gx) var(--gy),#fff3cf8c,#ffe2a02b 38%,#0000 64%)}
+.landing .brand::after{opacity:0}
+.tiltr{display:block;width:100%;margin:0 0 14px;padding:14px 16px;text-align:left;border-radius:14px;background:none;border:1px solid #b26e4b66;color:inherit}.tiltr b{display:block;font:600 16px var(--serif);color:var(--ox)}.tiltr span{display:block;font-size:12.5px;line-height:1.45;opacity:.75;margin-top:3px}
+@media (prefers-reduced-motion:reduce){.lbtn:not(.ghost),.pill:not(.soon){background-position:0 0}}
+
+/* 8 + 11. under the main button */
+.dkl{font-size:15px;line-height:1.4}.dkl button{background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;padding:8px 4px;margin:-8px 0;opacity:.85}
+.ev .dock .btn.tlon[disabled]{border-color:var(--gold);color:var(--gold)}
+.soonmsg.two{font-size:18px}
+
+/* 9. check and send */
+.rv .hint{margin-bottom:10px}.rv-l{margin:6px 0 4px}
+.rv-l button{display:block;width:100%;padding:14px 34px 14px 2px;text-align:left;background:none;color:var(--cream);border-bottom:1px solid #ffffff24;position:relative}
+.rv-l button::after{content:"›";position:absolute;right:6px;top:50%;transform:translateY(-54%);font-size:22px;color:var(--cu2);opacity:.8}
+.q .rv-l small{display:block;letter-spacing:.02em;font-size:12.5px;line-height:1.4;color:inherit;opacity:.66;text-transform:none}
+.rv-l b{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font:500 18px/1.35 var(--serif);margin-top:4px;overflow-wrap:anywhere}.rv-l b.none{font-style:italic;opacity:.6}
+.rv-l .need b{color:var(--mar);opacity:1}
+
+/* 11. admin: who is waiting */
+.sheet.still,.sheet.still>div{animation:none}
+.tls-l{max-height:46vh;overflow:auto;margin:0 -4px;padding:0 4px;overscroll-behavior:contain}.tls-r{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid #b26e4b33}.tls-r>div{flex:1;min-width:0}.tls-r b{display:block;font-family:var(--serif);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tls-r small{opacity:.65;font-size:12.5px}.tls-r .chip{flex:none;min-height:40px;padding:0 16px}.tls-r .chip:disabled{opacity:.35}
+
+/* 34. hearts */
+.hc svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;transition:fill .25s,stroke .25s,transform .35s cubic-bezier(.2,1.8,.4,1)}
+.hc.on svg{fill:#E0566A;stroke:#E0566A}
+.pr-t{position:relative}.pr-t em{padding-right:58px}
+.pr-t .hc{position:absolute;right:-6px;bottom:-9px;display:none;align-items:center;gap:5px;min-width:42px;height:42px;justify-content:flex-end;padding:0 7px;color:var(--cream);font:600 13px var(--sans)}.hok .pr-t .hc{display:flex}.pr-t .hc:active svg{transform:scale(1.3)}
+.pr-t .hc:not(.on) svg{opacity:.7}
+.lb-e{align-items:center}.lb-e .hc{display:none;align-items:center;gap:8px;min-height:44px;font-weight:600;opacity:1}.lb-e.hok .hc{display:flex}.lb-e .hc svg{width:27px;height:27px}.lb-e .hc:active svg{transform:scale(1.25)}
+.lb-s figure{position:relative}.hpop{position:absolute;left:50%;top:46%;width:118px;pointer-events:none;filter:drop-shadow(0 8px 24px #0007)}.hpop svg{display:block;width:100%;fill:#E0566A;stroke:#ffe3dd;stroke-width:.5}
+
+/* 35. the whole roll */
+.rls-t{margin:10px 0 12px;font-family:var(--serif);font-style:italic;font-size:18px}.rls-b{height:4px;border-radius:9px;background:#b26e4b33;overflow:hidden}.rls-b i{display:block;height:100%;background:linear-gradient(90deg,var(--cu),var(--gold));transform:scaleX(0);transform-origin:0 0;transition:transform .3s}
+.rls .fine{margin-top:12px}.rls-g{display:grid;gap:10px;max-height:44vh;overflow:auto;padding:2px}.rls-g .btn{box-shadow:none}
+.rls-z{display:block;margin:14px auto 0;padding:10px;background:none;color:inherit;text-decoration:underline;text-underline-offset:3px;font-size:14px;opacity:.8}

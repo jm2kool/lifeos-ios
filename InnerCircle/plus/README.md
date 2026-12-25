@@ -1,0 +1,23 @@
+# Inner Circle: seven features (preview, not live yet)
+
+`patch.js` adds these to the live site files (the site itself is not kept in this repo; see `base.sha256` for the exact versions it applies to):
+
+1. Step inside: the tapped poster grows into the event page, and folds back when you return to Events
+2. Brass catches the light as the phone tilts (iPhones ask first, from a button in Account)
+3. An unfinished application waits on that phone for two weeks (cleared when it is sent or on sign-out)
+4. Reapply: answers from earlier applications are already filled in, on one page to check and send
+5. "Tell me when it opens" on coming-soon events, and a Waiting list in Admin with a WhatsApp message for each guest
+6. Hearts on album photos, one per signed-in guest per photo
+7. Save all photos: straight to Photos on an iPhone, 20 at a time; one zip everywhere else
+
+`src/` is what goes on the site. `demo.js` is for the preview only (made-up guest and album, nothing saved); never publish it.
+`test.js` is the Playwright check: serve a patched copy with `demo.js` added on port 8123, then `node test.js`.
+
+## Before going live: Firestore rules
+
+Read the live rules first and add to those. Two new paths are needed:
+
+- `waitlist/{eventId_uid}`: a signed-in guest creates, reads and deletes only their own (`uid` theirs, id matching, fields limited to
+  `eventId, uid, name, phone, email, at`); admins read, update (`told`) and delete.
+- `albums/{token}/hearts/{uid}`: read by whoever may read that album's photos; a signed-in guest who may read them writes only their own
+  document (field `ph`, a list with a size limit); admins delete.
