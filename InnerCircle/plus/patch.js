@@ -1,4 +1,4 @@
-/* node patch.js <dir>: adds the seven features to the site files in <dir>. Every edit must match exactly once. */
+/* node patch.js <dir>: adds the six features to the site files in <dir>. Every edit must match exactly once. */
 const fs=require('fs'),path=require('path'),D=process.argv[2];
 const ed=(f,L)=>{const p=path.join(D,f);let s=fs.readFileSync(p,'utf8');for(const [a,b] of L){const n=s.split(a).length-1;if(n!==1){console.error(`${f}: expected 1 match, found ${n}: ${a.slice(0,70)}`);process.exit(1)}s=s.replace(a,()=>b)}fs.writeFileSync(p,s)};
 ed('assets/app.js',[
@@ -27,7 +27,6 @@ ed('assets/app.js',[
  [" if(S.step<e.qs.length-1)stepTo(S.step+1);"," if(S.edit)return againDone();\n if(S.step<e.qs.length-1)stepTo(S.step+1);"],
  ["S.myApps.push({...S.lastApp,id:e.id+'_'+u.uid});","S.myApps.push({...S.lastApp,id:e.id+'_'+u.uid});draftDrop(e.id);S.rev=false;S.edit=0;"],
  ["function stepTo(n){S.step=n;","function stepTo(n){S.step=n;draftSave();"],
- [" ${loyaltyCard()}\n"," ${loyaltyCard()}${tiltRow()}\n"],
  ["auth.signOut().then(()=>{","auth.signOut().then(()=>{draftTidy(1);"],
  [`<button class="chip" onclick="toggleSoon('`,"${tellChip(e)}<button class=\"chip\" onclick=\"toggleSoon('"],
  ["evUpdate(id,{soon:!e.soon},e.soon?'Applications are open':'Marked coming soon')","const was=e.soon;evUpdate(id,{soon:!was},was?'Applications are open':'Marked coming soon').then(()=>was&&tellOpened(id))"],

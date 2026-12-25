@@ -1,5 +1,5 @@
 /* =====================================================================
-   PLUS: stepping into a poster, brass that catches the light, applications that wait for you,
+   PLUS: stepping into a poster, applications that wait for you,
    one-minute reapply, "tell me when it opens", hearts, and saving the whole roll.
    ===================================================================== */
 const plusCalm=()=>!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -43,25 +43,6 @@ function stepRun(p){if(!p)return;const app=$('#app');
   const s=stepFrames(F,a.r,p.im,a.big),o={duration:560,easing:'cubic-bezier(.5,.05,.15,1)'};
   stepAnim(g,[{clipPath:'inset(0px 0px 0px 0px round 0px 0px 0px 0px)'},{clipPath:s.clip}],o);stepAnim(g.querySelector('img'),[{transform:'none'},{transform:s.move}],o);
   fin(stepAnim(g,[{opacity:1},{opacity:1,offset:.8},{opacity:0}],{duration:660}))}))}
-
-/* ---------- 2. brass catches the light: --gx / --gy say where the light is, the stylesheet does the rest ---------- */
-const tilt={x:50,y:50,tx:50,ty:50,raf:0,b0:null,g0:null,on:false,ask:!!(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function')};
-function tiltGo(x,y){tilt.tx=Math.max(0,Math.min(100,x));tilt.ty=Math.max(0,Math.min(100,y));if(!tilt.raf&&!document.hidden)tilt.raf=requestAnimationFrame(tiltStep)}
-function tiltStep(){tilt.x+=(tilt.tx-tilt.x)*.14;tilt.y+=(tilt.ty-tilt.y)*.14;const s=document.documentElement.style;s.setProperty('--gx',tilt.x.toFixed(1)+'%');s.setProperty('--gy',tilt.y.toFixed(1)+'%');
- tilt.raf=Math.abs(tilt.tx-tilt.x)+Math.abs(tilt.ty-tilt.y)>.15?requestAnimationFrame(tiltStep):0}
-/* measured from however the phone is being held; that resting angle follows along slowly */
-function tiltTurn(e){if(e.gamma==null||e.beta==null)return;if(!tilt.on){tilt.on=true;tilt.g0=e.gamma;tilt.b0=e.beta;const r=$('.tiltr');if(r)r.remove()}
- let g=e.gamma-tilt.g0,b=e.beta-tilt.b0;if(Math.abs(g)>60||Math.abs(b)>60){tilt.g0=e.gamma;tilt.b0=e.beta;return}
- tilt.g0+=g*.006;tilt.b0+=b*.006;tiltGo(50+g*2.6,50+b*2.2)}
-const tiltHear=()=>{removeEventListener('deviceorientation',tiltTurn);addEventListener('deviceorientation',tiltTurn)};
-/* iPhones ask first, and only from a tap. Until then (and on computers) the light moves as you scroll or point */
-function tiltAsk(quiet){if(!tilt.ask)return;DeviceOrientationEvent.requestPermission().then(r=>{if(r==='granted'){try{localStorage.setItem('ic_tilt','1')}catch(_){}tiltHear();const x=$('.tiltr');if(x)x.remove();if(!quiet)toast('Now tilt your phone')}
-  else if(!quiet)toast('Motion is off. You can allow it the next time you open the site.')}).catch(()=>{})}
-const tiltWas=()=>{try{return localStorage.getItem('ic_tilt')==='1'}catch(_){return false}};
-const tiltRow=()=>tilt.ask&&!tilt.on&&!plusCalm()?`<button class="tiltr" onclick="tiltAsk()"><b>Let the brass catch the light</b><span>Tilt your phone and your card shines. Your iPhone will ask to allow motion.</span></button>`:'';
-if(!plusCalm()){if(!tilt.ask)tiltHear();else if(tiltWas()){tiltAsk(1);document.addEventListener('click',()=>{if(!tilt.on)tiltAsk(1)},{once:true})}
- addEventListener('scroll',()=>{if(!tilt.on)tiltGo(50+46*Math.sin(scrollY/240),50+30*Math.cos(scrollY/310))},{passive:true});
- addEventListener('pointermove',e=>{if(!tilt.on&&e.pointerType==='mouse')tiltGo(e.clientX/innerWidth*100,e.clientY/innerHeight*100)},{passive:true})}
 
 /* ---------- 8. an application you didn't finish waits for you, on this phone only, for two weeks ---------- */
 const DRAFT_MS=14*864e5,draftMem={},DRAFT='ic_draft_';let draftT=0;

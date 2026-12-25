@@ -5,17 +5,6 @@
 .step-g img{display:block;object-fit:cover}.step-g i{position:absolute;inset:0;opacity:0;background:linear-gradient(transparent 55%,var(--bg1,#160709) 100%)}
 .stepping .dock{opacity:0}
 
-/* 2. brass that catches the light */
-:root{--gx:50%;--gy:50%}
-.lbtn:not(.ghost){background-image:linear-gradient(105deg,#fff0 42%,#fffdf0b8 50%,#fff0 58%),linear-gradient(135deg,var(--brass-hi),var(--brass) 55%,#A9854F);background-size:320% 100%,100% 100%;background-position:calc(100% - var(--gx)) 0,0 0}
-.inner .lbtn:not(.ghost){background-image:linear-gradient(105deg,#fff0 42%,#fffdf0a6 50%,#fff0 58%)}
-.pill:not(.soon){background-image:linear-gradient(105deg,#fff0 40%,#fffbe6a6 50%,#fff0 60%);background-size:320% 100%;background-position:calc(100% - var(--gx)) 0}
-.lc-in::before,.iic-f::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;border-radius:inherit;background:radial-gradient(circle at var(--gx) var(--gy),#ffe9b83d,#ffdf9c14 34%,#0000 62%),linear-gradient(112deg,#0000 43%,#fff3cf2e 49%,#fffbe940 50%,#fff3cf2e 51%,#0000 57%);background-size:100% 100%,300% 100%;background-position:0 0,calc(100% - var(--gx)) 0}
-.brand{position:relative}.brand::after{content:"";position:absolute;left:0;top:50%;width:36px;height:36px;margin-top:-18px;border-radius:50%;pointer-events:none;mix-blend-mode:screen;background:radial-gradient(circle at var(--gx) var(--gy),#fff3cf8c,#ffe2a02b 38%,#0000 64%)}
-.landing .brand::after{opacity:0}
-.tiltr{display:block;width:100%;margin:0 0 14px;padding:14px 16px;text-align:left;border-radius:14px;background:none;border:1px solid #b26e4b66;color:inherit}.tiltr b{display:block;font:600 16px var(--serif);color:var(--ox)}.tiltr span{display:block;font-size:12.5px;line-height:1.45;opacity:.75;margin-top:3px}
-@media (prefers-reduced-motion:reduce){.lbtn:not(.ghost),.pill:not(.soon){background-position:0 0}}
-
 /* 8 + 11. under the main button */
 .dkl{font-size:15px;line-height:1.4}.dkl button{background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;padding:8px 4px;margin:-8px 0;opacity:.85}
 .ev .dock .btn.tlon[disabled]{border-color:var(--gold);color:var(--gold)}

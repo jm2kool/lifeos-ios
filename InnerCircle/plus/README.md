@@ -1,14 +1,13 @@
-# Inner Circle: seven features (preview, not live yet)
+# Inner Circle: six features (preview, not live yet)
 
 `patch.js` adds these to the live site files (the site itself is not kept in this repo; see `base.sha256` for the exact versions it applies to):
 
 1. Step inside: the tapped poster grows into the event page, and folds back when you return to Events
-2. Brass catches the light as the phone tilts (iPhones ask first, from a button in Account)
-3. An unfinished application waits on that phone for two weeks (cleared when it is sent or on sign-out)
-4. Reapply: answers from earlier applications are already filled in, on one page to check and send
-5. "Tell me when it opens" on coming-soon events, and a Waiting list in Admin with a WhatsApp message for each guest
-6. Hearts on album photos, one per signed-in guest per photo
-7. Save all photos: straight to Photos on an iPhone, 20 at a time; one zip everywhere else
+2. An unfinished application waits on that phone for two weeks (cleared when it is sent or on sign-out)
+3. Reapply: answers from earlier applications are already filled in, on one page to check and send
+4. "Tell me when it opens" on coming-soon events, and a Waiting list in Admin with a WhatsApp message for each guest
+5. Hearts on album photos, one per signed-in guest per photo
+6. Save all photos: straight to Photos on an iPhone, 20 at a time; one zip everywhere else
 
 `src/` is what goes on the site. `demo.js` is for the preview only (made-up guest and album, nothing saved); never publish it.
 `test.js` is the Playwright check: serve a patched copy with `demo.js` added on port 8123, then `node test.js`.
