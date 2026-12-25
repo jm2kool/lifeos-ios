@@ -14,3 +14,6 @@ The second release, applied on top of the one above: the photobooth inside the d
 
 - A strip is a normal photo in the album whose number is above 100, so it never uses up a camera shot.
 - `albums/{token}.booth` is the number of strips per guest (2 when missing, 0 = off), set in Admin → Camera.
+- Firestore rules: in `icShot`, the frame number may be `1..shots` or `101..100 + booth`:
+  `d.n is int && ((d.n >= 1 && d.n <= icAlbum(token).shots) || (d.n >= 101 && d.n <= 100 + icAlbum(token).get('booth', 2)))`.
+  The full rules aren't kept here because they name the admins; read the live ones from Firebase before changing them.
