@@ -1,0 +1,33 @@
+/* the photobooth */
+.cm-booth{grid-column:1/-1;display:flex;align-items:center;gap:12px;width:100%;min-height:46px;margin-top:8px;padding:6px 16px;border-radius:14px;background:#F0E3CB;color:#3a1710;text-align:left;transition:opacity .3s,transform .15s}
+.cm-booth svg{height:28px;width:auto;flex:none}.cm-booth b{flex:1;font:600 19px/1 'Cormorant Garamond',Georgia,serif}.cm-booth span{font-size:12px;opacity:.75}
+.cm-booth:active{transform:scale(.985)}.cm-booth:disabled{opacity:.5}
+.cm:has(.cm-booth) .cm-vf{width:min(100% - 36px,calc((100dvh - 428px)*.75))}
+body.bth-on{overflow:hidden}
+.bth{position:fixed;inset:0;z-index:300;background:#050302;color:#F6EBD6;user-select:none;-webkit-user-select:none;touch-action:none;animation:bthin .45s ease-out}
+@keyframes bthin{from{opacity:0}}
+.bth h1{color:inherit;font:600 34px/1.1 'Cormorant Garamond',Georgia,serif;margin:0}.bth p{margin:6px 0 0;font:500 19px/1.3 'Cormorant Garamond',Georgia,serif;opacity:.75}
+.bth-x{position:absolute;z-index:2;top:calc(10px + env(safe-area-inset-top,0px));left:12px;width:44px;height:44px;border-radius:50%;background:#ffffff14;color:inherit;font-size:22px;line-height:1}.bth-x[hidden]{display:none}
+.bth-m{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:calc(56px + env(safe-area-inset-top,0px)) 16px calc(20px + env(safe-area-inset-bottom,0px));transition:opacity .35s}
+.bth-t{text-align:center;min-height:68px}
+.bth-b{display:flex;gap:18px}.bth-b i{width:13px;height:13px;border-radius:50%;background:#FFE3A6;box-shadow:0 0 14px 3px #ffb84d99;transition:background .5s,box-shadow .5s}.bth-b i.off{background:#2b1f17;box-shadow:none}
+.bth-v{position:relative;width:min(100%,430px,calc((100dvh - 400px)*1.4167));min-width:220px;aspect-ratio:17/12;overflow:hidden;border-radius:4px;background:#0d0806;cursor:grab;touch-action:none}
+.bth-v video,.bth-v canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.bth-v video{transform:scaleX(-1)}.bth-v canvas{opacity:0}
+.bth-f{display:flex;align-items:center;gap:6px}.bth-f b{min-width:130px;text-align:center;font:600 20px/1 'Cormorant Garamond',Georgia,serif}.bth-f button{width:44px;height:44px;border-radius:50%;background:none;color:inherit;font-size:26px;line-height:1;opacity:.8}
+.bth-n{font:600 92px/1 'Cormorant Garamond',Georgia,serif;font-variant-numeric:lining-nums tabular-nums}
+.bth-w{position:absolute;inset:0;z-index:3;background:#fffaf0;opacity:0;pointer-events:none}
+.bth-o{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;opacity:0;pointer-events:none;transition:opacity .4s .1s}
+.bth.out .bth-m{opacity:0}.bth.out .bth-o{opacity:1}
+.bth-s{position:relative;width:78px;height:206px;padding:0 10px;margin-bottom:26px;overflow:hidden}
+.bth-s:before{content:"";position:absolute;z-index:2;left:0;right:0;top:0;height:7px;border-radius:4px;background:linear-gradient(#0a0605 0 45%,#C9A25E 46%,#8a6632)}
+.bth-p{height:168px;margin-top:4px;border-radius:1px;background:linear-gradient(100deg,#e9dfca,#f6efdf 55%,#ddd1b9);transform:translateY(-100%);display:flex;align-items:center;justify-content:center}
+.bth-p i{width:24px;height:24px;border:1px solid #3a171055;border-radius:50%}
+.bt-n .chip{min-width:46px}
+/* the album: clean prints, no white card (the Instant camera brings its own) */
+.pr-t{padding:0;background:none;color:inherit;border-radius:0;box-shadow:none;transform:none}.pr-t:active{transform:scale(.985)}
+.pr-i{border-radius:2px;box-shadow:0 10px 22px #0006}
+.pr-t em{font:600 17px/1.3 'Cormorant Garamond',Georgia,serif;padding:7px 1px 0;opacity:.85}
+.pr-t.strip{grid-row:span 2}.al-g{grid-auto-flow:dense}
+.lb-s figure{padding:0;background:none;color:inherit;border-radius:0;box-shadow:none}.lb-s img{box-shadow:0 26px 60px #000a}
+.lb-s figcaption{font:600 21px/1.1 'Cormorant Garamond',Georgia,serif;padding:12px 1px 4px;gap:14px}.lb-s figcaption span{white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.bth{animation:none}}
