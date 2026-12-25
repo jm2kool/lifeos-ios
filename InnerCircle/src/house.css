@@ -1,0 +1,10 @@
+/* the opening waits for the room, not the other way round */
+#intro .skip{opacity:0;transition:opacity .5s}#intro.rdy .skip{opacity:.7}#intro.hush .skip,#intro.mo .skip,#intro.out .skip{opacity:0}
+#intro.hold .st{opacity:1;animation:hglim 2.8s ease-in-out calc(var(--i)*.35s) infinite}
+@keyframes hglim{0%,40%,100%{opacity:1}16%{opacity:.35}}
+#intro.hush .sc1,#intro.hush .st,#intro.hush .rg,#intro.hush .tk,#intro.hush .wm{opacity:1}#intro.hush .rg{stroke-dashoffset:0}
+#intro.hush.out{transition:opacity .5s}
+@media (prefers-reduced-motion:reduce){#intro.hold .st{animation:none}}
+/* a page with nothing on it yet stays calm */
+.hsh{min-height:100vh;display:grid;place-items:center;color:#A97842}.hsh svg{width:74px;opacity:0;animation:hshin 1.2s ease-out .7s both}
+@keyframes hshin{to{opacity:.32}}
