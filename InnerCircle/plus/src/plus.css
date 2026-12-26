@@ -56,3 +56,6 @@
 .rtl-l{max-height:50vh;overflow:auto;overscroll-behavior:contain}.rtl-b div{display:flex;align-items:center;gap:10px;font-size:13px;line-height:1.9}.rtl-b span{width:14px;text-align:center;opacity:.8}.rtl-b u{flex:1;height:6px;border-radius:9px;background:#b26e4b2e;overflow:hidden}.rtl-b i{display:block;height:100%;border-radius:9px;background:#C08A3E}
 .rtl-r{padding:13px 0;border-top:1px solid #b26e4b33}.rtl-b+.rtl-r{margin-top:14px}.rtl-r p{margin:7px 0 0;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(prefers-reduced-motion:reduce){.rtx,.rtx.bye{animation-duration:.01s}}
+
+/* 16. calendar */
+.cals .btn{display:flex;align-items:center;justify-content:center;text-decoration:none}.cals .btn+.btn{margin-top:10px}

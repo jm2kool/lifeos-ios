@@ -225,3 +225,17 @@ function rateSheet(id){const e=S.adminEvents.find(x=>x.id===id),L=rateFor(id);if
  <div class="rtl-l"><div class="rtl-b">${[5,4,3,2,1].map(s=>`<div><span>${s}</span><u><i style="width:${n(s)/L.length*100}%"></i></u><span>${n(s)}</span></div>`).join('')}</div>${T.length?T.map(r=>`<div class="rtl-r">${starsHTML(+r.stars)}<p>${esc(r.text)}</p></div>`).join(''):'<p style="margin:14px 0 0;opacity:.7">No comments yet.</p>'}</div>`}
  <button class="btn ghost" style="margin-top:16px" onclick="S.rateId=null;closeSheet()">Done</button></div></div>`;const l=$('.rtl-l');if(l)l.scrollTop=at}
 function rateClear(){stop('rates');S.rates=[];S.rateId=null}
+
+/* ---------- 16. selected? Put the evening in your calendar. The entry itself is made by /api/cal, from the event ---------- */
+const CAL=(/\.vercel\.app$/.test(location.hostname)?'':'https://inner-circle-blr.vercel.app')+'/api/cal?id=';
+function calCan(id){const a=mine(id),e=evById(id);return !!(a&&a.status==='approved'&&!a.attended&&e&&!e.soon&&e.published!==false&&!isPast(e)&&evDay(e))}
+const calKey=id=>'ic_cal_'+id,calMem=new Set(),calSeen=id=>{if(calMem.has(id))return true;try{return !IPREV&&!!localStorage.getItem(calKey(id))}catch(_){return false}};
+/* on Events, until it's been opened once */
+function calBanner(){return S.user?(S.myApps||[]).filter(a=>calCan(a.eventId)&&!calSeen(a.eventId)).map(a=>{const e=evById(a.eventId);return `<button class="cbn tlbn" style="${evTheme(e.acc)}" onclick="calSheet('${esc(e.id)}')"><span><small>YOU’RE IN</small><b>Add ${esc(stampName(e)||e.title)} to your calendar</b></span><i aria-hidden="true">›</i></button>`}).join(''):''}
+const calChip=a=>calCan(a.eventId)?`<button class="chip" onclick="event.stopPropagation();calSheet('${esc(a.eventId)}')">Add to calendar</button>`:'';
+const calDock=e=>calCan(e.id)?`<div class="nexttime dkl"><button onclick="calSheet('${esc(e.id)}')">Add to calendar</button></div>`:'';
+function calSheet(id){const e=evById(id);if(!e)return;calMem.add(id);if(!IPREV)try{localStorage.setItem(calKey(id),'1')}catch(_){}
+ const u=CAL+encodeURIComponent(id),apple=IS_IOS||/Mac/.test(navigator.platform||''),L=[['','Apple Calendar'],['&g=1','Google Calendar']];if(!apple)L.reverse()[1][1]='Apple or Outlook';
+ $('#ov').innerHTML=`<div class="sheet" onclick="if(event.target===this)calDone()"><div class="cals"><h2 style="font-size:24px">Add to calendar</h2><p style="margin:8px 0 18px;line-height:1.5"><b>${esc(e.head||e.title)}</b><br>${esc([e.date||e.short,e.time].filter(Boolean).join(', '))}</p>
+ ${L.map(([q,t],i)=>`<a class="btn${i?' ghost':''}" href="${esc(u+q)}" target="_blank" rel="noopener">${t}</a>`).join('')}<button class="rls-z" onclick="calDone()">Close</button></div></div>`}
+function calDone(){closeSheet();refresh()}

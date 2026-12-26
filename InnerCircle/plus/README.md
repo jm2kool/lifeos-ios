@@ -29,3 +29,8 @@ Read the live rules first and add to those. Two new paths are needed:
 `patch-ratings.js` goes on top of the published files in `new.sha256`; the result is `ratings.sha256`. Guests marked Attended are asked once,
 after their stamp and once the event's camera is closed. `ratings/{random}` holds only `eventId`, `stars` and `text`: never add a name, account
 or time, or anything written at the same moment that names the guest. Behind `RATE_ON`, off until the rules in `rules/plus.rules` are in.
+
+## Add to calendar (preview, not live yet)
+
+For selected guests: a banner on Events until it's opened, a button in My seats and on the event page. `api/cal.js` is a Vercel function that makes
+the entry from the published event (`node cal-test.js`); web.app calls the Vercel address. It goes live with the same patch as ratings.
