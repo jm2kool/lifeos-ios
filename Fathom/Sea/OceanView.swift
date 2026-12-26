@@ -6,6 +6,8 @@ struct OceanView: View {
     var paused: Bool
     /// Whether tipping the phone does anything right now.
     var tips = false
+    /// Studying. Nothing moves fast then, and an hour at half the rate is kinder to the battery.
+    var slow = false
     /// The way into the sub, if someone's in it.
     var hatch = Hatch()
     @State private var tilt = Tilt()
@@ -18,7 +20,7 @@ struct OceanView: View {
     @Environment(\.accessibilityReduceMotion) private var calm
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: calm ? 1 / 30 : Self.beat, paused: paused)) { tl in
+        TimelineView(.animation(minimumInterval: calm || slow ? max(1 / 30, Self.beat) : Self.beat, paused: paused)) { tl in
             Canvas(opaque: true) { c, size in
                 world.size = Pt(size.width, size.height)
                 world.calm = calm

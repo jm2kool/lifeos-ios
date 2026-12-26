@@ -10,7 +10,7 @@ struct RootView: View {
     var body: some View {
         @Bindable var ship = ship
         ZStack {
-            OceanView(world: ship.world, paused: covered, tips: phase == .active && ship.place == .now && ship.rating == nil && captain.dive == nil && !ship.aboard, hatch: inside ? ship.hatch : Hatch())
+            OceanView(world: ship.world, paused: covered, tips: phase == .active && ship.place == .now && ship.rating == nil && captain.dive == nil && !ship.aboard, slow: captain.dive?.isUnderway == true, hatch: inside ? ship.hatch : Hatch())
             Group {
                 switch captain.dive?.phase {
                 case .down, .paused, .adrift: DiveScreen()
