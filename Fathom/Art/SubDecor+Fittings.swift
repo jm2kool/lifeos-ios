@@ -11,7 +11,7 @@ extension SubDecor {
         case "duck": if !behind { duck(b.at(Pt(0.66, -1.05), scale: 0.34, angle: 0.3 + 0.06 * sin(t * 1.6)), t) }
         case "palm": if behind { palm(b.at(Pt(-0.7, -0.93), scale: 0.5, angle: -0.5), t) }
         case "lighthouse": if behind { lighthouse(b.at(Pt(0.56, -0.8), scale: 0.5, angle: 0.26), t) }
-        default: break
+        default: if behind { seaTopper(b, key, t) }
         }
     }
 
@@ -197,7 +197,7 @@ extension SubDecor {
         }
     }
 
-    private static func starfish(_ b: Brush, _ p: Pt, _ r: Double, _ turn: Double, _ ink: RGBA) {
+    static func starfish(_ b: Brush, _ p: Pt, _ r: Double, _ turn: Double, _ ink: RGBA) {
         let arm = 2 * Double.pi / 5
         let edge = (0..<15).map { i -> Pt in let far = i % 3 == 0 ? r : r * 0.42; return p + Pt.polar(Double(i) * arm / 3 + turn, far) }
         b.fill(.smooth(edge, closed: true), .radial([Stop(ink.lighter(0.4), 0), Stop(ink, 0.6), Stop(ink.darker(0.3), 1)], center: p, radius: r))

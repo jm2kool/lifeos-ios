@@ -45,14 +45,26 @@ enum CostumeArt {
             case "divehelm": (0, 1.02)
             case "jellyhat": (-0.36, 1.1)
             case "kelpwreath": (-0.42, 1.3)
+            case "quillcap": (-0.8, 1.15)
+            case "paperhat": (-0.76, 1.1)
+            case "pagri": (-0.12, 0.92)
+            case "cubehat": (-0.84, 1.3)
+            case "atomhat": (-0.93, 1.25)
+            case "labgoggles": (-0.62, 1.35)
+            case "mushroomcap": (-0.66, 1.08)
+            case "explorerhat": (-0.65, 0.98)
+            case "crestedhelm": (-0.52, 1.1)
+            case "antennahat": (-0.95, 1.2)
             default: (-0.55, 1.15)
             }
             let n = b.at(Pt(0, -mid * size), scale: size, angle: key == "divehelm" || key == "jellyhat" ? 0 : -0.08)
             if key == "divehelm" { helmetBack(n) }
             // A wreath is tipped so you can see that it goes round.
             if key == "kelpwreath" { for s in [true, false] { wreath(n, 0.3, t, back: s, tilt: 0.3) }; return }
-            behindHat(n, key, 0.3, t)
-            hat(n, key, 0.3, t)
+            // Turned so that the tail shows.
+            let turn = key == "pagri" ? -0.7 : 0.3
+            behindHat(n, key, turn, t)
+            hat(n, key, turn, t)
         case .face:
             let (mid, size): (Pt, Double) = switch key {
             case "moustache": (Pt(0, 0.22), 2.7)
