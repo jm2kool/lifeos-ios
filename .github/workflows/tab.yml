@@ -1,0 +1,120 @@
+name: Build Tab
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['Tab/**', '.github/workflows/tab.yml', '!Tab/**.md', '!Tab/supabase/**', '!Tab/log/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tab-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: Tab
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use the newest Xcode
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          [ -z "$XC" ] && XC=/Applications/Xcode.app
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen >/dev/null
+          xcodegen generate
+
+      - name: Build (unsigned)
+        env:
+          # same database as Pocket Money
+          TB_SUPABASE_URL: ${{ secrets.PM_SUPABASE_URL }}
+          TB_SUPABASE_KEY: ${{ secrets.PM_SUPABASE_KEY }}
+        run: |
+          xcodebuild -project Tab.xcodeproj -target Tab -configuration Release -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            TB_SUPABASE_URL="$TB_SUPABASE_URL" TB_SUPABASE_KEY="$TB_SUPABASE_KEY" \
+            SYMROOT="$PWD/build" build > build.log 2>&1 || {
+              echo "::group::Errors"; grep -E "error:|fatal error" build.log | sort -u | head -80; echo "::endgroup::"; exit 1; }
+          grep -E "warning:" build.log | grep -v appintentsmetadataprocessor | sort -u | head -40 || true
+          test -d build/Release-iphoneos/Tab.app
+          if [ -n "$TB_SUPABASE_URL" ]; then echo "Database address built in"; else echo "::warning::No database secret, the app will ask on first launch"; fi
+
+      - name: Package .ipa
+        run: |
+          rm -rf Payload && mkdir Payload
+          cp -R build/Release-iphoneos/Tab.app Payload/
+          zip -qry Tab.ipa Payload
+          ls -lh Tab.ipa
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tab-build-log
+          path: Tab/build.log
+          if-no-files-found: ignore
+
+      - name: Upload .ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tab-ipa
+          path: Tab/Tab.ipa
+
+      - name: Publish to the "tab-latest" release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete tab-latest --yes --cleanup-tag 2>/dev/null || true
+          gh release create tab-latest Tab.ipa --title "Tab (latest build)" \
+            --notes "Unsigned build of ${GITHUB_SHA::7}. Paste the Tab.ipa link into LiveContainer." --latest=false
+
+  # Opens the app with made-up numbers and photographs each screen
+  look:
+    runs-on: macos-26
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: Tab
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use the newest Xcode
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          [ -z "$XC" ] && XC=/Applications/Xcode.app
+          sudo xcode-select -s "$XC"
+
+      - name: Build for the simulator
+        run: |
+          brew install xcodegen >/dev/null
+          xcodegen generate
+          xcodebuild -project Tab.xcodeproj -target Tab -configuration Debug -sdk iphonesimulator \
+            CODE_SIGNING_ALLOWED=NO SYMROOT="$PWD/simbuild" build > sim.log 2>&1 || { grep -E "error:" sim.log | sort -u | head -40; exit 1; }
+
+      - name: Photograph the screens
+        run: |
+          UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[67] Pro \(" | head -1 | grep -oE '[0-9A-F-]{36}')
+          [ -z "$UDID" ] && UDID=$(xcrun simctl list devices available | grep "iPhone" | head -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" simbuild/Debug-iphonesimulator/Tab.app
+          mkdir -p out
+          shot() { env SIMCTL_CHILD_TAB_DEMO=1 SIMCTL_CHILD_TAB_SCREEN="$1" SIMCTL_CHILD_TAB_SCROLL="$2" \
+            xcrun simctl launch --terminate-running-process "$UDID" com.jm2kool.tab; sleep "${4:-6}"; xcrun simctl io "$UDID" screenshot "out/$3.png"; }
+          shot home "" warm 15; rm out/warm.png
+          shot home "" 1-home; shot home apps 2-apps; shot home end 3-end; shot chats "" 4-chats; shot receipt "" 5-receipt
+          xcrun simctl launch --terminate-running-process "$UDID" com.jm2kool.tab; sleep 5; xcrun simctl io "$UDID" screenshot out/6-first-launch.png
+
+      - uses: actions/upload-artifact@v4
+        with: { name: tab-screens, path: Tab/out }

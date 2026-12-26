@@ -10,3 +10,7 @@ node_modules/
 PocketMoney/PocketMoney.xcodeproj/
 PocketMoney/build/
 PocketMoney/PocketMoney-Info.plist
+Tab/Tab.xcodeproj/
+Tab/Tab-Info.plist
+Tab/simbuild/
+__pycache__/
