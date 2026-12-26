@@ -165,3 +165,63 @@ async function rollPack(files){const parts=[],dir=[],E=new TextEncoder();let off
   const e=new DataView(new ArrayBuffer(46));e.setUint32(0,0x02014b50,true);e.setUint16(4,20,true);e.setUint16(6,20,true);e.setUint16(8,0x800,true);e.setUint16(12,T,true);e.setUint16(14,D,true);e.setUint32(16,c,true);e.setUint32(20,u.length,true);e.setUint32(24,u.length,true);e.setUint16(28,n.length,true);e.setUint32(42,off,true);
   parts.push(h.buffer,n,f);dir.push(e.buffer,n);off+=30+n.length+u.length;dl+=46+n.length}
  const z=new DataView(new ArrayBuffer(22));z.setUint32(0,0x06054b50,true);z.setUint16(8,files.length,true);z.setUint16(10,files.length,true);z.setUint32(12,dl,true);z.setUint32(16,off,true);return new Blob([...parts,...dir,z.buffer],{type:'application/zip'})}
+
+/* ---------- how was it? Anonymous ratings, asked once, after the stamp and once the event's camera is closed ----------
+   ratings/{random} holds only {eventId, stars, text}: no name, no account, no time. The rules check that whoever
+   sends one was marked Attended, but nothing about them is stored. That somebody was *asked* is remembered the moment
+   the screen opens, the same for everyone, so it says nothing about who answered. */
+let RATE_ON=false;   /* off until the ratings rules are in the database */
+const RATE_DAYS=14,RATE_MIN=3;
+const rateKey=id=>'ic_rate_'+S.user.uid+'_'+id,rateMem={};
+const rateSaid=id=>{if(rateMem[rateKey(id)])return rateMem[rateKey(id)];try{return IPREV?'':localStorage.getItem(rateKey(id))||''}catch(_){return ''}};
+function rateNote(id,v){rateMem[rateKey(id)]=v;if(!IPREV)try{localStorage.setItem(rateKey(id),v)}catch(_){}}
+/* the evening is over once its camera is closed. Without a camera, from the event's day on */
+function rateOver(id){const r=(S.rolls||{})[id],st=camState(r);if(st!=='off')return st==='dark'||st==='done';
+ if(!S.rollTried||!guestAsked['r'+S.user.uid+id])return false;const e=evById(id),d=e&&evDay(e);return !d||d.getTime()<=Date.now()}
+function rateCan(a){if(!RATE_ON||!S.user||!a||!a.attended||!a.eventId)return false;const t=toDate(a.attendedAt);return (!t||Date.now()-t.getTime()<RATE_DAYS*864e5)&&rateOver(a.eventId)}
+function rateCheck(){const seen=seenSet(),a=(S.myApps||[]).find(a=>rateCan(a)&&!seen.has('rate:'+a.eventId)&&!rateSaid(a.eventId));if(!a)return false;rateOpen(a);return true}
+/* when the camera closes, whoever had it open lands in the darkroom, and phones often reopen there: ask there too */
+const rateHere=()=>RATE_ON&&S.view==='album'&&!$('.lbx')&&Object.values(S.rolls||{}).some(r=>r&&r.token===S.id&&['dark','done'].includes(camState(r)));
+/* closed it without answering: it stays on that evening in My seats, on this phone */
+const rateChipMe=a=>rateCan(a)&&rateSaid(a.eventId)==='asked'?`<button class="chip" onclick="event.stopPropagation();rateAgain('${esc(a.eventId)}')">Rate the evening</button>`:'';
+function rateAgain(id){const a=(S.myApps||[]).find(x=>x.eventId===id&&x.attended);if(a&&!S.fx)rateOpen(a)}
+const STAR='M12 2.6l2.85 5.95 6.55.85-4.8 4.52 1.22 6.48L12 17.2l-5.82 3.2 1.22-6.48L2.6 9.4l6.55-.85z';
+const starRow=()=>`<svg viewBox="0 0 120 24" aria-hidden="true">${[0,1,2,3,4].map(i=>`<path transform="translate(${i*24} 0)" d="${STAR}"/>`).join('')}</svg>`;
+const starsHTML=n=>`<span class="stars" role="img" aria-label="${n} out of 5 stars">${starRow()}<i style="width:${n*20}%">${starRow()}</i></span>`;
+const starSay=n=>n===.5?'Half a star':`${Math.floor(n)}${n%1?'½':''} star${n===1?'':'s'}`;
+function rateOpen(a){const s=stampOf(a),id=a.eventId;let val=0,busy=false,shut=false;S.fx={env:1};
+ if(!rateSaid(id))rateNote(id,'asked');markSeen('rate:'+id);
+ const el=document.createElement('div');el.className='rtx';el.style.cssText=fxTheme(s.acc);el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Rate '+s.t);
+ el.innerHTML=`<div class="sfx-bg"></div><form class="rtx-c"><small>${esc(s.t)}</small><h1>Tell us what you thought</h1>
+ <div class="rtx-s" role="slider" tabindex="0" aria-label="Your rating" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0" aria-valuetext="Not rated yet">${starRow()}<i>${starRow()}</i></div><p class="rtx-n" aria-hidden="true">Tap or slide. Half stars count.</p>
+ <textarea rows="4" maxlength="1000" aria-label="Your comment" placeholder="How was it? Anything you loved, or we should do better (optional)"></textarea>
+ <p class="rtx-a"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.4"/><path d="M8 10.5V7.6a4 4 0 0 1 8 0v2.9"/></svg><span><b>This is anonymous.</b> Your name isn’t saved with it, so nobody can see who wrote what.</span></p>
+ <button class="lbtn" type="submit" disabled>Send</button><button class="rtx-x" type="button">Not now</button></form>`;
+ const q=x=>el.querySelector(x),bar=q('.rtx-s'),send=q('.lbtn');
+ const set=n=>{n=Math.min(5,Math.max(.5,n));if(n===val||busy)return;val=n;q('.rtx-s i').style.width=n*20+'%';q('.rtx-n').textContent=starSay(n);bar.setAttribute('aria-valuenow',n);bar.setAttribute('aria-valuetext',starSay(n));send.disabled=false};
+ const at=ev=>{const b=bar.getBoundingClientRect();set(Math.ceil((ev.clientX-b.left)/b.width*10)/2)};let down=false;
+ bar.addEventListener('pointerdown',ev=>{down=true;try{bar.setPointerCapture(ev.pointerId)}catch(_){}at(ev)});bar.addEventListener('pointermove',ev=>down&&at(ev));for(const k of ['pointerup','pointercancel'])bar.addEventListener(k,()=>{down=false});
+ bar.addEventListener('keydown',ev=>{const d={ArrowRight:.5,ArrowUp:.5,ArrowLeft:-.5,ArrowDown:-.5}[ev.key];if(d){ev.preventDefault();set(val+d)}});
+ const back=()=>end(),end=()=>{if(shut)return;shut=true;window.removeEventListener('popstate',back);el.classList.add('bye');setTimeout(()=>el.remove(),420);S.fx=null;refresh();schedStamps(900)};
+ window.addEventListener('popstate',back);q('.rtx-x').onclick=end;
+ q('form').onsubmit=async ev=>{ev.preventDefault();if(!val||busy)return;busy=true;send.disabled=true;send.textContent='Sending…';const t=q('textarea');t.readOnly=true;t.blur();
+  const d={eventId:id,stars:val,text:t.value.trim().slice(0,1000)},slow=setTimeout(()=>{if(busy&&!shut)q('.rtx-n').textContent='Slow connection. Keep this open until it’s sent.'},9000);
+  try{if(IPREV)S.rates=[...(S.rates||[]),{...d,id:Math.random().toString(36).slice(2)}];else await db.collection('ratings').add(d);
+   rateNote(id,'sent');if(shut)return;q('.rtx-c').innerHTML=`<div class="rtx-ok">${starsHTML(val)}<h1>Thank you</h1><p>See you at the next one.</p></div>`;setTimeout(end,2100)}
+  catch(err){console.error('rating',err);if(shut)return toast('Your rating didn’t go through. You can try again from My seats.');busy=false;t.readOnly=false;send.disabled=false;send.textContent='Try again';q('.rtx-n').textContent=err.code==='permission-denied'?'We couldn’t take that. Please ask one of the hosts.':'That didn’t go through. Check your connection.'}
+  finally{clearTimeout(slow)}};
+ document.body.appendChild(el)}
+/* Admin. Held back until there are a few, and always in a jumbled order, so nobody can be worked out */
+function rateListen(){if(RATE_ON)live('rates',db.collection('ratings'),s=>{S.rates=docs(s);refresh();if($('.rtl')&&S.rateId)rateSheet(S.rateId)})}
+const rateFor=id=>(S.rates||[]).filter(r=>r.eventId===id).sort((a,b)=>a.id<b.id?-1:1);
+const rateAvg=L=>(L.reduce((n,r)=>n+(+r.stars||0),0)/L.length).toFixed(1);
+const rateChip=e=>{const L=rateFor(e.id);return L.length?`<button class="chip" onclick="rateSheet('${esc(e.id)}')">Ratings · ${L.length<RATE_MIN?L.length:'★ '+rateAvg(L)}</button>`:''};
+function rateAdmin(){const E=S.adminEvents.map(e=>[e,rateFor(e.id)]).filter(x=>x[1].length),ok=E.filter(x=>x[1].length>=RATE_MIN),all=ok.flatMap(x=>x[1]);if(!E.length)return '';
+ return `<div class="box rta"><h3>Ratings</h3><small>Anonymous. Nobody can see who wrote what.</small>${all.length?`<div class="rta-t"><b>${rateAvg(all)}</b><div>${starsHTML(+rateAvg(all))}<small>Average of ${all.length} ratings${ok.length>1?` across ${ok.length} events`:''}</small></div></div>`:''}
+ ${E.map(([e,L])=>`<button class="rta-r" onclick="rateSheet('${esc(e.id)}')"><span>${esc(e.head||e.title)}</span><em>${L.length<RATE_MIN?`${L.length} so far`:`★ ${rateAvg(L)} · ${L.length}`}</em></button>`).join('')}</div>`}
+function rateSheet(id){const e=S.adminEvents.find(x=>x.id===id),L=rateFor(id);if(!e)return;S.rateId=id;const T=L.filter(r=>r.text),few=L.length<RATE_MIN,had=$('.rtl-l'),at=had?had.scrollTop:0,n=s=>L.filter(r=>Math.max(1,Math.floor(+r.stars))===s).length;
+ $('#ov').innerHTML=`<div class="sheet${had?' still':''}" onclick="if(event.target===this){S.rateId=null;closeSheet()}"><div class="rtl"><h2 style="font-size:24px">${esc(e.head||e.title)}</h2>
+ ${few?`<p style="margin:10px 0 4px;line-height:1.5">${L.length} rating${L.length===1?'':'s'} so far. The score and comments appear once there are ${RATE_MIN}, so nobody can be worked out.</p>`:`<div class="rta-t"><b>${rateAvg(L)}</b><div>${starsHTML(+rateAvg(L))}<small>${L.length} anonymous ratings</small></div></div>
+ <div class="rtl-l"><div class="rtl-b">${[5,4,3,2,1].map(s=>`<div><span>${s}</span><u><i style="width:${n(s)/L.length*100}%"></i></u><span>${n(s)}</span></div>`).join('')}</div>${T.length?T.map(r=>`<div class="rtl-r">${starsHTML(+r.stars)}<p>${esc(r.text)}</p></div>`).join(''):'<p style="margin:14px 0 0;opacity:.7">No comments yet.</p>'}</div>`}
+ <button class="btn ghost" style="margin-top:16px" onclick="S.rateId=null;closeSheet()">Done</button></div></div>`;const l=$('.rtl-l');if(l)l.scrollTop=at}
+function rateClear(){stop('rates');S.rates=[];S.rateId=null}

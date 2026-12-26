@@ -1,0 +1,25 @@
+    // --- six features + ratings ---
+    // who is waiting for an event to open: guests manage only their own row, admins can read all and mark them told
+    match /waitlist/{id} {
+      allow get, delete: if isAdmin() || (request.auth != null && (resource == null || resource.data.uid == request.auth.uid));
+      allow list: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow create, update: if request.auth != null && request.resource.data.uid == request.auth.uid
+        && request.resource.data.eventId is string && id == request.resource.data.eventId + '_' + request.auth.uid
+        && request.resource.data.keys().hasOnly(['eventId','uid','name','phone','email','at'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 200
+        && request.resource.data.phone is string && request.resource.data.phone.size() <= 40
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.at == request.time;
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['told','toldAt','toldBy']);
+    }
+    // anonymous ratings: only someone marked Attended can add one, nothing about them is stored, only admins can read
+    match /ratings/{id} {
+      allow read, delete: if isAdmin();
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasAll(['eventId','stars','text']) && request.resource.data.keys().hasOnly(['eventId','stars','text'])
+        && request.resource.data.eventId is string
+        && request.resource.data.stars is number && request.resource.data.stars >= 0.5 && request.resource.data.stars <= 5
+        && request.resource.data.stars * 2 == int(request.resource.data.stars * 2)
+        && request.resource.data.text is string && request.resource.data.text.size() <= 1000
+        && get(/databases/$(database)/documents/applications/$(request.resource.data.eventId + '_' + request.auth.uid)).data.attended == true;
+    }
