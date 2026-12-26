@@ -21,14 +21,14 @@ Read the live rules first and add to those. Two new paths are needed:
 - `albums/{token}/hearts/{uid}`: read by whoever may read that album's photos; a signed-in guest who may read them writes only their own
   document (field `ph`, a list with a size limit); admins delete.
 
-"Tell me when it opens" is behind `TELL_ON` in `src/plus.js`, off until the `waitlist` rules are in. Hearts hide themselves until theirs are.
+"Tell me when it opens" and ratings are switched on (`TELL_ON`, `RATE_ON`), so put the rules in before publishing. `rules/plus.rules` lists only the lines added to the live rules.
 `test-live.js` checks the version without `demo.js`, camera included. `new.sha256` lists the published files.
 
 ## Ratings (preview, not live yet)
 
 `patch-ratings.js` goes on top of the published files in `new.sha256`; the result is `ratings.sha256`. Guests marked Attended are asked once,
 after their stamp and once the event's camera is closed. `ratings/{random}` holds only `eventId`, `stars` and `text`: never add a name, account
-or time, or anything written at the same moment that names the guest. Behind `RATE_ON`, off until the rules in `rules/plus.rules` are in.
+or time, or anything written at the same moment that names the guest. Needs `rules/plus.rules` in the database first.
 
 ## Add to calendar (preview, not live yet)
 

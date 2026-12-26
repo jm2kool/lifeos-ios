@@ -79,8 +79,8 @@ function againBack(){S.ans[S.step]=S.was;S.edit=0;S.rev=true;go('apply');draftSa
 function againDone(){const e=EV(),need=S.edit===2?againNeeds(e):[];if(need.length){S.step=need[0];S.was=S.ans[need[0]];render();draftSave();return}S.edit=0;S.rev=true;go('apply');draftSave()}
 
 /* ---------- 11. tell me when it opens: waitlist/{event}_{guest}. The team messages them from Admin ---------- */
-/* off until the waitlist rules are in the database: until then coming-soon pages stay as they were */
-let TELL_ON=false;
+/* needs the waitlist rules in the database */
+let TELL_ON=true;
 function tellListen(){if(TELL_ON&&db&&!IPREV)live('tell',db.collection('waitlist').where('uid','==',S.user.uid),s=>{S.tell=Object.fromEntries(docs(s).map(d=>[d.eventId,d]));refresh()})}
 function tellAdmin(){if(TELL_ON)live('waits',db.collection('waitlist'),s=>{S.waits=docs(s);refresh();if($('.tls')&&S.tellId)tellSheet(S.tellId)})}
 function plusClear(){stop('tell');stop('waits');S.tell={};S.waits=[];S.tellId=null}
@@ -170,7 +170,7 @@ async function rollPack(files){const parts=[],dir=[],E=new TextEncoder();let off
    ratings/{random} holds only {eventId, stars, text}: no name, no account, no time. The rules check that whoever
    sends one was marked Attended, but nothing about them is stored. That somebody was *asked* is remembered the moment
    the screen opens, the same for everyone, so it says nothing about who answered. */
-let RATE_ON=false;   /* off until the ratings rules are in the database */
+let RATE_ON=true;
 const RATE_DAYS=14,RATE_MIN=3;
 const rateKey=id=>'ic_rate_'+S.user.uid+'_'+id,rateMem={};
 const rateSaid=id=>{if(rateMem[rateKey(id)])return rateMem[rateKey(id)];try{return IPREV?'':localStorage.getItem(rateKey(id))||''}catch(_){return ''}};

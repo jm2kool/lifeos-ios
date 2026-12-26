@@ -1,8 +1,23 @@
-    // --- six features + ratings ---
+    // the whole album, once it is developed: admins, guests who came, or anyone if it was made public
+    function icSeesAlbum(token) {
+      return icAdmin()
+        || (icAlbum(token).on == true && request.time >= icAlbum(token).devAt
+            && (icAlbum(token).share == true || icCame(icAlbum(token).eventId)));
+    }
+      // hearts: one list per signed-in person. Whoever can see the developed album can see and give them
+      match /hearts/{uid} {
+        allow read: if icSeesAlbum(token);
+        allow create, update: if request.auth != null && uid == request.auth.uid && icSeesAlbum(token)
+          && request.resource.data.keys().hasOnly(['ph'])
+          && request.resource.data.ph is list && request.resource.data.ph.size() <= 1000;
+        allow delete: if icAdmin() || (request.auth != null && uid == request.auth.uid);
+      }
+    }
+
     // who is waiting for an event to open: guests manage only their own row, admins can read all and mark them told
     match /waitlist/{id} {
-      allow get, delete: if isAdmin() || (request.auth != null && (resource == null || resource.data.uid == request.auth.uid));
-      allow list: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow get, delete: if icAdmin() || (request.auth != null && (resource == null || resource.data.uid == request.auth.uid));
+      allow list: if icAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
       allow create, update: if request.auth != null && request.resource.data.uid == request.auth.uid
         && request.resource.data.eventId is string && id == request.resource.data.eventId + '_' + request.auth.uid
         && request.resource.data.keys().hasOnly(['eventId','uid','name','phone','email','at'])
@@ -10,16 +25,15 @@
         && request.resource.data.phone is string && request.resource.data.phone.size() <= 40
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.at == request.time;
-      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['told','toldAt','toldBy']);
+      allow update: if icAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['told','toldAt','toldBy']);
     }
     // anonymous ratings: only someone marked Attended can add one, nothing about them is stored, only admins can read
     match /ratings/{id} {
-      allow read, delete: if isAdmin();
+      allow read, delete: if icAdmin();
       allow create: if request.auth != null
         && request.resource.data.keys().hasAll(['eventId','stars','text']) && request.resource.data.keys().hasOnly(['eventId','stars','text'])
         && request.resource.data.eventId is string
         && request.resource.data.stars is number && request.resource.data.stars >= 0.5 && request.resource.data.stars <= 5
         && request.resource.data.stars * 2 == int(request.resource.data.stars * 2)
         && request.resource.data.text is string && request.resource.data.text.size() <= 1000
-        && get(/databases/$(database)/documents/applications/$(request.resource.data.eventId + '_' + request.auth.uid)).data.attended == true;
-    }
+        && icCame(request.resource.data.eventId);
