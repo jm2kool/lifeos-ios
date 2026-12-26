@@ -27,12 +27,6 @@ struct Shoal {
     static func all(_ o: [Outline]) -> Outline { CabinRooms.all(o) }
     static func lines(_ l: [(Pt, Pt)]) -> Outline { CabinRooms.lines(l) }
 
-    /// Fainter where the words and the sub are.
-    func hush(_ at: Pt) -> Double {
-        let aside = Self.ease((abs(at.x - W / 2) / W - 0.16) / 0.2), words = 1 - Self.ease((at.y - 290) / 90)
-        return (0.34 - 0.16 * words) + (0.66 + 0.16 * words) * aside
-    }
-
     /// How much of something shows when its top is this high: nothing comes out of the water.
     func under(_ top: Double) -> Double { max(Self.ease((top - p.surface - 4) / 60), Self.ease(-p.surface / 40)) }
 
@@ -46,14 +40,20 @@ struct Shoal {
         }
     }
 
-    /// Small things adrift, now on one side and now on the other.
-    func adrift(every gap: Double, far: Double, from: Double, salt: Double, reach: Double = 40, _ draw: (Brush, Int) -> Void) {
-        SeaArt.passing(p, every: gap * u, far: far, from: from * u + max(0, p.surface) * (1 - far)) { y, i in
-            let r = SeaArt.any(i, salt), x = (i % 2 == 0 ? 0.13 + r * 0.2 : 0.87 - r * 0.2) * W
-            let at = Pt(x + wave(0.21, r * 9) * 12, y + wave(0.33, r * 17) * 9)
-            guard at.y + reach * u > 0, at.y - reach * u < H else { return }
-            let k = under(at.y - reach * u) * hush(at)
-            if k > 0.01 { draw(b.at(at, scale: u, strength: k), i) }
+    /// The one big thing on the screen, as in `SeaStage.mark`.
+    func mark(_ draw: (Brush, Int) -> Void) {
+        for left in [false, true] {
+            side(left: left, every: 1_360, far: 0.16, from: left ? 1_290 : 610, up: 200, down: 90) { b, i in draw(b.at(.zero, scale: 0.72, strength: 0.82), i * 2 + (left ? 1 : 0)) }
+        }
+    }
+
+    /// And the one small thing across from it.
+    func lone(_ draw: (Brush, Int) -> Void) {
+        for left in [true, false] {
+            side(left: left, every: 1_360, far: 0.16, from: left ? 420 : 1_100, up: 40, down: 40) { b, i in
+                let f = Double(i)
+                draw(b.at(Pt(58 + wave(0.22, f) * 7, wave(0.4, f) * 6), scale: 0.8, strength: 0.75), i * 2 + (left ? 0 : 1))
+            }
         }
     }
 
@@ -85,28 +85,20 @@ struct Shoal {
     }
 }
 
-/// Chemistry: a laboratory grown wild. Glassware as tall as houses bubbles on the rocks, joined up by glass pipe.
+/// Chemistry: a laboratory grown wild, one piece of glassware at a time bubbling on its rock.
 extension SeaArt {
     static func potions(_ b: Brush, _ p: Place) {
         let s = Shoal(b, p), lab = Potion(s: s)
-        s.back(every: 470, far: 0.78, from: 360, up: 250, down: 40) { lab.skyline($0, $1) }
-        for left in [true, false] {
-            s.side(left: left, every: 470, far: 0.42, from: left ? 290 : 520, up: 200, down: 90) { b, i in lab.vent(b.at(Pt(56, 0), scale: 0.86, strength: 0.85), i) }
-        }
-        lab.pipe(left: true); lab.pipe(left: false)
-        s.adrift(every: 178, far: 0.25, from: 90, salt: 2) { lab.molecule($0, $1) }
-        for left in [true, false] {
-            s.side(left: left, every: 372, far: 0, from: left ? 250 : 440, up: 235, down: 90) { b, i in
-                let k = ((left ? i : i + 2) % 5 + 5) % 5
-                switch k {
-                case 0: lab.flask(b, i)
-                case 1: lab.tubes(b, i)
-                case 2: lab.retort(b, i)
-                case 3: lab.still(b, i)
-                default: lab.crystals(b, i)
-                }
+        s.back(every: 640, far: 0.8, from: 560, up: 250, down: 40) { lab.skyline($0.at(.zero, strength: 0.5), $1) }
+        s.mark { b, i in
+            switch SeaStage.turn(i, 4) {
+            case 0: lab.flask(b, i)
+            case 1: lab.tubes(b, i)
+            case 2: lab.retort(b, i)
+            default: lab.still(b, i)
             }
         }
+        s.lone { lab.molecule($0, $1) }
     }
 
     private struct Potion {
@@ -202,17 +194,6 @@ extension SeaArt {
             b.fill(s.bubbles(5, x: 38, wide: 10, from: -224, to: -262, speed: 0.2, size: 4, salt: 44), c.lighter(0.5).alpha(0.6), glow: true)
         }
 
-        func crystals(_ b: Brush, _ i: Int) {
-            s.ledge(b, 118, rock)
-            b.light(Pt(46, -60), 130, s.shine(brew(i), 0.42))
-            gems(b.at(Pt(66, 2), scale: 1.05), brew(i + 1))
-            gems(b.at(Pt(30, 0), scale: 1.8), brew(i))
-            b.fill(Shoal.all((0..<5).map { j in
-                let k = 0.5 + 0.5 * sin(s.t * 1.4 + Double(j) * 2.1), at = Pt(6 + SeaArt.any(j, 51) * 92, -20 - SeaArt.any(j, 52) * 110), r = 1.5 + 5.5 * k
-                return .polygon([at + Pt(0, -r), at + Pt(r * 0.2, -r * 0.2), at + Pt(r, 0), at + Pt(r * 0.2, r * 0.2), at + Pt(0, r), at + Pt(-r * 0.2, r * 0.2), at + Pt(-r, 0), at + Pt(-r * 0.2, -r * 0.2)])
-            }), RGBA(1, 1, 1, 0.85), glow: true)
-        }
-
         /// Five six-sided spikes, light down one face and dark down the other.
         private func gems(_ b: Brush, _ c: RGBA) {
             var light: [Outline] = [], dark: [Outline] = [], edge: [(Pt, Pt)] = []
@@ -226,42 +207,6 @@ extension SeaArt {
             b.fill(Shoal.all(dark), .linear([Stop(c, 0), Stop(c.darker(0.7), 1)], from: Pt(0, -74), to: Pt(0, 4)))
             b.fill(Shoal.all(light), .linear([Stop(c.lighter(0.75), 0), Stop(c.darker(0.2), 1)], from: Pt(0, -74), to: Pt(0, 4)))
             b.stroke(Shoal.lines(edge), RGBA(1, 1, 1, 0.6), 0.8)
-        }
-
-        /// A chimney of rock with hot smoke pouring out.
-        func vent(_ b: Brush, _ i: Int) {
-            let c = s.solid(rock), hot = RGBA("#FF8A4A").mix(s.ink, 0.35)
-            for (x, h, w) in [(-26.0, 84.0, 17.0), (24.0, 62.0, 14.0), (0.0, 128.0, 22.0)] {
-                let top = Pt(x, -h)
-                let plume: [Pt] = (0...6).map { (j: Int) -> Pt in let k = Double(j) / 6; return top + Pt(sin(s.t * 0.7 - k * 5 + x) * 13 * k * s.swing + k * 6, -k * 92) }
-                b.fill(.ribbon(plume) { w * (0.5 + 1.5 * $0) }, .linear([Stop(hot.alpha(0.6), 0), Stop(s.ink.alpha(0.28), 0.4), Stop(s.ink.alpha(0), 1)], from: top, to: top + Pt(0, -90)), glow: true)
-                b.fill(.smooth([Pt(x - w * 1.5, 40), Pt(x - w * 0.9, -h * 0.4), Pt(x - w * 0.75, -h * 0.75), Pt(x - w * 0.6, -h), Pt(x + w * 0.6, -h), Pt(x + w * 0.62, -h * 0.72), Pt(x + w * 1.05, -h * 0.4), Pt(x + w * 1.5, 40)], closed: true),
-                       .linear([Stop(c.darker(0.6), 0), Stop(c.lighter(0.2), 0.7), Stop(c.darker(0.3), 1)], from: Pt(x - w, 0), to: Pt(x + w * 1.2, 0)))
-                b.fill(.ellipse(top, w * 0.6, 4), hot.lighter(0.4))
-            }
-            b.light(Pt(0, -128), 60, s.shine(hot, 0.5))
-        }
-
-        /// Glass pipe down the edge, straight in places and wound up in others, with the brew running through it.
-        func pipe(left: Bool) {
-            let far = 0.14, gone = s.p.sunk * (1 - far) - max(0, s.p.surface) * (1 - far) + (left ? 0 : 310), top = max(-24, s.p.surface + 16)
-            var y = ((gone + top) / 21).rounded(.up) * 21, line: [Pt] = []
-            while y < gone + s.H + 30 {
-                let k = Shoal.part(y / 420), wound = Shoal.ease((k - 0.42) / 0.05) * (1 - Shoal.ease((k - 0.8) / 0.05)), a = y * 0.299
-                let x = 74 + 9 * sin(y * 0.013) + 17 * wound * sin(a)
-                line.append(Pt(left ? x * s.u : s.W - x * s.u, y - gone + 8.5 * wound * cos(a)))
-                y += wound > 0 || (k > 0.36 && k < 0.88) ? 3 : 21
-            }
-            guard line.count > 2 else { return }
-            let tube = Outline.smooth(line), c = left ? s.ink : brews[1].mix(s.ink, 0.3), b = s.b.at(.zero, strength: 0.72)
-            b.stroke(tube, RGBA(1, 1, 1, 0.13), 8.5 * s.u)
-            b.stroke(tube, s.shine(c, 0.5), 4 * s.u)
-            b.stroke(tube, RGBA(1, 1, 1, 0.4), 1)
-            // blobs of light going round it
-            var run: [Outline] = []
-            let step = line.count / 5
-            if step > 6 { for j in 0..<5 { let at = (Shoal.part(s.t * 0.035 + Double(j) / 5)) * Double(line.count - 2), n = Int(at), q = line[n] + (line[n + 1] - line[n]) * (at - Double(n)); run.append(.circle(q, 3.4 * s.u)) } }
-            b.fill(Shoal.all(run), c.lighter(0.7), glow: true)
         }
 
         func molecule(_ b: Brush, _ i: Int) {

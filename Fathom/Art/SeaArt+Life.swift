@@ -1,29 +1,20 @@
 import Foundation
 
-/// Biology: a forest of kelp from the bottom to the top, with things in it that you'd usually need a microscope for.
+/// Biology: one long weed down the side, and things that you'd usually need a microscope for.
 extension SeaArt {
     static func life(_ b: Brush, _ p: Place) {
         let s = Shoal(b, p), wood = Forest(s: s)
-        wood.distance()
-        s.back(every: 980, far: 0.86, from: 420, up: 190, down: 190) { wood.frond($0, $1) }
-        s.side(left: true, every: 900, far: 0.4, from: 560, up: 250, down: 250) { b, _ in wood.helix(b.at(Pt(82, 0), angle: 0.1)) }
-        s.side(left: false, every: 900, far: 0.4, from: 90, up: 250, down: 250) { b, _ in wood.helix(b.at(Pt(82, 0), angle: 0.1)) }
-        for left in [true, false] {
-            wood.strand(left: left, x: 88, far: 0.38, salt: left ? 5 : 8, big: 0.72, k: 0.42)
-            wood.strand(left: left, x: 54, far: 0.24, salt: left ? 1 : 3, big: 0.9, k: 0.7)
-        }
-        s.adrift(every: 214, far: 0.2, from: 150, salt: 4, reach: 34) { wood.cell($0, $1) }
-        for left in [true, false] {
-            wood.strand(left: left, x: 14, far: 0, salt: left ? 11 : 17, big: 1.25, k: 1)
-            s.side(left: left, every: 396, far: 0, from: left ? 330 : 130, up: 150, down: 90) { b, i in
-                switch (((left ? i : i + 2) % 4) + 4) % 4 {
-                case 0: wood.mushrooms(b, i)
-                case 1: wood.anemone(b, i)
-                case 2: wood.brain(b, i)
-                default: wood.pods(b, i)
-                }
+        s.back(every: 980, far: 0.86, from: 480, up: 190, down: 190) { wood.frond($0.at(.zero, strength: 0.6), $1) }
+        wood.strand(left: true, x: 8, far: 0.24, salt: 1, big: 0.8, k: 0.45)
+        s.mark { b, i in
+            switch SeaStage.turn(i, 4) {
+            case 0: wood.pods(b, i)
+            case 1: wood.mushrooms(b, i)
+            case 2: wood.brain(b, i)
+            default: wood.anemone(b, i)
             }
         }
+        s.lone { wood.cell($0, $1) }
     }
 
     private struct Forest {
@@ -61,46 +52,6 @@ extension SeaArt {
             b.stroke(Shoal.all(ribs), c.lighter(0.5).alpha(0.5), 1.1 * z)
             b.fill(Shoal.all(bulbs), s.ink.mix(lime, 0.35))
             b.fill(Shoal.all(shines), RGBA(1, 1, 1, 0.85))
-        }
-
-        /// The rest of the forest, thin and pale all the way across.
-        func distance() {
-            for (n, far) in [0.9, 0.7].enumerated() {
-                let gap = 54.0 * s.u, gone = (s.p.sunk - max(0, s.p.surface)) * (1 - far), top = s.p.surface > -40 ? s.p.surface + 30 : -80
-                var weed: [Outline] = []
-                for j in 0..<(n == 0 ? 7 : 5) {
-                    let salt = Double(j) * 3.1 + Double(n) * 20, x = s.W * (n == 0 ? 0.08 + Double(j) * 0.14 : [0.15, 0.26, 0.75, 0.85, 0.97][j]), low = Int((gone / gap).rounded(.down)) - 1, high = Int(((gone + s.H) / gap).rounded(.up)) + 1
-                    let line: [Pt] = (low...high).compactMap { i in let w = Double(i) * gap; return w - gone > top ? Pt(x + sway(w / s.u, salt) * 0.8, w - gone) : nil }
-                    guard line.count > 2 else { continue }
-                    weed.append(.ribbon(line) { _ in 3.4 })
-                    for (i, at) in line.enumerated() {
-                        let way = (Int(((at.y + gone) / gap).rounded()) + j) % 2 == 0 ? 1.0 : -1.0, long = min(1, 0.3 + Double(i) / 3) * (n == 0 ? 24.0 : 32.0)
-                        weed.append(.smooth([at, at + Pt(way * long * 0.5, -long * 0.42), at + Pt(way * long, -long * 0.3), at + Pt(way * long * 0.55, -long * 0.1)], closed: true))
-                    }
-                }
-                let c = green.mix(s.ink, 0.5).lighter(0.15)
-                s.b.fill(Shoal.all(weed), c.alpha(n == 0 ? 0.13 : 0.2))
-            }
-        }
-
-        /// Two strands turning round each other, with their rungs.
-        func helix(_ b: Brush) {
-            var one: [Pt] = [], two: [Pt] = [], front: [(Pt, Pt)] = [], back: [(Pt, Pt)] = [], knobs: [Outline] = []
-            let turn = s.t * 0.42
-            for j in 0...40 {
-                let y = -230 + Double(j) * 11.5, a = y * 0.034 + turn, x = cos(a) * 27
-                one.append(Pt(x, y)); two.append(Pt(-x, y))
-                guard j % 2 == 1 else { continue }
-                if j % 4 == 1 { front.append((Pt(x, y), .init(0, y))); back.append((Pt(0, y), .init(-x, y))) } else { back.append((Pt(x, y), .init(0, y))); front.append((Pt(0, y), .init(-x, y))) }
-                knobs.append(.circle(Pt(x, y), 3 + 1.2 * sin(a))); knobs.append(.circle(Pt(-x, y), 3 - 1.2 * sin(a)))
-            }
-            b.light(.zero, 150, s.shine(s.ink, 0.13))
-            b.stroke(Shoal.lines(front), s.shine(lime, 0.62), 2.6)
-            b.stroke(Shoal.lines(back), s.shine(rose, 0.62), 2.6)
-            b.stroke(.smooth(two), s.solid(s.ink, 0).lighter(0.1).alpha(0.85), 5)
-            b.stroke(.smooth(one), s.ink.lighter(0.35).alpha(0.9), 5)
-            b.stroke(.smooth(one.map { $0 + Pt(-1.2, -0.6) }), RGBA(1, 1, 1, 0.6), 1.3)
-            b.fill(Shoal.all(knobs), s.ink.lighter(0.65))
         }
 
         /// A leaf as big as a whale, its veins lit up.

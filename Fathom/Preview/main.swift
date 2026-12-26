@@ -118,7 +118,7 @@ func sheet(_ name: String) -> (Double, Double, [Recorder]) {
         w.draw(b)
         return (w.size.x, w.size.y, [r])
     // The subjects' seas. `seas-40` is all ten drifting at that depth, `seas-900-dive` diving, `seas-900-free` with no limit, and `sea-maps-40` is one on its own.
-    // `voyage` is the way from one to another, `natives` who lives in them, and `finds` what drifts by.
+    // `voyage` is the way from one to another, `natives` who lives in them, `finds` what drifts by, and `marks` every landmark.
     case let n where n.hasPrefix("seas-") || n.hasPrefix("sea-"):
         let p = n.split(separator: "-").map(String.init), one = p[0] == "sea"
         let colors: [Realm: String] = [.stories: "#7C8CFF", .words: "#FF7A9C", .verses: "#5BE3A1", .numbers: "#FFB35C", .forces: "#5CC8FF", .potions: "#C38BFF", .life: "#FF8A5C", .maps: "#FFD65C", .ages: "#FF5CD1", .signals: "#5CFFE0"]
@@ -133,6 +133,16 @@ func sheet(_ name: String) -> (Double, Double, [Recorder]) {
             w.draw(b.at(Pt(Double(i % 5) * 403, Double(i / 5) * 862)))
         }
         return (Double(min(5, list.count)) * 403 - 10, list.count > 5 ? 1714 : 852, [r])
+    // Every landmark of every sea, one row further down each time.
+    case "marks":
+        for (i, k) in Realm.allCases.enumerated() {
+            for n in 0..<4 {
+                let q = b.at(Pt(Double(i) * 200, Double(n) * 432), scale: 0.5)
+                q.fill(.box(0, 0, 393, 852, 0), RGBA("#0A2233"))
+                SeaArt.draw(q, k, .init(size: Pt(393, 852), time: 2.4, sunk: Double(n) * 680 / 0.84, depth: 60, surface: -900, ink: RGBA("#7FD6FF"), quiet: false, calm: false))
+            }
+        }
+        return (2000, 1728, [r])
     case "voyage":
         let w = World()
         w.realm = .stories; w.hue = "#7C8CFF"; w.depth = 700; w.words = 270

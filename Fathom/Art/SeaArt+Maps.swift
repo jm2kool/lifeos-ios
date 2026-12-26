@@ -1,49 +1,24 @@
 import Foundation
 
-/// Geography: cliffs with every age of the rock in them, volcanoes, and the lines and pointers off an old chart.
+/// Geography: hills drawn the way a map draws them, and a lighthouse, a globe, an arch or a volcano.
 extension SeaArt {
     static func maps(_ b: Brush, _ p: Place) {
         let s = Shoal(b, p), chart = Chart(s: s)
-        chart.grid()
-        s.back(every: 540, far: 0.8, from: 300, up: 150, down: 60) { chart.mounts($0, $1) }
-        s.back(every: 1_000, far: 0.9, from: 470, up: 165, down: 165) { b, _ in chart.rose(b.at(Pt(196, 0)), 158) }
-        for left in [true, false] {
-            s.side(left: left, every: 820, far: 0.45, from: left ? 330 : 740, up: 260, down: 150) { chart.volcano($0, $1) }
-        }
-        chart.cliff(left: true, far: 0.3, wide: 1.22, k: 0.5); chart.cliff(left: false, far: 0.3, wide: 1.22, k: 0.5)
-        s.adrift(every: 236, far: 0.15, from: 200, salt: 6, reach: 32) { chart.flotsam($0, $1) }
-        for left in [true, false] {
-            chart.cliff(left: left, far: 0, wide: 0.86, k: 1)
-            s.side(left: left, every: 430, far: 0, from: left ? 420 : 215, up: 180, down: 90) { b, i in
-                switch (((left ? i : i + 1) % 3) + 3) % 3 {
-                case 0: chart.globe(b)
-                case 1: chart.lighthouse(b)
-                default: chart.arch(b)
-                }
+        s.back(every: 640, far: 0.8, from: 500, up: 150, down: 60) { chart.mounts($0.at(.zero, strength: 0.55), $1) }
+        s.mark { b, i in
+            switch SeaStage.turn(i, 4) {
+            case 0: chart.lighthouse(b)
+            case 1: chart.globe(b)
+            case 2: chart.arch(b)
+            default: chart.volcano(b, i)
             }
         }
+        s.lone { chart.flotsam($0, $1) }
     }
 
     private struct Chart {
         let s: Shoal
         let lava = RGBA("#FF6A3A"), paper = RGBA("#F3E3BC"), sea = RGBA("#59D6E8"), brass = RGBA("#D9A653")
-        var beds: [RGBA] { [s.solid(RGBA("#8A5A44"), 0.25), s.solid(RGBA("#C49A6C"), 0.3), s.solid(RGBA("#59606E"), 0.3), s.solid(RGBA("#D8C39A"), 0.25), s.solid(RGBA("#6E4452"), 0.3)] }
-
-        /// The lines round the world, very faint, with figures' worth of ticks at the sides.
-        func grid() {
-            let gone = s.p.sunk * 0.06 - max(0, s.p.surface) * 0.06, gap = 118 * s.u
-            var arcs: [Outline] = [], ticks: [(Pt, Pt)] = []
-            for i in Int((gone / gap).rounded(.down))...Int(((gone + s.H) / gap).rounded(.up)) {
-                let y = Double(i) * gap - gone
-                guard y > s.p.surface + 30 else { continue }
-                arcs.append(.smooth([Pt(-8, y - 26), Pt(s.W * 0.25, y - 7), Pt(s.W * 0.5, y), Pt(s.W * 0.75, y - 7), Pt(s.W + 8, y - 26)]))
-                for j in 0..<16 { let x = s.W * Double(j) / 15, d = (x / s.W - 0.5) * 2, at = Pt(x, y - 24 * d * d); ticks.append((at, at + Pt(0, j % 5 == 0 ? 8 : 4))) }
-            }
-            let top = max(0, s.p.surface + 6), mid = (top + s.H) / 2
-            for j in -3...3 { let f = Double(j) / 3; arcs.append(.smooth([Pt(s.W * (0.5 + f * 0.4), top), Pt(s.W * (0.5 + f * 0.56), mid), Pt(s.W * (0.5 + f * 0.4), s.H + 8)])) }
-            s.b.stroke(Shoal.all(arcs), s.ink.lighter(0.5).alpha(0.13), 1)
-            s.b.stroke(Shoal.lines(ticks), s.ink.lighter(0.6).alpha(0.2), 1)
-        }
 
         /// Hills far off, drawn the way a map draws them: ring inside ring.
         func mounts(_ b: Brush, _ i: Int) {
@@ -60,67 +35,6 @@ extension SeaArt {
             b.fill(Shoal.all(hills), .linear([Stop(s.ink.lighter(0.1).alpha(0.24), 0), Stop(s.ink.darker(0.6).alpha(0.12), 1)], from: Pt(0, -130), to: Pt(0, 20)))
             b.stroke(Shoal.all(rings), s.ink.lighter(0.4).alpha(0.2), 0.9)
             b.stroke(Shoal.all(bold), s.ink.lighter(0.5).alpha(0.34), 1.5)
-        }
-
-        func rose(_ b: Brush, _ r: Double) {
-            let c = s.ink.lighter(0.5), q = b.at(.zero, angle: s.t * 0.02 + s.wave(0.3, 0) * 0.05)
-            b.stroke(Shoal.all([.circle(.zero, r), .circle(.zero, r * 0.93), .circle(.zero, r * 0.62)]), c.alpha(0.22), 1.2)
-            q.stroke(Shoal.lines((0..<72).map { let a = Double($0) * .pi / 36; return (.polar(a, r * 0.93), .polar(a, r * ($0 % 9 == 0 ? 0.8 : $0 % 3 == 0 ? 0.86 : 0.89))) }), c.alpha(0.3), 1.2)
-            var light: [Outline] = [], dark: [Outline] = []
-            for j in 0..<16 {
-                let a = Double(j) * .pi / 8, long = r * (j % 4 == 0 ? 0.9 : j % 2 == 0 ? 0.6 : 0.36), wide = r * (j % 4 == 0 ? 0.15 : 0.11)
-                light.append(.polygon([.zero, .polar(a - .pi / 8, wide), .polar(a, long)])); dark.append(.polygon([.zero, .polar(a + .pi / 8, wide), .polar(a, long)]))
-            }
-            q.fill(Shoal.all(dark), s.ink.darker(0.45).alpha(0.26))
-            q.fill(Shoal.all(light), c.alpha(0.26))
-        }
-
-        /// How far in from the edge the rock comes, bed by bed.
-        private func reach(_ i: Int, _ salt: Double) -> Double { 50 + 22 * sin(Double(i) * 0.31 + salt) + SeaArt.any(i, salt) * 26 + (i % 7 == 0 ? 14 : 0) }
-
-        func cliff(left: Bool, far: Double, wide: Double, k: Double) {
-            let gap = 34 * s.u, gone = (s.p.sunk - max(0, s.p.surface)) * (1 - far), salt = (left ? 21.0 : 34.0) + far * 10
-            var bands: [[Outline]] = Array(repeating: [], count: 5), lit: [Outline] = [], under: [Outline] = [], veins: [Outline] = [], specks: [Outline] = [], shells: [Outline] = []
-            func x(_ v: Double) -> Double { left ? v * s.u : s.W - v * s.u }
-            func edge(_ i: Int) -> Double { Double(i) * gap + SeaArt.any(i, salt + 1) * gap * 0.6 - gone }
-            for i in (Int((gone / gap).rounded(.down)) - 2)...(Int(((gone + s.H) / gap).rounded(.up)) + 1) {
-                let y0 = edge(i), y1 = edge(i + 1) + 0.7
-                let clear = Shoal.ease(-s.p.surface / 70)
-                guard y1 > -20, y0 > s.p.surface + 24 * s.u || clear == 1 else { continue }
-                let near = max(clear, 0.1 + 0.9 * Shoal.ease((y0 - s.p.surface) / 170))
-                let w = reach(i, salt) * wide * near, dip0 = 9 * sin(Double(i) * 0.4 + salt), dip1 = 9 * sin(Double(i + 1) * 0.4 + salt), n = ((i % 5) + 5) % 5
-                let topside: [Pt] = [Pt(x(-12), y0 + dip0), Pt(x(w * 0.5), y0 + dip0 * 0.3), Pt(x(w - 3), y0), Pt(x(w + 1), y0 + 4)]
-                let below: [Pt] = [Pt(x(w - 1), (y0 + y1) / 2), Pt(x(w - 4), y1 - 2), Pt(x(w * 0.5), y1 + dip1 * 0.3), Pt(x(-12), y1 + dip1)]
-                bands[n].append(.smooth(topside + below, closed: true))
-                lit.append(.smooth([Pt(x(4), y0 + dip0), Pt(x(w * 0.5), y0 + dip0 * 0.3 + 1), Pt(x(w - 2), y0 + 1), Pt(x(w), (y0 + y1) / 2)]))
-                under.append(.smooth([Pt(x(-4), y1 + dip1 - 3), Pt(x(w * 0.5), y1 + dip1 * 0.3 - 3), Pt(x(w - 5), y1 - 4)]))
-                if n == 2 { let m = (y0 + y1) / 2; veins.append(.smooth([Pt(x(0), m + dip0), Pt(x(w * 0.3), m - 3), Pt(x(w * 0.55), m + 5), Pt(x(w * 0.92), m)])) }
-                if n == 1 || n == 4 {
-                    for j in 0..<7 {
-                        let across: Double = 5 + SeaArt.any(i * 7 + j, 5) * (w - 12), down: Double = 7 + SeaArt.any(i * 7 + j, 6) * max(4, y1 - y0 - 13)
-                        specks.append(.ellipse(Pt(x(across), y0 + down), 2.4, 1.3))
-                    }
-                }
-                if n == 3, far == 0 {
-                    // an ammonite, asleep in the pale bed
-                    let o = Pt(x(w * 0.62), (y0 + y1) / 2 + 2)
-                    func whorl(_ j: Int, _ off: Double) -> Pt { o + .polar(Double(j) * 0.62 + Double(i), (Double(j) * 0.46 + off) * s.u) }
-                    shells.append(.smooth((0...22).map { whorl($0, 1.4) }))
-                    shells.append(Shoal.lines((12...22).map { (whorl($0, -1.4), whorl($0, 1.4)) }))
-                }
-            }
-            let b = s.b.at(.zero, strength: k)
-            for (n, c) in beds.enumerated() where !bands[n].isEmpty {
-                b.fill(Shoal.all(bands[n]), .linear([Stop(c.darker(0.66), 0), Stop(c.darker(0.1), 0.6), Stop(c.lighter(0.26), 1)], from: Pt(x(0), 0), to: Pt(x(92 * wide), 0)))
-            }
-            b.stroke(Shoal.all(under), RGBA(0, 0, 0, 0.32), 4)
-            b.stroke(Shoal.all(lit), paper.mix(s.ink, 0.4).alpha(0.55), 1.2)
-            b.fill(Shoal.all(specks), RGBA(0, 0, 0, 0.3))
-            if far == 0 {
-                b.stroke(Shoal.all(veins), s.shine(s.ink, 0.3), 7 * s.u, glow: true)
-                b.stroke(Shoal.all(veins), s.ink.lighter(0.5), 1.8 * s.u)
-                b.stroke(Shoal.all(shells), RGBA("#4A3526", 0.75), 1.5 * s.u)
-            }
         }
 
         func volcano(_ b: Brush, _ i: Int) {

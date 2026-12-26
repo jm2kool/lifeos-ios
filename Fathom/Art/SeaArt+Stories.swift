@@ -47,6 +47,24 @@ struct SeaStage {
         pass(every: gap, far: far, from: from, up: up, down: down) { b, i in draw(right ? b.at(Pt(width, 0), flip: true) : b, i) }
     }
 
+    /// The one big thing on the screen: right, left, right, with open water in between. `n` picks which, the even ones stand on the right.
+    func mark(_ draw: (Brush, Int) -> Void) {
+        for right in [true, false] {
+            edge(right: right, every: 1_360, far: 0.16, from: right ? 610 : 1_290, up: 250, down: 190) { b, i in draw(b.at(.zero, scale: 0.72, strength: 0.82), i * 2 + (right ? 0 : 1)) }
+        }
+    }
+
+    /// And the one small thing, drifting across from it. Its brush is in the middle of where it floats.
+    func adrift(_ draw: (Brush, Int) -> Void) {
+        pass(every: 680, far: 0.16, from: 420, up: 60, down: 60) { b, i in
+            let f = Double(i)
+            draw(b.at(Pt((i % 2 == 0 ? 58 : width - 58) + 7 * sin(t * 0.22 + f), 6 * sin(t * 0.4 + f)), scale: 0.8, strength: 0.75), i)
+        }
+    }
+
+    /// Which of `n` things this is.
+    static func turn(_ i: Int, _ n: Int) -> Int { ((i % n) + n) % n }
+
     /// Light from the side the sub is on, fading into the dark at the edge of the screen.
     func side(_ c: RGBA, _ x: Double, _ w: Double) -> Paint {
         .linear([Stop(wet(c.darker(0.62)), 0), Stop(wet(c.darker(0.12)), 0.45), Stop(wet(c.lighter(0.22)), 0.8), Stop(wet(c.darker(0.2)), 1)], from: Pt(x, 0), to: Pt(x + w, 0))
@@ -88,26 +106,17 @@ extension SeaArt {
     private static let gold = RGBA("#E8BE6A"), page = RGBA("#F3E6C8"), lamplit = RGBA("#FFD27A"), wine = RGBA("#B8405A")
 
     static func stories(_ b: Brush, _ p: Place) {
-        let s = SeaStage(b, p), W = s.width
-        s.pass(every: 430, far: 0.84, from: 330, up: 210, down: 230) { shelves($0, s, $1) }
-        s.pass(every: 300, far: 0.62, from: 40, up: 150, down: 150) { loosePages($0, s, $1) }
-        s.pass(every: 330, far: 0.5, from: 330, up: 60, down: 70) { b, i in
-            let left = i % 2 == 0, x = left ? 88 + 22 * sin(s.t * 0.13) : W - 92 + 22 * sin(s.t * 0.11 + 2)
-            flying(b.at(Pt(x, 8 * sin(s.t * 0.5 + Double(i))), scale: 0.62 + 0.24 * any(i, 3), angle: left ? 0.22 : -0.25), s, i)
-        }
-        for right in [false, true] {
-            s.edge(right: right, every: 640, far: 0.16, from: right ? 560 : 350, up: 330, down: 200) { b, i in
-                switch (right, i % 2 == 0) {
-                case (false, true): towers(b, s, i)
-                case (false, false): inkwell(b, s)
-                case (true, true): theatre(b, s)
-                case (true, false): castle(b, s)
-                }
+        let s = SeaStage(b, p)
+        s.pass(every: 620, far: 0.84, from: 420, up: 210, down: 230) { shelves($0.at(.zero, strength: 0.55), s, $1) }
+        s.mark { b, i in
+            switch SeaStage.turn(i, 4) {
+            case 0: theatre(b, s)
+            case 1: towers(b, s, i)
+            case 2: castle(b, s)
+            default: inkwell(b, s)
             }
         }
-        s.pass(every: 640, far: 0.3, from: 135, up: 50, down: 50) { b, i in
-            paperBoat(b.at(Pt(W - 62 + 10 * sin(s.t * 0.21), 5 * sin(s.t * 0.7)), scale: 1.05, angle: 0.09 * sin(s.t * 0.6), flip: i % 2 == 0), s)
-        }
+        s.adrift { b, i in if i % 2 == 0 { flying(b.at(.zero, scale: 0.8, angle: 0.2), s, i) } else { paperBoat(b.at(.zero, angle: 0.09 * sin(s.t * 0.6)), s) } }
     }
 
     /// Bookcases as tall as buildings, a long way off.
@@ -125,18 +134,6 @@ extension SeaArt {
         b.fill(CabinRooms.all(books), s.ghost(0.2, -210, 400))
         b.stroke(CabinRooms.lines(bands), s.ghost(0.22, -210, 330), 1.4)
         b.fill(CabinRooms.all(lights), lamplit.alpha(0.42), glow: true)
-    }
-
-    private static func loosePages(_ b: Brush, _ s: SeaStage, _ i: Int) {
-        var sheets: [Outline] = [], print: [(Pt, Pt)] = []
-        for n in 0..<6 {
-            let k = i * 11 + n, f = Double(n), edge = any(k, 1) * 0.27, x = (n % 2 == 0 ? edge : 1 - edge) * s.width
-            let at = Pt(x + 12 * sin(s.t * 0.3 + f * 2), -140 + f * 50 + 9 * sin(s.t * 0.4 + f)), a = any(k, 2) * 6 + 0.35 * sin(s.t * 0.33 + f * 1.7), w = 7 + 4 * any(k, 3), h = w * 1.35, curl = 4 * sin(s.t * 0.5 + f)
-            sheets.append(Outline([.move(Pt(-w, -h)), .curve(Pt(-w * 0.3, -h - curl), Pt(w * 0.3, -h + curl), Pt(w, -h)), .line(Pt(w, h)), .curve(Pt(w * 0.3, h + curl), Pt(-w * 0.3, h - curl), Pt(-w, h)), .close]).placed(at, angle: a))
-            for r in 0..<4 { let y = -h * 0.55 + Double(r) * h * 0.36, c = Pt.polar(a, w * 0.62), d = Pt.polar(a + .pi / 2, y); print.append((at + d - c, at + d + c * (r == 3 ? 0.1 : 1))) }
-        }
-        b.fill(CabinRooms.all(sheets), s.wet(page, 0.2).alpha(0.75))
-        b.stroke(CabinRooms.lines(print), s.wet(s.ink.darker(0.4), 0.1).alpha(0.7), 0.9)
     }
 
     /// An open book, flapping along like a ray.

@@ -77,42 +77,17 @@ extension SeaArt {
     private static let cream = RGBA("#FFF0D6"), wood = RGBA("#A8693F"), sun = RGBA("#FFC94D"), mint = RGBA("#4FD6C2")
 
     static func words(_ b: Brush, _ p: Place) {
-        let s = SeaStage(b, p), W = s.width
-        s.pass(every: 390, far: 0.85, from: 250, up: 240, down: 170) { distant($0, s, $1) }
-        s.pass(every: 520, far: 0.6, from: 300, up: 90, down: 90) { b, i in
-            let right = i % 2 == 0
-            shoal(b.at(Pt((right ? W - 78 : 78) + 26 * sin(s.t * 0.16 + Double(i)), 0), flip: right), s, i)
-        }
-        for right in [false, true] {
-            s.edge(right: right, every: 640, far: 0.16, from: right ? 540 : 330, up: 330, down: 190) { b, i in
-                switch (right, i % 2 == 0) {
-                case (false, true): typewriter(b, s)
-                case (false, false):
-                    typeCase(b, s, ["e", "a", "R", "?", "g", "Q"], false)
-                    block(b, s, "e", -20, 0, 46, false); block(b, s, "R", 30, 0, 46, false, mint); block(b, s, "a", 80, 0, 38, false, sun)
-                    Letterform.solid(b, s, "A", at: Pt(34, -58), size: 232, color: s.ink, side: -1, angle: -0.06)
-                    reeds(b, s, false)
-                case (true, true):
-                    typeCase(b, s, ["Q", "a", "&", "e", "A", "?"], true)
-                    Letterform.solid(b, s, "?", at: Pt(94, 0), size: 128, color: sun, side: -1, mirror: true, angle: 0.12)
-                    Letterform.solid(b, s, "&", at: Pt(28, -46), size: 226, color: s.ink.mix(RGBA("#8E5BFF"), 0.2), side: -1, mirror: true, angle: 0.05)
-                case (true, false):
-                    typeCase(b, s, ["g", "R", "!", "A", "e", "Q"], true)
-                    block(b, s, "Q", -20, 0, 52, true, mint); block(b, s, "!", 36, 0, 42, true)
-                    Letterform.solid(b, s, "g", at: Pt(38, -106), size: 236, color: s.ink, side: -1, mirror: true, angle: -0.05)
-                    reeds(b, s, true)
-                }
+        let s = SeaStage(b, p)
+        s.pass(every: 640, far: 0.85, from: 520, up: 240, down: 170) { distant($0.at(.zero, strength: 0.5), s, $1) }
+        s.mark { b, i in
+            switch SeaStage.turn(i, 4) {
+            case 0: Letterform.solid(b, s, "&", at: Pt(28, 0), size: 230, color: s.ink, side: -1, mirror: true, angle: 0.05)
+            case 1: typewriter(b, s)
+            case 2: Letterform.solid(b, s, "g", at: Pt(38, 0), size: 236, color: s.ink, side: -1, mirror: true, angle: -0.05)
+            default: Letterform.solid(b, s, "A", at: Pt(34, 0), size: 232, color: s.ink, side: -1, angle: -0.06)
             }
         }
-        // What's being said, on its way up.
-        s.pass(every: 270, far: 0.42, from: 200 - s.t * 7, up: 60, down: 60) { b, i in
-            let k = any(i, 1), right = i % 2 == 0, sway = 9 * sin(s.t * 0.5 + Double(i) * 2)
-            speech(b.at(Pt((right ? W - 50 - 34 * k : 48 + 34 * k) + sway, 0), scale: 0.72 + 0.42 * any(i, 2), angle: 0.06 * sin(s.t * 0.6 + Double(i))), s, i, right)
-        }
-        s.pass(every: 640, far: 0.35, from: 590, up: 50, down: 90) { b, i in
-            let right = i % 2 != 0
-            quoteJelly(b.at(Pt(right ? W - 60 : 64, 7 * sin(s.t * 0.7)), scale: 1), s)
-        }
+        s.adrift { b, i in if i % 2 == 0 { speech(b, s, i, false) } else { quoteJelly(b, s) } }
     }
 
     /// Letters the size of hills, and somebody's joined-up writing running across behind them.
@@ -126,20 +101,6 @@ extension SeaArt {
         var loop: [Pt] = []
         for n in 0...70 { let a = Double(n) * 0.72 + s.t * 0.12, x = Double(n) * W / 66 - 12; loop.append(Pt(x - 15 * sin(a) - 7 * cos(a), -196 + 11 * cos(a) * (1 + 0.6 * sin(Double(n) * 0.23)) + 10 * sin(Double(n) * 0.09))) }
         b.stroke(.smooth(loop), s.ink.lighter(0.45).alpha(0.16), 1.6)
-    }
-
-    /// Commas swim together. The full stops are their eyes.
-    private static func shoal(_ b: Brush, _ s: SeaStage, _ i: Int) {
-        var fish: [Outline] = [], eyes: [Outline] = []
-        let comma = Letterform.shape(",")
-        for n in 0..<15 {
-            let k = i * 17 + n, f = Double(n), row = Double(n % 5)
-            let at = Pt(-58 + row * 25 + 14 * any(k, 1), -40 + Double(n / 5) * 30 + 13 * any(k, 2) + 5 * sin(s.t * 1.1 + f)), z = 0.85 + 0.4 * any(k, 3)
-            let turn = 1.4 + 0.14 * sin(s.t * 2.1 + f * 1.3)
-            fish.append(comma.placed(at, z, angle: turn)); eyes.append(.circle(at + Pt.polar(turn - .pi / 2, 9 * z), 1.7))
-        }
-        b.fill(CabinRooms.all(fish), .linear([Stop(s.wet(cream), 0), Stop(s.wet(s.ink.lighter(0.25)), 1)], from: Pt(0, -55), to: Pt(0, 50)))
-        b.fill(CabinRooms.all(eyes), s.dark)
     }
 
     private static func speech(_ b: Brush, _ s: SeaStage, _ i: Int, _ right: Bool) {
@@ -189,29 +150,6 @@ extension SeaArt {
         b.fill(CabinRooms.all(glyphs), s.lit(sun.lighter(0.25)))
         b.fill(.box(-20, 0, 134, 13, 4), s.side(w.lighter(0.14), -20, 134))
         b.stroke(CabinRooms.lines([(Pt(-14, 2), Pt(110, 2))]), s.wet(cream).alpha(0.7), 1.3)
-    }
-
-    /// A block of wooden type.
-    private static func block(_ b: Brush, _ s: SeaStage, _ c: String, _ x: Double, _ y: Double, _ z: Double, _ mirror: Bool, _ paint: RGBA = RGBA("#FFF0D6")) {
-        let w = wood.lighter(0.1).mix(s.ink, 0.1), d = 8.0
-        b.fill(.polygon([Pt(x, y - z), Pt(x - d, y - z - d), Pt(x + z - d, y - z - d), Pt(x + z, y - z)]), s.wet(w.lighter(0.45)))
-        b.fill(.box(x, y - z, z, z, 3), .linear([Stop(s.wet(w.darker(0.35)), 0), Stop(s.wet(w.lighter(0.12)), 1)], from: Pt(x, y), to: Pt(x + z, y - z)))
-        let o = Letterform.shape(c).placed(Pt(x + z / 2, y - z * 0.17), z * 0.0086, flip: mirror)
-        b.fill(CabinRooms.all([o.placed(Pt(-2, 2)), o.placed(Pt(-1, 1))]), s.wet(w.darker(0.7)))
-        b.fill(o, s.wet(paint))
-    }
-
-    /// Punctuation, growing wild.
-    private static func reeds(_ b: Brush, _ s: SeaStage, _ mirror: Bool) {
-        var stems: [Outline] = [], heads: [Outline] = []
-        for (n, x, h) in [(0, 98.0, 78.0), (1, 109, 48), (2, 84, 52)] {
-            let sway = 5 * sin(s.t * 0.6 + Double(n)), top = Pt(x + sway + 4, -h)
-            stems.append(.smooth([Pt(x - 2, 0), Pt(x + 3, -h * 0.5), top]))
-            heads.append(Letterform.shape(["?", "!", "“"][n]).placed(top + Pt(0, n == 2 ? 16 : 1), n == 2 ? 0.36 : 0.32, angle: 0.02 * sway, flip: mirror))
-        }
-        b.stroke(CabinRooms.all(stems), s.drop(mint.darker(0.2), -70, 70), 3)
-        b.light(Pt(102, -84), 40, mint.alpha(0.35 * s.glow))
-        b.fill(CabinRooms.all(heads), s.lit(mint.lighter(0.35)))
     }
 
     /// Still halfway through a sentence.

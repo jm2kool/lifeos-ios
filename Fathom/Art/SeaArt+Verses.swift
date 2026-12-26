@@ -5,30 +5,17 @@ extension SeaArt {
     private static let stone = RGBA("#E2A07A"), flame = RGBA("#FFC257"), marigold = RGBA("#FF9A2E"), rani = RGBA("#E8508F"), brass = RGBA("#E9B65A")
 
     static func verses(_ b: Brush, _ p: Place) {
-        let s = SeaStage(b, p), W = s.width
-        s.pass(every: 470, far: 0.85, from: 380, up: 240, down: 200) { palace($0, s, $1) }
-        for right in [false, true] {
-            s.edge(right: right, every: 640, far: 0.16, from: right ? 590 : 340, up: 330, down: 250) { b, i in
-                switch (right, i % 2 == 0) {
-                case (false, true): jharokha(b, s)
-                case (false, false): lampTower(b, s)
-                case (true, true): lotuses(b, s)
-                case (true, false): paisleys(b, s)
-                }
+        let s = SeaStage(b, p)
+        s.pass(every: 640, far: 0.85, from: 520, up: 240, down: 200) { palace($0.at(.zero, strength: 0.5), s, $1) }
+        s.mark { b, i in
+            switch SeaStage.turn(i, 4) {
+            case 0: lotuses(b, s)
+            case 1: jharokha(b, s)
+            case 2: paisleys(b, s)
+            default: lampTower(b, s)
             }
         }
-        s.pass(every: 300, far: 0.45, from: 95, up: 70, down: 50) { b, i in
-            let right = i % 2 == 0, f = Double(i)
-            diya(b.at(Pt((right ? W - 58 - 30 * any(i, 1) : 56 + 30 * any(i, 1)) + 10 * sin(s.t * 0.24 + f), 5 * sin(s.t * 0.6 + f)), scale: 0.85 + 0.3 * any(i, 2), angle: 0.06 * sin(s.t * 0.7 + f)), s, f)
-        }
-        s.pass(every: 640, far: 0.36, from: 150, up: 110, down: 90) { b, i in
-            let right = i % 2 == 0, x = right ? W - 74 : 88.0
-            hanging(b.at(Pt(x, 0), angle: 0.05 * sin(s.t * 0.5 + Double(i))), s, ["अ", "क", "ह"][((i % 3) + 3) % 3])
-        }
-        s.pass(every: 640, far: 0.3, from: 590, up: 60, down: 80) { b, i in
-            star(b.at(Pt(i % 2 == 0 ? 44 : W - 44, 6 * sin(s.t * 0.4 + Double(i))), angle: 0.07 * sin(s.t * 0.55)), s)
-        }
-        petals(s)
+        s.adrift { b, i in diya(b, s, Double(i)) }
     }
 
     // MARK: Shapes
@@ -92,17 +79,6 @@ extension SeaArt {
         b.fill(CabinRooms.all(open), .linear([Stop(flame.alpha(0.26), 0), Stop(flame.alpha(0.03), 1)], from: Pt(0, -80), to: Pt(0, 92)), glow: true)
     }
 
-    private static func petals(_ s: SeaStage) {
-        s.pass(every: 260, far: 0.5, from: 30, up: 130, down: 130) { b, i in
-            var o: [Outline] = []
-            for n in 0..<9 {
-                let k = i * 13 + n, f = Double(n), e = any(k, 1) * 0.3, x = (n % 2 == 0 ? e : 1 - e) * s.width
-                o.append(petal(any(k, 3) * 6 + 0.4 * sin(s.t * 0.4 + f), 11 + 5 * any(k, 5), 4).placed(Pt(x + 14 * sin(s.t * 0.28 + f), -120 + f * 28 + 6 * sin(s.t * 0.5 + f))))
-            }
-            b.fill(CabinRooms.all(o), s.wet(i % 2 == 0 ? rani.lighter(0.25) : marigold.lighter(0.2), 0.12))
-        }
-    }
-
     // MARK: Drifting
 
     private static func diya(_ b: Brush, _ s: SeaStage, _ f: Double) {
@@ -116,30 +92,6 @@ extension SeaArt {
         b.fill(.ellipse(Pt(1, -6), 26, 5), s.lit(RGBA("#FFB55A")))
         b.fill(tongue(Pt(2, -5), 32 * lick, lean), .linear([Stop(s.lit(RGBA("#FF7A2E")), 0), Stop(s.lit(flame), 0.5), Stop(s.lit(RGBA("#FFE9A8")), 1)], from: Pt(2, -5), to: Pt(2, -38)))
         b.fill(tongue(Pt(2, -6), 17 * lick, lean * 0.4), s.lit(RGBA("#FFFBE6")))
-    }
-
-    /// A letter for a lantern, on a string of marigolds.
-    private static func hanging(_ b: Brush, _ s: SeaStage, _ c: String) {
-        b.stroke(CabinRooms.lines([(Pt(0, -108), Pt(0, -26))]), .linear([Stop(brass.alpha(0), 0), Stop(s.wet(brass), 0.6)], from: Pt(0, -108), to: Pt(0, -26)), 1.4)
-        garland(b, s, [(0..<5).map { Pt(0, -76 + Double($0) * 10.5) }], 5)
-        b.light(Pt(0, 2), 84, flame.alpha(0.34 * s.glow))
-        let o = Letterform.shape(c).placed(Pt(0, 32), 0.98)
-        b.fill(CabinRooms.all([o.placed(Pt(-3, 3)), o.placed(Pt(-1.5, 1.5))]), s.wet(RGBA("#8A3A1E")))
-        b.fill(o, .linear([Stop(s.lit(RGBA("#FFF3C4")), 0), Stop(s.lit(flame), 0.5), Stop(s.lit(marigold), 1)], from: Pt(0, -22), to: Pt(0, 34)))
-    }
-
-    /// The paper lantern that goes up at Diwali.
-    private static func star(_ b: Brush, _ s: SeaStage) {
-        var tails: [Outline] = []
-        for n in 0..<7 { let x = -16.5 + Double(n) * 5.5; tails.append(.ribbon((0...4).map { (m: Int) -> Pt in let f = Double(m); return Pt(x + f * 1.6 * sin(s.t * 1.1 - f * 0.8 + Double(n) * 0.3), 24 + f * 12) }) { _ in 4 }) }
-        b.fill(CabinRooms.all(tails), .linear([Stop(s.wet(rani), 0), Stop(s.wet(marigold), 0.6), Stop(marigold.alpha(0.1), 1)], from: Pt(0, 24), to: Pt(0, 74)))
-        b.light(.zero, 74, rani.mix(flame, 0.5).alpha(0.4 * s.glow))
-        let pts = (0..<16).map { (n: Int) -> Pt in .polar(Double(n) * .pi / 8 - .pi / 2, n % 2 == 0 ? 35 : 24) }
-        b.fill(.polygon(pts), .radial([Stop(s.lit(RGBA("#FFF1BE")), 0), Stop(s.lit(marigold), 0.5), Stop(s.lit(rani.darker(0.1)), 1)], center: .zero, radius: 36))
-        var folds: [(Pt, Pt)] = [], knobs: [Outline] = [.circle(.zero, 5)]
-        for n in 0..<16 { folds.append((.zero, pts[n])); folds.append((pts[n], pts[(n + 1) % 16])); if n % 2 == 0 { knobs.append(.circle(pts[n], 2.6)) } }
-        b.stroke(CabinRooms.lines(folds), s.wet(brass.lighter(0.3)).alpha(0.8), 1.3)
-        b.fill(CabinRooms.all(knobs), s.wet(brass.lighter(0.4)))
     }
 
     // MARK: At the edges

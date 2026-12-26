@@ -310,8 +310,9 @@ fit. `Widget/preview/art.sh` redraws the pictures in `Widget/art` from the app's
 - A dive only takes you down in its own sea, and strays only hold you up in theirs. Sand dollars, furniture, landmarks in the logbook and the year go by the total.
 - The first screen opens in the sea you need next (`Store.nextSea`), with the total and a row of all of them (`SeaStrip`). A tap there or a quick swipe across the
   water sails to another (`Ship.sail`, `World.sail`): up, across and down. It goes back to the one you need after a dive or a quarter of an hour away.
-- Scenes are `Art/SeaArt+*.swift`. Each has to be told apart without its colour. Edges can be busy, the middle is for words and the sub (`World` dims what is behind the words), and it's quieter on a dive and nearly gone
-  behind the lists. `Preview` draws them: `seas-60`, `sea-maps-900-dive`, `voyage`, `natives`, `finds`.
+- Scenes are `Art/SeaArt+*.swift`. Each has to be told apart without its colour, and none may be a lot to look at (the owner asked for that): one faint
+  background, one landmark at an edge (`mark`, four a sea, taking turns as you sink) and one small thing across from it. `World` dims what's behind the words, and it's
+  quieter on a dive and nearly gone behind the lists. `Preview` draws them: `seas-60`, `sea-maps-900-dive`, `marks`, `voyage`, `natives`, `finds`.
 - Two animals and two finds live only in each sea (`Species.natives`, `sea:` in `Core/Wares.swift`). The first of each comes on the first dive there of fifteen
   minutes, the others need that sea to be deeper. Only dives since the seas opened (`Realm.opened`) can find them, so nothing found before changes.
 

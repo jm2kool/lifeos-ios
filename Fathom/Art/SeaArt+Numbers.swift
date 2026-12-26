@@ -47,30 +47,17 @@ extension SeaArt {
     private static let brass = RGBA("#E3B768"), ice = RGBA("#9BE8FF"), plum = RGBA("#8E63E8"), ivory = RGBA("#FFF0D8")
 
     static func numbers(_ b: Brush, _ p: Place) {
-        let s = SeaStage(b, p), W = s.width
-        s.pass(every: 460, far: 0.85, from: 360, up: 330, down: 190) { triangles($0, s, $1) }
-        s.pass(every: 620, far: 0.55, from: 40, up: 70, down: 80) { b, i in
-            let right = i % 2 == 0
-            golden(b.at(Pt(right ? W - 62 : 58, 0), angle: (right ? 0.12 : -0.1) + 0.04 * sin(s.t * 0.2), flip: right), s)
-        }
-        for right in [false, true] {
-            s.edge(right: right, every: 640, far: 0.16, from: right ? 540 : 340, up: 330, down: 220) { b, i in
-                switch (right, i % 2 == 0) {
-                case (false, true): tree(b.at(Pt(34, 0), scale: 0.72), s); cliff(b, s, 3, 46)
-                case (false, false): crystals(b, s)
-                case (true, true): shell(b, s)
-                case (true, false):
-                    cliff(b, s, 8, 30)
-                    Letterform.solid(b, s, "π", at: Pt(46, 14), size: 300, color: s.ink, side: -1, mirror: true, angle: 0.05, deep: 9)
-                }
+        let s = SeaStage(b, p)
+        s.pass(every: 660, far: 0.85, from: 520, up: 330, down: 190) { triangles($0.at(.zero, strength: 0.5), s, $1) }
+        s.mark { b, i in
+            switch SeaStage.turn(i, 4) {
+            case 0: shell(b, s)
+            case 1: tree(b.at(Pt(34, 0), scale: 0.9), s)
+            case 2: Letterform.solid(b, s, "π", at: Pt(46, 14), size: 260, color: s.ink, side: -1, mirror: true, angle: 0.05, deep: 9)
+            default: crystals(b, s)
             }
         }
-        s.pass(every: 290, far: 0.42, from: 150, up: 50, down: 50) { b, i in
-            let right = i % 2 == 0, f = Double(i), k = any(i, 1)
-            let kind = [Solid.twenty, .cube, .twelve, .eight][((i % 4) + 4) % 4]
-            wire(b.at(Pt((right ? W - 48 - 38 * k : 46 + 38 * k) + 8 * sin(s.t * 0.23 + f), 7 * sin(s.t * 0.4 + f))), s, kind, 25 + 12 * any(i, 2), s.t * 0.42 + f, [ice, ivory, s.ink.lighter(0.4)][((i % 3) + 3) % 3])
-        }
-        s.pass(every: 640, far: 0.33, from: 285, up: 40, down: 40) { b, i in forever(b.at(Pt(W - 66, 0), angle: 0.12 * sin(s.t * 0.3 + Double(i))), s) }
+        s.adrift { b, i in wire(b, s, i % 2 == 0 ? .twenty : .twelve, 32, s.t * 0.3 + Double(i), ivory) }
     }
 
     // MARK: Far off
@@ -99,23 +86,6 @@ extension SeaArt {
 
     // MARK: Drifting
 
-    private static func golden(_ b: Brush, _ s: SeaStage) {
-        var x = -55.0, y = -34.0, w = 110.0, h = 68.0, boxes: [Outline] = [], turns: [Outline] = []
-        for n in 0..<7 {
-            let z = min(w, h)
-            switch n % 4 {
-            case 0: boxes.append(.box(x, y, z, z, 0)); turns.append(.arc(Pt(x + z, y + z), z, .pi, 1.5 * .pi)); x += z; w -= z
-            case 1: boxes.append(.box(x, y, z, z, 0)); turns.append(.arc(Pt(x, y + z), z, -.pi / 2, 0)); y += z; h -= z
-            case 2: boxes.append(.box(x + w - z, y, z, z, 0)); turns.append(.arc(Pt(x + w - z, y), z, 0, .pi / 2)); w -= z
-            default: boxes.append(.box(x, y + h - z, z, z, 0)); turns.append(.arc(Pt(x + z, y + h - z), z, .pi / 2, .pi)); h -= z
-            }
-        }
-        b.fill(boxes[0], s.lit(s.ink).alpha(0.1)); b.fill(boxes[1], s.lit(plum).alpha(0.16)); b.fill(boxes[2], s.lit(ice).alpha(0.12))
-        b.stroke(CabinRooms.all(boxes), s.lit(ivory).alpha(0.45), 1.2)
-        b.stroke(CabinRooms.all(turns), s.lit(s.ink).alpha(0.25), 8, glow: true)
-        b.stroke(CabinRooms.all(turns), s.lit(s.ink.lighter(0.5)), 2.6)
-    }
-
     private static func wire(_ b: Brush, _ s: SeaStage, _ kind: Solid, _ r: Double, _ spin: Double, _ c: RGBA) {
         var front: [Outline] = [], back: [Outline] = []
         for (o, n) in kind.turned(r, spin, 0.5 + 0.3 * sin(spin * 0.5)) { if n.z > 0 { front.append(o) } else { back.append(o) } }
@@ -123,16 +93,6 @@ extension SeaArt {
         b.stroke(CabinRooms.all(back), s.lit(c).alpha(0.32), 1)
         b.fill(CabinRooms.all(front), .linear([Stop(s.lit(c).alpha(0.3), 0), Stop(s.lit(c).alpha(0.05), 1)], from: Pt(-r, -r), to: Pt(r, r)))
         b.stroke(CabinRooms.all(front), s.lit(c.lighter(0.3)).alpha(0.95), 1.7)
-    }
-
-    /// Round and round for ever, and it's been counting.
-    private static func forever(_ b: Brush, _ s: SeaStage) {
-        func at(_ a: Double) -> Pt { let k = 1 + sin(a) * sin(a); return Pt(44 * cos(a) / k, 50 * sin(a) * cos(a) / k) }
-        let loop = Outline.smooth((0..<28).map { at(Double($0) * .pi / 14) }, closed: true)
-        b.stroke(loop, s.lit(plum).alpha(0.4), 13, glow: true)
-        b.stroke(loop, s.lit(plum.lighter(0.25)), 6.5)
-        b.stroke(loop, s.lit(ivory), 1.8)
-        for n in 0..<2 { let q = at(s.t * 0.8 + Double(n) * .pi); b.light(q, 22, ivory.alpha(0.7 * s.glow)); b.fill(.circle(q, 4.4), s.lit(.white)) }
     }
 
     // MARK: At the edges

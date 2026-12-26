@@ -5,23 +5,17 @@ extension SeaArt {
     private static let copper = RGBA("#E08A52"), steel = RGBA("#C6D2E4"), brass = RGBA("#DDB062"), spark = RGBA("#CDE6FF"), hot = RGBA("#FF6B5C")
 
     static func forces(_ b: Brush, _ p: Place) {
-        let s = SeaStage(b, p), W = s.width
-        s.pass(every: 500, far: 0.86, from: 350, up: 260, down: 230) { orbits($0, s, $1) }
-        for right in [false, true] {
-            s.edge(right: right, every: 640, far: 0.16, from: right ? 560 : 330, up: 330, down: 230) { b, i in
-                switch (right, i % 2 == 0) {
-                case (false, true): planet(b, s)
-                case (false, false): coil(b, s)
-                case (true, true): prism(b, s)
-                case (true, false): cradle(b.at(Pt(0, -150)), s); magnet(b.at(Pt(34, 70)), s)
-                }
+        let s = SeaStage(b, p)
+        s.pass(every: 660, far: 0.86, from: 480, up: 260, down: 230) { orbits($0.at(.zero, strength: 0.5), s, $1) }
+        s.mark { b, i in
+            switch SeaStage.turn(i, 4) {
+            case 0: prism(b, s)
+            case 1: planet(b, s)
+            case 2: magnet(b.at(Pt(34, 0)), s)
+            default: coil(b, s)
             }
         }
-        s.pass(every: 300, far: 0.44, from: 120, up: 55, down: 55) { b, i in
-            let right = i % 2 == 0, f = Double(i), k = any(i, 1)
-            atom(b.at(Pt((right ? W - 56 - 30 * k : 54 + 30 * k) + 9 * sin(s.t * 0.22 + f), 6 * sin(s.t * 0.37 + f)), scale: 0.8 + 0.4 * any(i, 2), angle: f), s, i)
-        }
-        s.pass(every: 640, far: 0.34, from: 560, up: 110, down: 130) { b, i in pendulum(b.at(Pt(i % 2 == 0 ? 60 : W - 60, 0)), s) }
+        s.adrift { b, i in atom(b, s, i) }
     }
 
     /// Half of a tilted ring: the far half goes behind the planet, the near half in front.
@@ -75,19 +69,6 @@ extension SeaArt {
         b.fill(CabinRooms.all(blue), .radial([Stop(s.lit(spark), 0), Stop(s.lit(s.ink.darker(0.25)), 1)], center: Pt(-3, -4), radius: 16))
         b.fill(CabinRooms.all(red), .radial([Stop(s.lit(RGBA("#FFD0B0")), 0), Stop(s.lit(hot), 1)], center: Pt(-3, -4), radius: 14))
         b.fill(CabinRooms.all(bits), s.lit(c.lighter(0.6)))
-    }
-
-    private static func pendulum(_ b: Brush, _ s: SeaStage) {
-        let a = 0.42 * sin(s.t * 1.15)
-        func bob(_ x: Double) -> Pt { Pt(-sin(x) * 96, cos(x) * 96) }
-        b.stroke(.arc(.zero, 114, .pi / 2 - 0.46, .pi / 2 + 0.46), s.wet(brass).alpha(0.7), 1.6)
-        b.stroke(CabinRooms.lines((-4...4).map { (n: Int) -> (Pt, Pt) in let u = Pt.polar(.pi / 2 + Double(n) * 0.115, 1); return (u * 114, u * (n % 2 == 0 ? 106 : 110)) }), s.wet(brass), 1.4)
-        b.stroke(CabinRooms.lines([(Pt(0, -105), Pt(0, -4))]), .linear([Stop(steel.alpha(0), 0), Stop(s.wet(steel), 1)], from: Pt(0, -105), to: Pt(0, -4)), 1.4)
-        // Where it was a moment ago
-        for k in 1...2 { b.fill(.circle(bob(0.42 * sin(s.t * 1.15 - Double(k) * 0.24)), 11), s.lit(s.ink.lighter(0.3)).alpha(0.22 / Double(k))) }
-        b.stroke(CabinRooms.lines([(.zero, bob(a))]), s.wet(steel), 1.8)
-        b.fill(.box(-16, -6, 32, 8, 3), s.wet(brass))
-        b.fill(.circle(bob(a), 13), .radial([Stop(s.wet(.white), 0), Stop(s.wet(brass.lighter(0.1)), 0.4), Stop(s.wet(brass.darker(0.65)), 1)], center: bob(a) + Pt(-4, -5), radius: 19))
     }
 
     // MARK: At the edges
@@ -199,27 +180,6 @@ extension SeaArt {
         b.fill(.ellipse(top, 54, 19), .linear([Stop(s.wet(.white), 0), Stop(s.wet(steel), 0.35), Stop(s.wet(steel.darker(0.7)), 0.75), Stop(s.wet(steel.darker(0.3)), 1)], from: top + Pt(0, -19), to: top + Pt(0, 19)))
         b.fill(.ellipse(top + Pt(0, -6), 27, 6), s.wet(steel.darker(0.45)))
         b.fill(.box(m - 10, -210, 20, 16, 3), s.side(brass, m - 10, 20))
-    }
-
-    /// One in, one out, for as long as you like.
-    private static func cradle(_ b: Brush, _ s: SeaStage) {
-        let beat = sin(s.t * 1.7), wood = RGBA("#5B4A63").mix(s.ink, 0.2), top = -96.0, long = 92.0
-        b.stroke(.smooth([Pt(-20, top), Pt(96, top), Pt(108, top + 10), Pt(112, 30)]), s.wet(steel.darker(0.45)), 6)
-        b.stroke(.smooth([Pt(-20, top - 1.5), Pt(96, top - 1.5), Pt(109, top + 9), Pt(113, 30)]), s.wet(steel.lighter(0.4)), 1.6)
-        b.fill(.box(-20, 28, 146, 17, 5), s.side(wood, -20, 146))
-        b.stroke(CabinRooms.lines([(Pt(-20, 30), Pt(122, 30))]), s.wet(wood.lighter(0.6)), 1.5)
-        b.fill(.smooth([Pt(-20, 45), Pt(104, 45), Pt(60, 62), Pt(-20, 72)], closed: true), s.wet(wood.darker(0.7)))
-        var wires: [(Pt, Pt)] = [], balls: [Pt] = []
-        for n in 0..<5 {
-            let x = -8 + Double(n) * 21.4, a = n == 4 ? max(0, beat) * 0.46 : n == 0 ? min(0, beat) * 0.46 : 0
-            let q = Pt(x + sin(a) * long, top + cos(a) * long)
-            wires.append((Pt(x - 6, top), q)); wires.append((Pt(x + 6, top), q)); balls.append(q)
-        }
-        b.stroke(CabinRooms.lines(wires), s.wet(steel).alpha(0.75), 1)
-        for q in balls {
-            b.fill(.circle(q, 10.6), .radial([Stop(s.wet(.white), 0), Stop(s.wet(steel), 0.28), Stop(s.wet(s.ink.darker(0.35)), 0.65), Stop(s.wet(steel.darker(0.8)), 1)], center: q + Pt(3, -4), radius: 17))
-        }
-        b.light(balls[beat > 0 ? 3 : 1], 26, spark.alpha(0.7 * max(0, 1 - abs(beat) * 5) * s.glow))
     }
 
     /// Pulling, very quietly, on everything.

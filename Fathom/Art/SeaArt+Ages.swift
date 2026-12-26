@@ -1,26 +1,19 @@
 import Foundation
 
-/// History: a city that went under with its lamps lit. Temples and aqueducts behind, and what's left of the statues in front.
+/// History: a city that went under with its lamps lit. A temple or an aqueduct far behind, and one of the things that are left in front.
 extension SeaArt {
     static func ages(_ b: Brush, _ p: Place) {
         let s = Shoal(b, p), city = City(s: s)
-        s.back(every: 410, far: 0.8, from: 330, up: 190, down: 60) { b, i in if i % 2 == 0 { city.temple(b, i) } else { city.aqueduct(b, i) } }
-        for left in [true, false] {
-            s.side(left: left, every: 960, far: 0.36, from: left ? 130 : 640, up: 150, down: 120) { b, _ in city.wreck(b) }
-            s.side(left: left, every: 960, far: 0.36, from: left ? 640 : 180, up: 240, down: 90) { b, i in city.colonnade(b, i) }
-        }
-        s.adrift(every: 226, far: 0.15, from: 210, salt: 3, reach: 34) { city.relic($0, $1) }
-        for left in [true, false] {
-            s.side(left: left, every: 388, far: 0, from: left ? 300 : 490, up: 262, down: 90) { b, i in
-                switch (((left ? i : i + 3) % 5) + 5) % 5 {
-                case 0: city.head(b)
-                case 1: city.column(b)
-                case 2: city.doorway(b)
-                case 3: city.ruin(b)
-                default: city.lions(b)
-                }
+        s.back(every: 640, far: 0.8, from: 470, up: 190, down: 60) { b, i in if i % 2 == 0 { city.temple(b.at(.zero, strength: 0.55), i) } else { city.aqueduct(b.at(.zero, strength: 0.55), i) } }
+        s.mark { b, i in
+            switch SeaStage.turn(i, 4) {
+            case 0: city.ruin(b)
+            case 1: city.head(b)
+            case 2: city.lions(b)
+            default: city.column(b)
             }
         }
+        s.lone { city.relic($0, $1) }
     }
 
     private struct City {
@@ -146,25 +139,6 @@ extension SeaArt {
             weed(b, [Pt(80, -40), Pt(10, -60)])
         }
 
-        /// An arch with the lights still on inside, and steps up to it.
-        func doorway(_ b: Brush) {
-            steps(b, 114)
-            let c = shade.lighter(0.08), glow = 0.9 + 0.1 * s.wave(1.7, 1)
-            b.fill(.polygon([Pt(-12, 0), Pt(-12, -178), Pt(20, -178), Pt(26, -190), Pt(44, -184), Pt(58, -194), Pt(66, -172), Pt(84, -168), Pt(90, -150), Pt(100, -146), Pt(100, 0)]), .linear([Stop(c.darker(0.55), 0), Stop(c.darker(0.1), 0.6), Stop(c.lighter(0.25), 1)], from: Pt(-6, 0), to: Pt(100, 0)))
-            var seams: [(Pt, Pt)] = []
-            for r in 1..<10 { let y = -Double(r) * 18; seams.append((Pt(-12, y), Pt(98, y))); for j in 0..<4 { let x = Double(j) * 30 + (r % 2 == 0 ? 0 : 15); seams.append((Pt(x, y), Pt(x, y + 18))) } }
-            b.stroke(Shoal.lines(Array(seams.dropLast(4))), RGBA(0, 0, 0, 0.28), 1.3)
-            let arch: [Pt] = (0...8).map { Pt(46, -92) + .polar(.pi + Double($0) * .pi / 8, 30) }
-            b.light(Pt(50, -62), 104, s.shine(gold, 0.55 * glow))
-            b.fill(.polygon([Pt(16, 0)] + arch + [Pt(76, 0)]), .radial([Stop(RGBA("#FFF7DC"), 0), Stop(gold, 0.45), Stop(RGBA("#A8481F"), 1)], center: Pt(46, -40), radius: 84))
-            // somebody left a jar in the hall
-            b.fill(Shoal.all([.box(18, -92, 7, 92, 1), .box(67, -92, 7, 92, 1), .smooth([Pt(40, 0), Pt(36, -14), Pt(43, -24), Pt(42, -30), Pt(50, -30), Pt(49, -24), Pt(56, -14), Pt(52, 0)], closed: true)]), RGBA("#5A2414", 0.75))
-            let stones: [Outline] = (0..<9).map { j in let a = .pi + (Double(j) + 0.06) * .pi / 9, z = .pi + (Double(j) + 0.94) * .pi / 9, o = Pt(46, -92); return .polygon([o + .polar(a, 31), o + .polar(a, 45), o + .polar(z, 45), o + .polar(z, 31)]) }
-            b.fill(Shoal.all(stones + [.box(6, -92, 11, 92, 1), .box(75, -92, 11, 92, 1)]), round(marble, 2, 90))
-            b.fill(.polygon([Pt(18, 0), Pt(75, 0), Pt(128, 74), Pt(44, 74)]), .linear([Stop(gold.alpha(0.42 * glow), 0), Stop(gold.alpha(0), 1)], from: .zero, to: Pt(14, 72)), glow: true)
-            weed(b, [Pt(8, -178), Pt(94, -146), Pt(80, -168)])
-        }
-
         /// Ashoka's kind of pillar: lions back to back over a wheel and a lotus hung upside down.
         func lions(_ b: Brush) {
             steps(b, 104)
@@ -201,39 +175,6 @@ extension SeaArt {
             b.fill(.smooth([Pt(-8, -70), Pt(-6, -56), Pt(-20, -42), Pt(-20, -24), Pt(-7, -4), Pt(-9, 1), Pt(9, 1), Pt(7, -4), Pt(20, -24), Pt(20, -42), Pt(6, -56), Pt(8, -70)], closed: true), round(c, -20, 40))
             b.fill(Shoal.all([.box(-20, -41, 40, 3, 1), .box(-19, -20, 38, 3, 1), .box(-9, -72, 18, 4, 2)]), RGBA("#2A1418", 0.85))
             b.stroke(Shoal.all([.smooth([Pt(-15, -26), Pt(-10, -34), Pt(-5, -26), Pt(0, -34), Pt(5, -26), Pt(10, -34), Pt(15, -26)])]), RGBA("#2A1418", 0.85), 2)
-        }
-
-        func colonnade(_ b: Brush, _ i: Int) {
-            let q = b.at(.zero, strength: 0.62), c = shade.darker(0.15)
-            var solid: [Outline] = [], cuts: [(Pt, Pt)] = []
-            for (j, x) in [18.0, 60, 102].enumerated() {
-                let h = j == 2 ? 118 + SeaArt.any(i, 7) * 40 : 190
-                solid.append(.polygon([Pt(x - 12, 0), Pt(x - 10, -h), Pt(x + 10, -h - (j == 2 ? 14 : 0)), Pt(x + 12, 0)])); solid.append(.box(x - 16, -8, 32, 9, 2))
-                if j < 2 { solid.append(.box(x - 16, -199, 32, 10, 2)) }
-                for f in [-6.0, -1, 4, 8] { cuts.append((Pt(x + f, -10), Pt(x + f * 0.86, -h + 4))) }
-            }
-            solid.append(.polygon([Pt(-12, -199), Pt(78, -199), Pt(86, -214), Pt(78, -230), Pt(-12, -230)])); solid.append(.box(-12, 0, 140, 16, 2)); solid.append(.box(-12, 16, 120, 14, 2))
-            q.light(Pt(40, -80), 100, s.shine(gold, 0.42))
-            q.fill(Shoal.all(solid), .linear([Stop(c.lighter(0.2), 0), Stop(c.darker(0.4), 0.85), Stop(c.darker(0.7), 1)], from: Pt(0, -230), to: Pt(0, 30)))
-            q.stroke(Shoal.lines(cuts), RGBA(0, 0, 0, 0.32), 1.8)
-            q.stroke(Shoal.lines([(Pt(-12, -199), Pt(78, -199)), (Pt(-12, -230), Pt(78, -230)), (Pt(-12, 0), Pt(128, 0))]), marble.lighter(0.4).alpha(0.6), 1.2)
-        }
-
-        /// What's left of a galley: a keel, its ribs, and the curl of the stern.
-        func wreck(_ b: Brush) {
-            let q = b.at(.zero, angle: -0.12, strength: 0.75), c = s.solid(RGBA("#8A5A3C"), 0.25)
-            q.light(Pt(50, -20), 90, s.shine(s.ink, 0.2))
-            var near: [Outline] = [], far: [Outline] = []
-            for j in 0..<8 {
-                let x = -4 + Double(j) * 15, foot = 44 - pow(Double(j) / 7, 3) * 34, h = 92 - Double(j) * 3 - SeaArt.any(j, 41) * 38
-                near.append(.smooth([Pt(x, foot), Pt(x + 13, foot - h * 0.35), Pt(x + 11, foot - h * 0.75), Pt(x + 3, foot - h)])); far.append(.smooth([Pt(x + 6, foot - 4), Pt(x + 1, foot - h * 0.4), Pt(x + 3, foot - h * 0.7), Pt(x + 8, foot - h * 0.86)]))
-            }
-            q.stroke(Shoal.all(far), c.darker(0.55), 4)
-            q.stroke(Shoal.all(near), c, 5.4)
-            q.stroke(Shoal.all(near), c.lighter(0.5).alpha(0.5), 1.3)
-            let keel = Outline.smooth([Pt(-16, 48), Pt(50, 46), Pt(92, 32), Pt(116, -4), Pt(122, -56), Pt(110, -84), Pt(94, -82), Pt(96, -70)])
-            q.stroke(keel, c.darker(0.2), 10); q.stroke(keel, c.lighter(0.45).alpha(0.7), 1.8)
-            q.stroke(Shoal.all([.smooth([Pt(-16, 8), Pt(40, 8), Pt(108, -14)]), .smooth([Pt(-16, -18), Pt(30, -17), Pt(74, -24)])]), c.darker(0.1), 5)
         }
 
         /// A temple far away, somebody still at home.

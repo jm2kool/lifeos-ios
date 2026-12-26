@@ -599,7 +599,7 @@ final class World {
             SeaArt.draw(b.at(.zero, strength: sceneK * clear * abs(hush * 2 - 1)), s, .init(size: size, time: calm ? 2.4 : time, sunk: sunk, depth: shownDepth, surface: swell.at + 14, ink: tone, quiet: hush > 0.5, calm: calm))
             // Clear water behind the words, so whatever goes by there they can be read.
             if mode != .choosing {
-                let low = studying ? 200 : max(200, words + 14), end = low + 90, k = sceneK * clear * (studying ? 0.55 : 0.8), c = top.mix(mid, 0.5).darker(0.35)
+                let low = studying ? 200 : max(200, words + 14), end = low + 90, k = sceneK * clear * (studying ? 0.4 : 0.6), c = top.mix(mid, 0.5).darker(0.35)
                 b.fill(.box(0, 0, size.x, end, 0), .linear([Stop(c.alpha(k), 0), Stop(c.alpha(k), low / end), Stop(c.alpha(0), 1)], from: .zero, to: Pt(0, end)))
             }
         }

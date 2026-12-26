@@ -1,26 +1,19 @@
 import Foundation
 
-/// Computer science: the inside of a machine as big as a mountain range. Light runs down the cliffs, and the fish are made of squares.
+/// Computer science: a skyline of servers far off, and one part of the machine at a time. The fish are made of squares.
 extension SeaArt {
     static func signals(_ b: Brush, _ p: Place) {
         let s = Shoal(b, p), wires = Wires(s: s)
-        wires.rain()
-        s.back(every: 520, far: 0.8, from: 400, up: 230, down: 60) { wires.skyline($0, $1) }
-        for left in [true, false] {
-            s.side(left: left, every: 620, far: 0.36, from: left ? 480 : 170, up: 230, down: 100) { wires.tower($0, $1) }
-        }
-        s.adrift(every: 172, far: 0.18, from: 130, salt: 8, reach: 26) { wires.swimmer($0, $1) }
-        for left in [true, false] {
-            wires.board(left: left)
-            s.side(left: left, every: 356, far: 0, from: left ? 240 : 415, up: 150, down: 150) { b, i in
-                switch (((left ? i : i + 2) % 4) + 4) % 4 {
-                case 0: wires.monitor(b, i)
-                case 1: wires.chip(b, i)
-                case 2: wires.dish(b)
-                default: wires.reef(b, i)
-                }
+        s.back(every: 640, far: 0.8, from: 560, up: 230, down: 60) { wires.skyline($0.at(.zero, strength: 0.55), $1) }
+        s.mark { b, i in
+            switch SeaStage.turn(i, 4) {
+            case 0: wires.dish(b)
+            case 1: wires.monitor(b, i)
+            case 2: wires.reef(b, i)
+            default: wires.chip(b, i)
             }
         }
+        s.lone { wires.swimmer($0, $1) }
     }
 
     private struct Wires {
@@ -38,85 +31,6 @@ extension SeaArt {
                 o.append(.polygon([at, at + Pt(size * 0.94, 0), at + Pt(size * 0.94, size * 0.94), at + Pt(0, size * 0.94)]))
             } }
             return Shoal.all(o)
-        }
-
-        /// Ones and noughts coming down like snow.
-        func rain() {
-            var dim: [Outline] = [], bright: [Outline] = []
-            let cell = 25 * s.u, top = max(-cell, s.p.surface + 20)
-            for j in 0..<11 {
-                let r = SeaArt.any(j, 12), x = s.W * (0.045 + Double(j) * 0.091), loop = s.H + 560
-                let head = Shoal.part(s.t * (0.012 + r * 0.016) + SeaArt.any(j, 13) - s.p.sunk * 0.12 / loop) * loop
-                for n in 0..<12 {
-                    let row = (head / cell).rounded(.down) - Double(n), y = row * cell
-                    guard y > top, y < s.H + cell else { continue }
-                    let one = SeaArt.any(Int(row) + j * 97, 14) > 0.5, w = 4.2 * s.u
-                    let mark = one ? Outline([.move(Pt(x - w * 0.6, y - w)), .line(Pt(x, y - w * 1.6)), .line(Pt(x, y + w * 1.6))]) : Outline.ellipse(Pt(x, y), w, w * 1.6)
-                    if n < 2, abs(x - s.W / 2) > s.W * 0.2 { bright.append(mark) } else if n < 8 { dim.append(mark) }
-                }
-            }
-            s.b.stroke(Shoal.all(dim), s.ink.lighter(0.2).alpha(0.16), 1.5 * s.u)
-            s.b.stroke(Shoal.all(bright), s.ink.lighter(0.5).alpha(0.5), 1.7 * s.u)
-        }
-
-        /// How far in the board comes at each notch, in whole steps.
-        private func reach(_ i: Int, _ salt: Double) -> Double { 40 + (SeaArt.any(i, salt) * 4).rounded(.down) * 11 }
-
-        /// A circuit board cut into a cliff, with light running down its tracks.
-        func board(left: Bool) {
-            let gap = 74 * s.u, gone = s.p.sunk - max(0, s.p.surface), salt = left ? 3.0 : 9.0, clear = Shoal.ease(-s.p.surface / 70)
-            func x(_ v: Double) -> Double { left ? v * s.u : s.W - v * s.u }
-            let first = Int((gone / gap).rounded(.down)) - 1, last = Int(((gone + s.H) / gap).rounded(.up)) + 1
-            var rim: [Pt] = [], tracks: [Outline] = [], pads: [Outline] = [], fingers: [Outline] = [], holes: [Outline] = [], runs: [Outline] = [], heads: [Outline] = [], parts: [Outline] = [], ends: [Outline] = []
-            /// Where a track is at a height that goes down with the board: straight, then a jog at 45°.
-            func lane(_ n: Int, _ w: Double) -> Double {
-                let i = Int((w / gap).rounded(.down)), k = min(1, max(0, (w / gap - Double(i)) * gap / (11 * s.u)))
-                func off(_ i: Int) -> Double { SeaArt.any(i, salt + 20) > 0.5 ? 11 : 0 }
-                return 5 + Double(n) * 8.5 + off(i - 1) + (off(i) - off(i - 1)) * k
-            }
-            let start = clear == 1 ? -9_999 : s.p.surface + 22 * s.u
-            for i in first...last {
-                let y = Double(i) * gap - gone
-                guard y + gap > start else { continue }
-                let y0 = max(y, start), y1 = y + gap, w = reach(i, salt), z = reach(i + 1, salt)
-                rim.append(Pt(x(w), y0)); rim.append(Pt(x(w), max(y0, y1 - 8 * s.u))); rim.append(Pt(x(z), y1))
-                guard y > start else { continue }
-                if w > 60 {
-                    // gold fingers along the edge that sticks out
-                    for j in 0..<6 { let at = y + (8 + Double(j) * 9) * s.u; fingers.append(.polygon([Pt(x(w - 11), at), Pt(x(w - 1), at), Pt(x(w - 1), at + 5 * s.u), Pt(x(w - 11), at + 5 * s.u)])) }
-                    holes.append(.circle(Pt(x(w - 19), y + 14 * s.u), 2.6 * s.u))
-                    let c = Pt(x(w - 23), y + 40 * s.u)
-                    parts.append(.polygon([c + Pt(-5, -9) * s.u, c + Pt(5, -9) * s.u, c + Pt(5, 9) * s.u, c + Pt(-5, 9) * s.u]))
-                    ends.append(.polygon([c + Pt(-5, -9) * s.u, c + Pt(5, -9) * s.u, c + Pt(5, -6) * s.u, c + Pt(-5, -6) * s.u])); ends.append(.polygon([c + Pt(-5, 6) * s.u, c + Pt(5, 6) * s.u, c + Pt(5, 9) * s.u, c + Pt(-5, 9) * s.u]))
-                }
-                let n = ((i % 4) + 4) % 4, from = Pt(x(lane(n, Double(i) * gap + 24 * s.u)), y + 24 * s.u), to = Pt(x(w - 9), y + 24 * s.u + 9)
-                tracks.append(Outline([.move(from), .line(Pt(x((lane(n, Double(i) * gap + 24 * s.u) + w) / 2), y + 24 * s.u)), .line(Pt(x((lane(n, Double(i) * gap + 24 * s.u) + w) / 2 + 6), y + 24 * s.u + 9)), .line(to)]))
-                pads.append(.circle(to, 3.2 * s.u)); pads.append(.circle(from, 2.8 * s.u))
-            }
-            guard rim.count > 2 else { return }
-            for n in 0..<4 {
-                var pts: [Pt] = []
-                for i in first...last { for off in [0.0, 11 * s.u] { let w = Double(i) * gap + off; if w - gone > start { pts.append(Pt(x(lane(n, w + 0.001)), w - gone)) } } }
-                if let q = pts.first { tracks.append(Outline([.move(q)] + pts.dropFirst().map { .line($0) })) }
-                for j in 0..<2 {
-                    let w = gone - 60 + Shoal.part(s.t * (0.05 + Double(n) * 0.012) * (n % 2 == 0 ? 1 : -1) + Double(j) * 0.5 + Double(n) * 0.21) * (s.H + 120), dir = n % 2 == 0 ? -1.0 : 1.0
-                    guard w - gone > start + 40 else { continue }
-                    runs.append(Outline([.move(Pt(x(lane(n, w)), w - gone))] + (1...5).map { .line(Pt(x(lane(n, w + dir * Double($0) * 7)), w - gone + dir * Double($0) * 7)) }))
-                    heads.append(.circle(Pt(x(lane(n, w)), w - gone), 3.4 * s.u))
-                }
-            }
-            let b = s.b, c = plate, y0 = rim[0].y
-            b.fill(.polygon([Pt(x(-10), y0)] + rim + [Pt(x(-10), s.H + 90)]), .linear([Stop(c.darker(0.55), 0), Stop(c, 0.6), Stop(c.lighter(0.16), 1)], from: Pt(x(0), 0), to: Pt(x(84), 0)))
-            b.stroke(Outline([.move(rim[0])] + rim.dropFirst().map { .line($0) }), s.shine(s.ink, 0.22), 6)
-            b.stroke(Outline([.move(rim[0])] + rim.dropFirst().map { .line($0) }), s.ink.lighter(0.35).alpha(0.85), 1.5)
-            b.stroke(Shoal.all(tracks), s.ink.mix(copper, 0.25).darker(0.3).alpha(0.75), 1.7 * s.u)
-            b.fill(Shoal.all(fingers), s.solid(copper, 0.05).lighter(0.1))
-            b.fill(Shoal.all(pads), s.solid(copper, 0.05).lighter(0.2))
-            b.fill(Shoal.all(holes), RGBA(0, 0, 0, 0.75))
-            b.fill(Shoal.all(parts), RGBA("#C9A27C").darker(0.4)); b.fill(Shoal.all(ends), RGBA("#DDE6EE").darker(0.15))
-            b.stroke(Shoal.all(runs), s.shine(s.ink, 0.5), 7 * s.u, glow: true)
-            b.stroke(Shoal.all(runs), s.ink.lighter(0.6), 2.2 * s.u)
-            b.fill(Shoal.all(heads), RGBA.white)
         }
 
         /// A lead hanging down with a plug on it.
@@ -218,24 +132,6 @@ extension SeaArt {
             let rise: [Outline] = (0..<6).map { j in let k = Shoal.part(s.t * 0.09 + SeaArt.any(j, 33)), r = (1 - k) * 3.2 * min(1, k * 8); return .box(12 + SeaArt.any(j, 34) * 84 - r, -96 - k * 52 - r, r * 2, r * 2, 0.01) }
             b.fill(Shoal.all(rise), s.ink.lighter(0.5), glow: true)
             lead(b, Pt(40, 34), 58, lime, 9)
-        }
-
-        /// A tower of machines, all their little lights going.
-        func tower(_ b: Brush, _ i: Int) {
-            let q = b.at(.zero, strength: 0.72), c = metal
-            q.fill(.polygon([Pt(104, -214), Pt(124, -204), Pt(124, 92), Pt(104, 92)]), c.darker(0.65))
-            q.fill(.box(-10, -214, 114, 306, 3), .linear([Stop(c.darker(0.35), 0), Stop(c.darker(0.75), 1)], from: Pt(0, -214), to: Pt(0, 92)))
-            var units: [Outline] = [], vents: [(Pt, Pt)] = [], on: [[Outline]] = [[], [], []]
-            for r in 0..<12 {
-                let y = -206 + Double(r) * 24.6
-                units.append(.box(-6, y, 104, 20, 2))
-                for v in 0..<4 { vents.append((Pt(52 + Double(v) * 6, y + 5), Pt(52 + Double(v) * 6, y + 15))) }
-                for l in 0..<4 where SeaArt.any(r * 4 + l + Int(s.t * (0.7 + Double(l) * 0.35)) * 53 + i * 9, 27) > 0.35 { on[l == 0 ? 1 : l == 3 && r % 4 == 1 ? 2 : 0].append(.box(80 + Double(l % 2) * 9, y + 4 + Double(l / 2) * 8, 5.5, 4, 1)) }
-            }
-            q.light(Pt(100, -60), 96, s.shine(s.ink, 0.24))
-            q.fill(Shoal.all(units), c.darker(0.3)); q.stroke(Shoal.lines(vents), RGBA(0, 0, 0, 0.6), 2.4)
-            q.stroke(Shoal.lines((0..<12).map { (Pt(-6, -205.5 + Double($0) * 24.6), Pt(97, -205.5 + Double($0) * 24.6)) }), c.lighter(0.45).alpha(0.6), 1)
-            for (n, k) in [s.ink.lighter(0.35), lime, red].enumerated() where !on[n].isEmpty { q.fill(Shoal.all(on[n]), k) }
         }
 
         /// A city of the same towers, too far off to hear.
