@@ -96,8 +96,8 @@ struct WorthCard: View {
                 let times = got / paid
                 HStack(spacing: 22) {
                     ZStack {
-                        Circle().stroke(Color.white.opacity(0.1), lineWidth: 12)
-                        Circle().trim(from: 0, to: min(1, times))
+                        Circle().inset(by: 6).stroke(Color.white.opacity(0.1), lineWidth: 12)
+                        Circle().inset(by: 6).trim(from: 0, to: min(1, times))
                             .stroke(Color.paper, style: StrokeStyle(lineWidth: 12, lineCap: .round))
                             .rotationEffect(.degrees(-90))
                         Text(times.formatted(.number.precision(.fractionLength(times < 10 ? 1 : 0))) + "×")
