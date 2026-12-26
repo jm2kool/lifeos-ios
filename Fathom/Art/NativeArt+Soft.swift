@@ -21,7 +21,7 @@ extension NativeArt {
         // the rings light up in waves when it means it
         let head: [(Pt, Double)] = [(Pt(-0.28, -0.6), 0.12), (Pt(0.08, -0.76), 0.12), (Pt(0.35, -0.5), 0.11), (Pt(0.02, -0.4), 0.13), (Pt(-0.4, -0.26), 0.08), (Pt(0.44, -0.22), 0.075)]
         var rings = head
-        for i in 0..<8 { rings.append((arms[i][2], 0.075)); rings.append((arms[i][4], 0.055)) }
+        for i in 0..<8 { rings.append((arms[i][i % 2 == 0 ? 2 : 3], 0.07)); rings.append((arms[i][i % 2 == 0 ? 4 : 5], 0.045)) }
         let pulse = 0.5 + 0.5 * sin(t * 3)
         b.fill(CabinRooms.all(rings.map { .circle($0.0, $0.1 * 1.35) }), RGBA("#6B3A12", 0.6))
         for wave in 0..<2 {
@@ -118,7 +118,7 @@ extension NativeArt {
             let a = arm(i), l = lean(i), half = Double.pi / Double(n)
             rim += [.polar(a.angle - half, 0.52), .polar(a.angle - half * 0.62 + l * 0.4, 0.82), .polar(a.angle - half * 0.3 + l, a.long * 0.96)]
             rim += [.polar(a.angle + half * 0.3 + l, a.long * 0.96), .polar(a.angle + half * 0.62 + l * 0.4, 0.82)]
-            under += [.polar(a.angle, 0.6), .polar(a.angle + half * 0.7, 0.8), .polar(a.angle + half - l, a.long * 0.88), .polar(a.angle + half * 1.3, 0.8)]
+            under += [.polar(a.angle, 0.6), .polar(a.angle + half * 0.7, 0.8), .polar(a.angle + half * 0.85 - l, a.long * 0.8), .polar(a.angle + half * 1.15 - l, a.long * 0.8), .polar(a.angle + half * 1.3, 0.8)]
             tips.append(.polar(a.angle + l, a.long * 0.9))
             mids += [.polar(a.angle + l * 0.3, 0.68), .polar(a.angle + l * 0.6, 0.88)]
             lines.append(.smooth([.polar(a.angle, 0.3), .polar(a.angle + l * 0.4, 0.74), .polar(a.angle + l, a.long * 0.88)]))
@@ -130,10 +130,10 @@ extension NativeArt {
         dots(b, mids, 0.026, RGBA("#FFE0A0"), 0.75)
         dots(b, tips, 0.03, plum.lighter(0.3), 0.7 + 0.3 * sin(t * 2))
         // a soft bumpy middle
-        b.fill(.circle(.zero, 0.5), .radial([Stop(RGBA("#FFE9B8"), 0), Stop(c, 0.55), Stop(plum.alpha(0.5), 1)], center: Pt(-0.08, -0.1), radius: 0.52))
+        b.fill(.circle(.zero, 0.5), .radial([Stop(c.lighter(0.35), 0), Stop(c.darker(0.1), 0.6), Stop(plum.alpha(0.5), 1)], center: Pt(-0.08, -0.1), radius: 0.52))
         var bumps: [Pt] = [.zero]
         for i in 0..<18 { let q = Double(i); bumps.append(.polar(q * 2.4, 0.1 * (q + 1).squareRoot())) }
-        dots(b, bumps, 0.026, RGBA("#FFF0C8"), 0.8)
+        dots(b, bumps, 0.024, c, 0.5)
     }
 
     static func immortalJelly(_ b: Brush, _ c: RGBA, _ t: Double) {
@@ -156,10 +156,11 @@ extension NativeArt {
         // the red stomach, a cross with round ends
         let red = RGBA("#FF3B3F"), m = Pt(0, -0.32 * h)
         b.light(m, 0.75, red.alpha(0.55 + 0.15 * pulse))
-        var lobes: [Outline] = [.circle(m, 0.17)]
-        for i in 0..<4 { let a = Double(i) * .pi / 2; lobes.append(petal(m, a, i % 2 == 0 ? 0.46 : 0.42, 0.27, belly: 0.7)) }
-        b.fill(CabinRooms.all(lobes), .radial([Stop(RGBA("#FFD08A"), 0), Stop(red, 0.4), Stop(RGBA("#D11E4A"), 1)], center: m, radius: 0.48))
-        b.stroke(CabinRooms.all((0..<4).map { i in CabinRooms.lines([(m, m + .polar(Double(i) * .pi / 2, 0.32))]) }), RGBA("#FFE3C0", 0.75), 0.035, glow: true)
+        let j = b.at(m, angle: 0.0, squash: 0.72)
+        var lobes: [Outline] = [.circle(.zero, 0.17)]
+        for i in 0..<4 { lobes.append(petal(.zero, 0.62 + Double(i) * .pi / 2, 0.47, 0.3, belly: 0.72)) }
+        j.fill(CabinRooms.all(lobes), .radial([Stop(RGBA("#FFB37A"), 0), Stop(red, 0.45), Stop(RGBA("#D11E4A"), 1)], center: .zero, radius: 0.48))
+        dots(j, (0..<4).map { .polar(0.62 + Double($0) * .pi / 2, 0.33) }, 0.04, RGBA("#FF9A7A"), 0.6)
         // red eyespots where each thread starts
         dots(b, beads, 0.026, RGBA("#FF6A5A"), 0.7 + 0.3 * sin(t * 2.4))
     }

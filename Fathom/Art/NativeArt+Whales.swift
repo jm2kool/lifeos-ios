@@ -23,7 +23,7 @@ extension NativeArt {
         // the tusk, twisted like rope
         let root = Pt(0.52, -0.02), tip = Pt(1.56, -0.42), way = (tip - root).unit, side = Pt(-way.y, way.x)
         let ivory = RGBA("#FFF0CF")
-        b.light((root + tip) * 0.5, 0.7, ivory.alpha(0.3))
+        b.light((root + tip) * 0.5, 0.6, ivory.alpha(0.13))
         b.fill(.polygon([root + side * 0.06, tip, root - side * 0.06]), .linear([Stop(ivory.darker(0.25), 0), Stop(ivory, 0.6), Stop(.white, 1)], from: root, to: tip))
         let twist = (1..<11).map { i -> (Pt, Pt) in
             let q = Double(i) / 11.5, w = 0.06 * (1 - q), p = root + (tip - root) * q
@@ -126,7 +126,7 @@ extension NativeArt {
         let b = b.at(Pt(-0.12, 0.02), angle: 0.05 * sin(t * 1.3))
         // arched, mid leap
         let wave = 0.1 * sin(t * 2.4)
-        let body = Body(ribs: [(-1.1, -0.04, 0.04), (-0.9, -0.08, 0.07), (-0.55, -0.2, 0.14), (-0.1, -0.31, 0.27), (0.3, -0.3, 0.29), (0.56, -0.2, 0.22), (0.7, -0.05, 0.14), (0.9, 0.0, 0.09), (0.99, 0.03, 0.06)],
+        let body = Body(ribs: [(-1.1, -0.04, 0.04), (-0.9, -0.08, 0.07), (-0.55, -0.2, 0.14), (-0.1, -0.31, 0.27), (0.3, -0.3, 0.29), (0.56, -0.2, 0.23), (0.69, -0.07, 0.17), (0.84, -0.02, 0.13), (0.92, 0.02, 0.09)],
                         bend: { x in let k = x - 0.1; return k * k * (k < 0 ? 0.34 + wave : 0.12) - 0.1 })
         glass(b, petal(Pt(0.3, 0.12), 1.35 - wave, 0.4, 0.17), c.darker(0.4))
         flukes(b, body.at(-1.1, 0.5), .pi - 0.75 - wave * 2, 0.66, c)
@@ -135,7 +135,7 @@ extension NativeArt {
         b.fill(body.patch(-0.7, 0.72, 0.62, 0.96), RGBA("#F2FAFF", 0.6))
         glass(b, petal(Pt(0.16, 0.08), 1.95 - wave, 0.48, 0.2), c)
         // the smile is just how its face is made
-        b.stroke(.smooth([body.at(0.97, 0.5), body.at(0.8, 0.62), body.at(0.62, 0.68), body.at(0.52, 0.52)]), ink.alpha(0.85), 0.032)
+        b.stroke(.smooth([body.at(0.9, 0.5), body.at(0.78, 0.6), body.at(0.62, 0.68), body.at(0.52, 0.52)]), ink.alpha(0.85), 0.032)
         eye(b, body.at(0.5, 0.36), 0.08)
         dots(b, body.along(-0.75, 0.2, 0.42, n: 6), 0.022, c, 0.6 + 0.4 * sin(t * 2.4))
     }

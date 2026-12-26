@@ -16,13 +16,13 @@ extension NativeArt {
         let lip = Pt(0.98, -0.42), beat = (t * 0.32 + 0.35).truncatingRemainder(dividingBy: 1)
         if beat < 0.65 {
             var jet: [Outline] = []
-            for i in 0..<9 {
-                let q = beat * 2.6 - Double(i) * 0.075
+            for i in 0..<6 {
+                let q = beat * 2.6 - Double(i) * 0.13
                 if q > 0, q < 1 { jet.append(.circle(lip + Pt(0.5 * q, -1.0 * q + 0.28 * q * q), 0.05 - 0.022 * q)) }
             }
             if !jet.isEmpty {
                 b.fill(CabinRooms.all(jet), RGBA("#C8F2FF"))
-                b.stroke(CabinRooms.all(jet), RGBA("#6FD8FF", 0.7), 0.05, glow: true)
+                b.stroke(CabinRooms.all(jet), RGBA("#6FD8FF", 0.7), 0.035, glow: true)
             }
         }
         let b = b.at(Pt(-0.1, 0.06), angle: -0.3 + 0.03 * sin(t))
@@ -38,7 +38,7 @@ extension NativeArt {
         // bold black bars from the back down
         let bars: [Outline] = [body.bar(-0.74, 0.12, 0.02, 0.8), body.bar(-0.42, 0.2, 0.02, 0.66, tip: 0.3), body.bar(-0.03, 0.22, 0.02, 0.6, tip: 0.3), body.bar(0.36, 0.2, 0.02, 0.56, tip: 0.3)]
         b.fill(CabinRooms.all(bars), RGBA("#10161A", 0.95))
-        b.stroke(body.bar(0.68, 0.06, 0.05, 0.9, lean: 0.02, tip: 1), RGBA("#10161A", 0.65), 0.03)
+        b.fill(body.bar(0.68, 0.1, 0.04, 0.85, lean: 0.02, tip: 0.6), RGBA("#10161A", 0.8))
         eye(b, body.at(0.68, 0.36), 0.125)
         glass(b, petal(Pt(0.3, 0.2), 2.5 + wag * 2, 0.36, 0.18), c.lighter(0.4), solid: 0.6)
         b.stroke(.smooth([Pt(1.08, 0.02), Pt(0.97, 0.1), Pt(0.86, 0.14)]), ink.alpha(0.75), 0.03)
@@ -62,7 +62,7 @@ extension NativeArt {
         let hum = 0.5 + 0.5 * sin(t * 5)
         for s in [-1.0, 1.0] {
             let cell = Outline.smooth([Pt(0.45, 0.32 * s), Pt(0.4, 0.56 * s), Pt(0.08, 0.66 * s), Pt(-0.24, 0.5 * s), Pt(-0.2, 0.34 * s), Pt(0.12, 0.36 * s)], closed: true)
-            b.fill(cell, blue.alpha(0.22 + 0.25 * hum), glow: true)
+            b.fill(cell, blue.alpha(0.1 + 0.16 * hum), glow: true)
             b.stroke(cell, blue.alpha(0.6), 0.02, glow: true)
         }
         // marbling
@@ -71,7 +71,7 @@ extension NativeArt {
         let tick = (t * 7).rounded(.down)
         var arcs: [Outline] = []
         for i in 0..<5 {
-            let q = Double(i), from = q * 1.256 + 0.6 + 0.5 * sin(tick * 1.7 + q * 2.1)
+            let q = Double(i), from = q * 0.98 - 2.28 + 0.18 * sin(tick * 1.7 + q * 2.1)
             var bolt: [Pt] = []
             for j in 0...5 {
                 let k = Double(j) / 5, jag = 0.075 * sin(tick * 2.9 + q * 4.7 + Double(j) * 2.6)
@@ -146,7 +146,7 @@ extension NativeArt {
             let x = -0.95 + Double(i) * 0.14
             for f in [0.1, 0.31, 0.54] { if x < 0.5 { big.append(body.at(x + (f == 0.31 ? 0.07 : 0), f)) } }
         }
-        for i in 0..<16 { let q = Double(i); small.append(body.at(0.62 + 0.4 * (q * 0.618).truncatingRemainder(dividingBy: 1), 0.05 + 0.33 * (q * 0.383).truncatingRemainder(dividingBy: 1))) }
+        for i in 0..<16 { let q = Double(i); small.append(body.at(0.62 + 0.4 * (q * 0.618).truncatingRemainder(dividingBy: 1), 0.05 + 0.33 * (q * q * 0.283).truncatingRemainder(dividingBy: 1))) }
         b.fill(CabinRooms.all(big.map { .circle($0, 0.034) } + small.map { .circle($0, 0.021) }), RGBA("#F6FCFF", 0.95))
         b.fill(CabinRooms.all(big.map { .circle($0, 0.065) }), RGBA("#A8E0FF", 0.18 + 0.1 * sin(t * 2)), glow: true)
         // gills

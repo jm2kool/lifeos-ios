@@ -106,7 +106,7 @@ extension NativeArt {
         // feet peeping out from under
         var feet: [Outline] = []
         for i in 0..<4 {
-            let a = 1.35 + Double(i) * 0.3 + 0.08 * sin(t * 3 - Double(i)), p = Pt.polar(a, 0.98)
+            let a = 1.35 + Double(i) * 0.3 + 0.08 * sin(t * 3 - Double(i)), p = Pt.polar(a, 0.89)
             feet.append(CabinRooms.lines([(Pt.polar(a, 0.6), p), (Pt(p.x * 1, -p.y) * 0.6, Pt(p.x, -p.y))]))
         }
         b.stroke(CabinRooms.all(feet), c.lighter(0.1).alpha(0.8), 0.045)
@@ -208,16 +208,16 @@ extension NativeArt {
         let mouth = (edge(first) + edge(first + full)) * 0.5 + Pt(0.02, 0)
         var back: [Outline] = [], front: [Outline] = []
         for i in 0..<12 {
-            let q = Double(i) / 11, a = -0.75 + 1.75 * q, long = 0.62 + 0.16 * sin(Double(i) * 2.1)
+            let q = Double(i) / 11, a = -0.75 + 1.75 * q, long = 0.52 + 0.1 * sin(Double(i) * 2.1)
             let p = trail(6) { k in
                 let bendy = a + 0.45 * k * (q - 0.35) + 0.28 * sin(t * 1.6 - k * 2.6 + Double(i)) * k
                 return mouth + Pt(0.06, -0.04) + Pt.polar(bendy, 0.12 + long * k)
             }
-            let arm = Outline.ribbon(p, width: { 0.1 * (1 - $0) + 0.025 })
+            let arm = Outline.ribbon(p, width: { 0.13 * (1 - $0) + 0.05 })
             if i % 2 == 0 { back.append(arm) } else { front.append(arm) }
         }
         let skin = RGBA("#FFE3C4")
-        b.fill(CabinRooms.all(back), skin.darker(0.4).alpha(0.9))
+        b.fill(CabinRooms.all(back), skin.darker(0.35).mix(RGBA("#C8553A"), 0.3))
         glass(b, CabinRooms.all(front), skin, center: mouth, radius: 0.9, rim: 0.015)
         // head and hood
         glass(b, .smooth([edge(first + full) + Pt(-0.1, -0.12), Pt(0.72, -0.18), Pt(0.96, 0.08), Pt(0.98, 0.36), edge(first) + Pt(-0.06, -0.04), Pt(0.5, 0.36)], closed: true), c.mix(RGBA("#C8553A"), 0.4), center: Pt(0.7, 0), radius: 0.7)
