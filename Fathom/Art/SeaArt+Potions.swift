@@ -10,7 +10,7 @@ struct Shoal {
     let swing: Double, night: Double
 
     init(_ brush: Brush, _ place: SeaArt.Place) {
-        p = place; b = brush.at(.zero, strength: place.quiet ? 0.5 : 1)
+        p = place; b = brush.at(.zero, strength: place.quiet ? 0.64 : 1)
         W = place.size.x; H = place.size.y; t = place.time
         u = min(1.6, max(0.85, place.size.x / 393)); swing = place.quiet ? 0.5 : 1
         night = min(1, max(0, (place.depth - 150) / 1_300))
@@ -18,7 +18,7 @@ struct Shoal {
 
     var ink: RGBA { p.ink }
     /// Something solid, darker the deeper it stands.
-    func solid(_ c: RGBA, _ tint: Double = 0.3) -> RGBA { c.mix(ink, tint).darker(0.12 + 0.36 * night) }
+    func solid(_ c: RGBA, _ tint: Double = 0.3) -> RGBA { c.mix(ink, tint).darker(0.12 + 0.36 * night + (p.quiet ? 0.18 : 0)) }
     /// A light of its own, stronger the darker it gets.
     func shine(_ c: RGBA, _ a: Double) -> RGBA { c.alpha(min(1, a * (0.85 + 0.35 * night))) }
     func wave(_ speed: Double, _ off: Double) -> Double { sin(t * speed + off) * swing }
