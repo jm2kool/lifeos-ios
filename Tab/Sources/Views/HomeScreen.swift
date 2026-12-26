@@ -63,6 +63,10 @@ struct HomeScreen: View {
                     .contentTransition(.numericText())
                 Text("if you'd paid by the API")
                     .font(.subheadline).foregroundStyle(.secondary)
+                let guess = store.estimated(store.span)
+                if guess > 0 {
+                    Text("includes ≈\(store.money(guess)) estimated").font(.footnote).foregroundStyle(.secondary)
+                }
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 22)
@@ -271,7 +275,7 @@ struct FactsCard: View {
                         HStack(alignment: .firstTextBaseline) {
                             Text(chat.title).multilineTextAlignment(.leading)
                             Spacer()
-                            Text(store.money(top.value)).fontWeight(.semibold).monospacedDigit()
+                            Text(store.money(top.value, for: chat)).fontWeight(.semibold).monospacedDigit()
                         }
                     }
                     .contentShape(.rect)

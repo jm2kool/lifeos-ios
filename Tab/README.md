@@ -26,9 +26,16 @@ On a branch without this folder: `git fetch -q origin main && git show origin/ma
 - A model without a price stops the script. Add it to `PRICES` from the pricing page.
 - Old chats came from the totals Claude Code recorded when they last finished, so each one sits on the day it ended.
 
+## Normal Claude chats
+
+Chats outside Claude Code keep no usage record, so `tab_estimate(jsonb)` works out a cost from the chat's length: words,
+messages and model. `log/normal-chats.md` is the instruction to paste into Claude's own preferences. Hidden thinking,
+attached files' real size and Claude's built-in instructions aren't counted, so it usually lands low. The app marks these ≈.
+Its prices are a copy of `PRICES` in `log/tab.py`: change both.
+
 ## How it fits together
 
 - Sign-in is the Pocket Money account. On first launch the app asks for the database address and public key, copied from
   Pocket Money › Settings › Shortcut and widget, unless the build had the `PM_SUPABASE_*` secrets.
-- The app reads everything through `rpc/tab_everything` and only writes the plan's price. Only the connector can call `tab_log`.
+- The app reads everything through `rpc/tab_everything` and only writes the plan's price. Only the connector can call `tab_log` and `tab_estimate`.
 - Rupees use the daily rate from open.er-api.com, kept on the phone if it can't be reached.

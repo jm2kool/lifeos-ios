@@ -114,6 +114,12 @@ final class Store {
     func total(_ s: Span) -> Double { usage(s).reduce(0) { $0 + $1.costUsd } }
     func cost(of chat: Chat) -> Double { data.usage.reduce(0) { $1.chatId == chat.id ? $0 + $1.costUsd : $0 } }
 
+    /// How much of a total is estimated rather than counted.
+    func estimated(_ s: Span) -> Double {
+        let ids = Set(data.chats.filter(\.isEstimate).map(\.id))
+        return ids.isEmpty ? 0 : usage(s).reduce(0) { ids.contains($1.chatId) ? $0 + $1.costUsd : $0 }
+    }
+
     /// Every chat's all-time cost, worked out in one pass.
     var chatCosts: [String: Double] { data.usage.reduce(into: [:]) { $0[$1.chatId, default: 0] += $1.costUsd } }
 
@@ -154,6 +160,9 @@ final class Store {
         let monthly = plan.planCurrency == "INR" ? plan.planPrice / rate : plan.planPrice
         return monthly * s.payments(first: first)
     }
+
+    /// A chat's cost, with ≈ in front when it is an estimate.
+    func money(_ usd: Double, for chat: Chat) -> String { (chat.isEstimate ? "≈" : "") + money(usd) }
 
     func money(_ usd: Double, short: Bool = false) -> String {
         let v = rupees ? usd * rate : usd

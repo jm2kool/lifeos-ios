@@ -31,12 +31,13 @@ struct ChatList: View {
                     HStack(alignment: .firstTextBaseline) {
                         Text(chat.title).lineLimit(2)
                         Spacer(minLength: 12)
-                        Text(store.money(costs[chat.id] ?? 0)).fontWeight(.semibold).monospacedDigit().foregroundStyle(Color.paper)
+                        Text(store.money(costs[chat.id] ?? 0, for: chat)).fontWeight(.semibold).monospacedDigit().foregroundStyle(Color.paper)
                     }
                     Meter(share: top > 0 ? (costs[chat.id] ?? 0) / top : 0, color: .slot(store.slot(chat.project)))
                     HStack(spacing: 6) {
                         Image(systemName: chat.symbol)
-                        Text(chat.project)
+                        Text(chat.project).lineLimit(1)
+                        if chat.isEstimate { Text("· Estimated") }
                         Spacer()
                         Text(chat.lastAt.formatted(.dateTime.day().month().year()))
                     }
@@ -81,7 +82,7 @@ struct ChatDetail: View {
         ScrollView {
             VStack(spacing: 16) {
                 VStack(spacing: 6) {
-                    Text(store.money(total))
+                    Text(store.money(total, for: chat))
                         .font(.system(size: 56, weight: .bold, design: .rounded))
                         .foregroundStyle(Color.paper)
                         .lineLimit(1).minimumScaleFactor(0.5)
@@ -92,6 +93,10 @@ struct ChatDetail: View {
                         Text(chat.lastAt.formatted(.dateTime.day().month().year()))
                     }
                     .font(.subheadline).foregroundStyle(.secondary)
+                    if chat.isEstimate {
+                        Text("Estimated from the length of the chat. Normal Claude chats don't keep a usage record.")
+                            .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.top, 6)
+                    }
                 }
                 .padding(.vertical, 18)
 

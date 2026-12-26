@@ -15,7 +15,7 @@ enum Demo {
             let id = "demo-\(i)"
             let usd = Double((i * 37) % 23 + 1) * (p < 3 ? 1.9 : 0.55)
             e.chats.append(Chat(id: id, title: "Sample chat \(i + 1) about \(names[p])", project: names[p], kind: kinds[p],
-                                firstAt: at.addingTimeInterval(-7200), lastAt: at))
+                                firstAt: at.addingTimeInterval(-7200), lastAt: at, estimated: i % 6 == 3))
             for h in 0..<3 {
                 e.usage.append(Usage(chatId: id, hour: at.addingTimeInterval(-Double(h) * 3600),
                                      model: ["claude-opus-5-6", "claude-opus-5-6", "claude-sonnet-5-6"][h], input: 4000, output: 42_000,

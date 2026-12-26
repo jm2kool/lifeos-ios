@@ -41,6 +41,7 @@ struct ReceiptScreen: View {
                     let gain = store.total(store.span) - p
                     return gain > 0 ? store.money(gain) : nil
                 },
+                estimated: store.estimated(store.span) > 0 ? store.money(store.estimated(store.span)) : nil,
                 chats: Set(store.usage(store.span).map(\.chatId)).count)
     }
 
@@ -58,6 +59,7 @@ struct Receipt: View {
     let total: String
     let paid: String?
     let saved: String?
+    let estimated: String?
     let chats: Int
 
     var body: some View {
@@ -69,6 +71,7 @@ struct Receipt: View {
             ForEach(lines, id: \.0) { line($0.0, $0.1) }
             dash
             line("TOTAL", total).font(.system(.title3, design: .monospaced, weight: .bold))
+            if let estimated { line("of it estimated", "≈" + estimated) }
             if let paid { line("You paid", paid) }
             if let saved {
                 line("YOU SAVED", saved).fontWeight(.bold)

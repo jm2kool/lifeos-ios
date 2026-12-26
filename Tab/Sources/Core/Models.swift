@@ -9,6 +9,9 @@ struct Chat: Codable, Identifiable, Hashable {
     let kind: String
     let firstAt: Date
     let lastAt: Date
+    /// Worked out from the chat's length, because it ran outside Claude Code and kept no usage record.
+    var estimated: Bool?
+    var isEstimate: Bool { estimated == true }
 
     var symbol: String {
         switch kind {
