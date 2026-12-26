@@ -269,7 +269,7 @@ final class World {
         let goal = hue.map { RGBA($0) }
         func become() { scene = realm; toned = goal == nil ? 0 : 1; if let g = goal { tone = g } }
         hush = begun ? max(0, min(1, hush + (studying ? dt : -dt) * 1.4)) : studying ? 1 : 0
-        clear += ((covered ? 0.22 : 1) - clear) * (begun ? min(1, dt * 4) : 1)
+        clear += ((covered ? 0.1 : 1) - clear) * (begun ? min(1, dt * 4) : 1)
         guard begun else { begun = true; sceneK = realm == nil ? 0 : 1; return become() }
         guard let v = voyage else {
             if scene != realm { sceneK = max(0, sceneK - dt * 1.8); if sceneK == 0 { scene = realm } } else { sceneK += ((realm == nil ? 0 : 1) - sceneK) * min(1, dt * 1.6) }
@@ -597,6 +597,11 @@ final class World {
         glow.curtains(b, size, time)
         if let s = scene, sceneK > 0.01 {
             SeaArt.draw(b.at(.zero, strength: sceneK * clear * abs(hush * 2 - 1)), s, .init(size: size, time: calm ? 2.4 : time, sunk: sunk, depth: shownDepth, surface: swell.at + 14, ink: tone, quiet: hush > 0.5, calm: calm))
+            // Clear water behind the words, so whatever goes by there they can be read.
+            if mode != .choosing {
+                let low = studying ? 200 : max(200, words + 14), end = low + 90, k = sceneK * clear * (studying ? 0.55 : 0.8), c = top.mix(mid, 0.5).darker(0.35)
+                b.fill(.box(0, 0, size.x, end, 0), .linear([Stop(c.alpha(k), 0), Stop(c.alpha(k), low / end), Stop(c.alpha(0), 1)], from: .zero, to: Pt(0, end)))
+            }
         }
         for v in visitors where v.at.y > swell.at + v.size {
             let fade = min(1, v.age / 1.2, max(0, v.life - v.age) / 1.6)

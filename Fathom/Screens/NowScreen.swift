@@ -237,7 +237,8 @@ struct SeaStrip: View {
                 if n > 0 { Text("\(n)").font(.system(size: 10, weight: .bold)).foregroundStyle(Color.black.opacity(0.8)).frame(minWidth: 15, minHeight: 15).background(Color.coral, in: Capsule()) }
             }
             .padding(.horizontal, 11).frame(height: 30)
-            .background(on ? color.opacity(0.32) : Color.black.opacity(0.28), in: Capsule())
+            .background(on ? color.opacity(0.34) : Color.black.opacity(0.2), in: Capsule())
+            .background(Color.black.opacity(0.4), in: Capsule())
             .overlay(Capsule().strokeBorder(on ? color : Color.white.opacity(0.1), lineWidth: on ? 1.2 : 0.7))
             // Small to look at, easy to hit.
             .frame(height: 44).contentShape(Rectangle())
