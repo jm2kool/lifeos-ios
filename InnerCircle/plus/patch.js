@@ -11,7 +11,7 @@ ed('assets/app.js',[
  [`<span class="pill soon">Applied</span>':iiPill(e)`,`<span class="pill soon">Applied</span>':!iiShut(e)&&draftGet(e)?'<span class="pill">Continue</span>':iiPill(e)`],
  [`<span class="pill soon">The table’s being set</span>'`,`<span class="pill soon">'+(tellOn(e.id)?'You’re on the list':'The table’s being set')+'</span>'`],
  ['style="padding-top:84px">${camBanner()}','style="padding-top:84px">${camBanner()}${tellBanner()}'],
- ['<p class="soonmsg">Coming soon!<br>Check back later</p>','<p class="soonmsg">Coming soon!</p>'],
+ ['<p class="soonmsg">Coming soon!<br>Check back later</p>','<p class="soonmsg">Coming soon!${TELL_ON?"":"<br>Check back later"}</p>'],
  ['<div class="dock"><button class="btn" disabled>The table’s being set</button></div>','<div class="dock">${tellDock(e)}</div>'],
  ["there's always next time.</div>`:iiDock(e)||","there's always next time.</div>`:draftDock(e)||iiDock(e)||"],
  ["function startApply(){const e=EV();S.step=0;S.ans={};","function startApply(){const e=EV();if(draftGet(e))return draftOpen();S.step=0;S.ans={};"],

@@ -1,6 +1,7 @@
 /* PREVIEW ONLY, never on the live site: a made-up guest, made-up events and a made-up album. Nothing is saved anywhere. */
 if(!IPREV)location.replace(location.pathname+'?inner=camera'+location.hash);
 (function(){
+ TELL_ON=true;
  const real=db,T=ms=>new Date(Date.now()+ms),PIC=(id,w,h)=>`https://picsum.photos/id/${id}/${w}/${h}`;
  const EVD=[{...STARTER,id:'demo-open',tag:'Preview event',title:'Supper & Strings',head:'Supper & Strings',sub:'Long tables, low lights, one guitar.',poster:PIC(1082,750,1000),acc:'#7a4a1a',date:'Saturday, 6 February 2027',short:'Sat 6 Feb 2027',order:-5},
   {...STARTER,id:'demo-soon',tag:'Preview event',title:'Lanterns',head:'Lanterns',poster:PIC(431,750,1000),acc:'#1f4d5a',date:'',short:'',soon:true,order:-6}];

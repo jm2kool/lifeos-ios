@@ -79,12 +79,14 @@ function againBack(){S.ans[S.step]=S.was;S.edit=0;S.rev=true;go('apply');draftSa
 function againDone(){const e=EV(),need=S.edit===2?againNeeds(e):[];if(need.length){S.step=need[0];S.was=S.ans[need[0]];render();draftSave();return}S.edit=0;S.rev=true;go('apply');draftSave()}
 
 /* ---------- 11. tell me when it opens: waitlist/{event}_{guest}. The team messages them from Admin ---------- */
-function tellListen(){if(db&&!IPREV)live('tell',db.collection('waitlist').where('uid','==',S.user.uid),s=>{S.tell=Object.fromEntries(docs(s).map(d=>[d.eventId,d]));refresh()})}
-function tellAdmin(){live('waits',db.collection('waitlist'),s=>{S.waits=docs(s);refresh();if($('.tls')&&S.tellId)tellSheet(S.tellId)})}
+/* off until the waitlist rules are in the database: until then coming-soon pages stay as they were */
+let TELL_ON=false;
+function tellListen(){if(TELL_ON&&db&&!IPREV)live('tell',db.collection('waitlist').where('uid','==',S.user.uid),s=>{S.tell=Object.fromEntries(docs(s).map(d=>[d.eventId,d]));refresh()})}
+function tellAdmin(){if(TELL_ON)live('waits',db.collection('waitlist'),s=>{S.waits=docs(s);refresh();if($('.tls')&&S.tellId)tellSheet(S.tellId)})}
 function plusClear(){stop('tell');stop('waits');S.tell={};S.waits=[];S.tellId=null}
 const tellOn=id=>!!(S.tell||{})[id];
-function tellDock(e){return tellOn(e.id)?`<button class="btn tlon" disabled>You’re on the list</button><div class="nexttime dkl">We’ll message you on WhatsApp when it opens. <button onclick="tellOff('${esc(e.id)}')">Take me off</button></div>`:`<button class="btn" id="tlb" onclick="tellMe('${esc(e.id)}')">Tell me when it opens</button>`}
-function tellMe(id){const e=evById(id);if(!e||!e.soon||tellOn(id))return;if(!S.user)return login({v:'tell',id});if(!S.profile||!S.profile.phone){S.after={v:'tell',id};return phoneSheet()}
+function tellDock(e){return !TELL_ON?'<button class="btn" disabled>The table’s being set</button>':tellOn(e.id)?`<button class="btn tlon" disabled>You’re on the list</button><div class="nexttime dkl">We’ll message you on WhatsApp when it opens. <button onclick="tellOff('${esc(e.id)}')">Take me off</button></div>`:`<button class="btn" id="tlb" onclick="tellMe('${esc(e.id)}')">Tell me when it opens</button>`}
+function tellMe(id){const e=evById(id);if(!TELL_ON||!e||!e.soon||tellOn(id))return;if(!S.user)return login({v:'tell',id});if(!S.profile||!S.profile.phone){S.after={v:'tell',id};return phoneSheet()}
  const d={eventId:id,uid:S.user.uid,name:(S.user.name||S.user.email||'').slice(0,200),phone:S.profile.phone.slice(0,40),email:S.user.email,at:TS()},ok=()=>{S.tell={...S.tell,[id]:d};render(true);const n=$('.dock');if(n&&n.animate&&!plusCalm())n.animate([{transform:'scale(.97)'},{transform:'scale(1)'}],{duration:380,easing:'cubic-bezier(.2,1.6,.4,1)'})};
  if(IPREV)return ok();const b=$('#tlb');if(b){b.disabled=true;b.textContent='Adding you…'}
  db.collection('waitlist').doc(id+'_'+S.user.uid).set(d).then(ok).catch(err=>{console.error('tell',err);render(true);toast('Couldn’t add you. Check your connection and try again.')})}

@@ -1,4 +1,4 @@
-# Inner Circle: six features (preview, not live yet)
+# Inner Circle: six features
 
 `patch.js` adds these to the live site files (the site itself is not kept in this repo; see `base.sha256` for the exact versions it applies to):
 
@@ -20,3 +20,6 @@ Read the live rules first and add to those. Two new paths are needed:
   `eventId, uid, name, phone, email, at`); admins read, update (`told`) and delete.
 - `albums/{token}/hearts/{uid}`: read by whoever may read that album's photos; a signed-in guest who may read them writes only their own
   document (field `ph`, a list with a size limit); admins delete.
+
+"Tell me when it opens" is behind `TELL_ON` in `src/plus.js`, off until the `waitlist` rules are in. Hearts hide themselves until theirs are.
+`test-live.js` checks the version without `demo.js`, camera included. `new.sha256` lists the published files.
