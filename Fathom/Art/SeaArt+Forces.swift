@@ -21,7 +21,7 @@ extension SeaArt {
             let right = i % 2 == 0, f = Double(i), k = any(i, 1)
             atom(b.at(Pt((right ? W - 56 - 30 * k : 54 + 30 * k) + 9 * sin(s.t * 0.22 + f), 6 * sin(s.t * 0.37 + f)), scale: 0.8 + 0.4 * any(i, 2), angle: f), s, i)
         }
-        s.pass(every: 640, far: 0.34, from: 560, up: 30, down: 130) { b, i in pendulum(b.at(Pt(i % 2 == 0 ? 60 : W - 60, 0)), s) }
+        s.pass(every: 640, far: 0.34, from: 560, up: 110, down: 130) { b, i in pendulum(b.at(Pt(i % 2 == 0 ? 60 : W - 60, 0)), s) }
     }
 
     /// Half of a tilted ring: the far half goes behind the planet, the near half in front.
@@ -55,7 +55,7 @@ extension SeaArt {
         }
         b.fill(CabinRooms.all(tubes), s.ghost(0.4, -100, 260))
         b.fill(CabinRooms.all(walls), s.ghost(0.25, -100, 310))
-        b.fill(CabinRooms.all(slots), RGBA("#FFD9A0", 0.24 * s.glow), glow: true)
+        b.fill(CabinRooms.all(slots), RGBA("#FFD9A0", 0.13 * s.glow), glow: true)
     }
 
     // MARK: Drifting
@@ -82,6 +82,7 @@ extension SeaArt {
         func bob(_ x: Double) -> Pt { Pt(-sin(x) * 96, cos(x) * 96) }
         b.stroke(.arc(.zero, 114, .pi / 2 - 0.46, .pi / 2 + 0.46), s.wet(brass).alpha(0.7), 1.6)
         b.stroke(CabinRooms.lines((-4...4).map { (n: Int) -> (Pt, Pt) in let u = Pt.polar(.pi / 2 + Double(n) * 0.115, 1); return (u * 114, u * (n % 2 == 0 ? 106 : 110)) }), s.wet(brass), 1.4)
+        b.stroke(CabinRooms.lines([(Pt(0, -105), Pt(0, -4))]), .linear([Stop(steel.alpha(0), 0), Stop(s.wet(steel), 1)], from: Pt(0, -105), to: Pt(0, -4)), 1.4)
         // Where it was a moment ago
         for k in 1...2 { b.fill(.circle(bob(0.42 * sin(s.t * 1.15 - Double(k) * 0.24)), 11), s.lit(s.ink.lighter(0.3)).alpha(0.22 / Double(k))) }
         b.stroke(CabinRooms.lines([(.zero, bob(a))]), s.wet(steel), 1.8)
@@ -147,7 +148,7 @@ extension SeaArt {
         let hues = ["#FF4B4B", "#FF9A3C", "#FFE24F", "#58E37A", "#45C8FF", "#5B78FF", "#B45CFF"], breath = 0.02 * sin(s.t * 0.5)
         for (n, h) in hues.enumerated() {
             let a = 0.62 + Double(n) * 0.105 + breath, z = a + 0.112, c = RGBA(h), p = out + Pt(-Double(n) * 1.2, Double(n) * 2.2)
-            b.fill(.polygon([hit, p, p + .polar(a, 250), p + .polar(z, 250), p + Pt(-1.2, 2.2)]), .linear([Stop(c.alpha(0.3 * s.glow), 0), Stop(c.alpha(0.85 * s.glow), 0.18), Stop(c.alpha(0.32 * s.glow), 0.55), Stop(c.alpha(0), 1)], from: hit, to: p + .polar(a, 235)), glow: true)
+            b.fill(.polygon([hit, p, p + .polar(a, 250), p + .polar(z, 250), p + Pt(-1.2, 2.2)]), .linear([Stop(c.alpha(0.3 * s.glow), 0), Stop(c.alpha(0.75 * s.glow), 0.18), Stop(c.alpha(0.24 * s.glow), 0.55), Stop(c.alpha(0), 1)], from: hit, to: p + .polar(a, 235)), glow: true)
         }
         let face: [Pt] = [Pt(68, -132), Pt(112, -8), Pt(18, -8)], back = Pt(-13, -9)
         b.fill(.polygon([face[0], face[0] + back, face[2] + back, face[2]]), .linear([Stop(s.lit(spark).alpha(0.5), 0), Stop(s.lit(s.ink).alpha(0.25), 1)], from: face[0], to: face[2]))

@@ -49,19 +49,19 @@ extension SeaArt {
     static func numbers(_ b: Brush, _ p: Place) {
         let s = SeaStage(b, p), W = s.width
         s.pass(every: 460, far: 0.85, from: 360, up: 330, down: 190) { triangles($0, s, $1) }
-        s.pass(every: 620, far: 0.55, from: 60, up: 70, down: 80) { b, i in
-            let right = i % 2 != 0
+        s.pass(every: 620, far: 0.55, from: 40, up: 70, down: 80) { b, i in
+            let right = i % 2 == 0
             golden(b.at(Pt(right ? W - 62 : 58, 0), angle: (right ? 0.12 : -0.1) + 0.04 * sin(s.t * 0.2), flip: right), s)
         }
         for right in [false, true] {
             s.edge(right: right, every: 640, far: 0.16, from: right ? 540 : 340, up: 330, down: 220) { b, i in
                 switch (right, i % 2 == 0) {
-                case (false, true): cliff(b, s, 3, 46); tree(b.at(Pt(30, -44)), s)
+                case (false, true): tree(b.at(Pt(34, 0), scale: 0.72), s); cliff(b, s, 3, 46)
                 case (false, false): crystals(b, s)
                 case (true, true): shell(b, s)
                 case (true, false):
                     cliff(b, s, 8, 30)
-                    Letterform.solid(b, s, "π", at: Pt(46, -28), size: 300, color: s.ink, side: -1, mirror: true, angle: 0.05, deep: 9)
+                    Letterform.solid(b, s, "π", at: Pt(46, 14), size: 300, color: s.ink, side: -1, mirror: true, angle: 0.05, deep: 9)
                 }
             }
         }
@@ -70,7 +70,7 @@ extension SeaArt {
             let kind = [Solid.twenty, .cube, .twelve, .eight][((i % 4) + 4) % 4]
             wire(b.at(Pt((right ? W - 48 - 38 * k : 46 + 38 * k) + 8 * sin(s.t * 0.23 + f), 7 * sin(s.t * 0.4 + f))), s, kind, 25 + 12 * any(i, 2), s.t * 0.42 + f, [ice, ivory, s.ink.lighter(0.4)][((i % 3) + 3) % 3])
         }
-        s.pass(every: 640, far: 0.33, from: 790, up: 40, down: 40) { b, i in forever(b.at(Pt(i % 2 == 0 ? W - 66 : 68, 0), angle: 0.12 * sin(s.t * 0.3)), s) }
+        s.pass(every: 640, far: 0.33, from: 285, up: 40, down: 40) { b, i in forever(b.at(Pt(W - 66, 0), angle: 0.12 * sin(s.t * 0.3 + Double(i))), s) }
     }
 
     // MARK: Far off
@@ -153,8 +153,8 @@ extension SeaArt {
                 tops.append(.polygon(v))
                 if any(k, 5) < 0.4 { lamps.append(.polygon(v.map { Pt(x, y) + ($0 - Pt(x, y)) * 0.62 })) }
             }
-            b.fill(CabinRooms.all(body), .linear([Stop(s.wet(c), 0), Stop(s.wet(c.darker(0.5)), 0.4), Stop(s.dark, 0.8), Stop(s.dark.alpha(0.5), 1)], from: Pt(0, -30), to: Pt(0, 190)))
-            b.fill(CabinRooms.all(left), .linear([Stop(RGBA.black.alpha(0.5), 0), Stop(RGBA.black.alpha(0.1), 1)], from: Pt(0, -20), to: Pt(0, 170)))
+            b.fill(CabinRooms.all(body), .linear([Stop(s.wet(c), 0), Stop(s.wet(c.darker(0.5)), 0.4), Stop(s.dark, 0.7), Stop(s.dark.alpha(0), 1)], from: Pt(0, -30), to: Pt(0, 190)))
+            b.fill(CabinRooms.all(left), .linear([Stop(RGBA.black.alpha(0.5), 0), Stop(RGBA.black.alpha(0), 1)], from: Pt(0, -20), to: Pt(0, 150)))
             b.fill(CabinRooms.all(right), .linear([Stop(s.wet(s.ink.lighter(0.2)).alpha(0.75), 0), Stop(s.ink.alpha(0), 1)], from: Pt(0, -30), to: Pt(0, 130)))
             b.fill(CabinRooms.all(tops), s.wet(c.lighter(0.38)))
             b.stroke(CabinRooms.all(tops), s.wet(s.ink.lighter(0.6)), 1.3)
