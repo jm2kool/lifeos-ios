@@ -1,4 +1,4 @@
-# Inner Circle: six features
+# Inner Circle: eight features, live since 26 December 2026
 
 `patch.js` adds these to the live site files (the site itself is not kept in this repo; see `base.sha256` for the exact versions it applies to):
 
@@ -24,13 +24,13 @@ Read the live rules first and add to those. Two new paths are needed:
 "Tell me when it opens" and ratings are switched on (`TELL_ON`, `RATE_ON`), so put the rules in before publishing. `rules/plus.rules` lists only the lines added to the live rules.
 `test-live.js` checks the version without `demo.js`, camera included. `new.sha256` lists the published files.
 
-## Ratings (preview, not live yet)
+## Ratings
 
 `patch-ratings.js` goes on top of the published files in `new.sha256`; the result is `ratings.sha256`. Guests marked Attended are asked once,
 after their stamp and once the event's camera is closed. `ratings/{random}` holds only `eventId`, `stars` and `text`: never add a name, account
 or time, or anything written at the same moment that names the guest. Needs `rules/plus.rules` in the database first.
 
-## Add to calendar (preview, not live yet)
+## Add to calendar
 
 For selected guests: a banner on Events until it's opened, a button in My seats and on the event page. `api/cal.js` is a Vercel function that makes
-the entry from the published event (`node cal-test.js`); web.app calls the Vercel address. It goes live with the same patch as ratings.
+the entry from the published event (`node cal-test.js`); web.app calls the Vercel address.
