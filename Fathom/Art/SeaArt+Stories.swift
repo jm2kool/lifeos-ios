@@ -244,7 +244,7 @@ extension SeaArt {
         b.stroke(.smooth([Pt(84, -78), Pt(90, -66), Pt(89, -50)]), RGBA.white.alpha(0.55), 3)
         // The ink that got away.
         for n in 0..<2 {
-            let f = Double(n), pts = (0...7).map { (m: Int) -> Pt in let g = Double(m) / 7; return Pt(66 + 26 * f + g * 22 + 15 * g * sin(s.t * 0.5 - g * 5 + f * 2), -106 - g * (120 + 40 * f)) }
+            let f = Double(n), pts = (0...7).map { (m: Int) -> Pt in let g = Double(m) / 7; let sway: Double = 15 * g * sin(s.t * 0.5 - g * 5 + f * 2), x: Double = 66 + 26 * f + g * 22, y: Double = -106 - g * (120 + 40 * f); return Pt(x + sway, y) }
             b.fill(.ribbon(pts) { 3 + 13 * $0 * (1 - $0 * 0.4) }, .linear([Stop(s.ink.lighter(0.2).alpha(0.6), 0), Stop(s.ink.alpha(0), 1)], from: pts[0], to: pts[7]), glow: true)
         }
     }

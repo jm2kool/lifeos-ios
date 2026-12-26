@@ -125,10 +125,22 @@ extension SeaArt {
                        .linear([Stop(c.lighter(0.75), 0), Stop(s.solid(c, 0).darker(0.35), 1)], from: top, to: Pt(x, 0)))
                 b.light(top + Pt(0, 8), w * 1.5, s.shine(c, 0.5))
                 b.fill(.smooth([top + Pt(-w * 0.92, 1), top + Pt(-w * 0.4, 10), top + Pt(w * 0.4, 10), top + Pt(w * 0.92, 1), top + Pt(0, -6)], closed: true), c.lighter(0.72))
-                b.stroke(Shoal.lines((-4...4).map { (top + Pt(Double($0) * w * 0.06, 1), top + Pt(Double($0) * w * 0.19, 9.4 - abs(Double($0)) * 1.1)) }), c.darker(0.3).alpha(0.7), 1.2)
-                b.fill(.smooth([top + Pt(-w, 2), top + Pt(-w * 0.86, -w * 0.38), top + Pt(-w * 0.4, -w * 0.74), top + Pt(w * 0.1, -w * 0.8), top + Pt(w * 0.68, -w * 0.52), top + Pt(w, 2), top + Pt(w * 0.4, -3), top + Pt(-w * 0.4, -3)], closed: true),
+                b.stroke(Shoal.lines((-4...4).map { (n: Int) -> (Pt, Pt) in
+                    let d = Double(n) * w, low: Double = 9.4 - Double(abs(n)) * 1.1
+                    return (top + Pt(d * 0.06, 1), top + Pt(d * 0.19, low))
+                }), c.darker(0.3).alpha(0.7), 1.2)
+                let crown: [Pt] = [Pt(-0.86, -0.38), Pt(-0.4, -0.74), Pt(0.1, -0.8), Pt(0.68, -0.52)]
+                var cap: [Pt] = [top + Pt(-w, 2)]
+                cap += crown.map { (p: Pt) -> Pt in top + p * w }
+                cap += [top + Pt(w, 2), top + Pt(w * 0.4, -3), top + Pt(-w * 0.4, -3)]
+                b.fill(.smooth(cap, closed: true),
                        .radial([Stop(c.lighter(0.55), 0), Stop(c, 0.45), Stop(c.darker(0.62), 1)], center: top + Pt(w * 0.3, -w * 0.55), radius: w * 1.5))
-                b.fill(Shoal.all([Pt(-0.5, -0.32), Pt(-0.12, -0.58), Pt(0.32, -0.42), Pt(0.05, -0.22), Pt(0.66, -0.2)].enumerated().map { .ellipse(top + $0.element * w, w * (0.11 - Double($0.offset) * 0.012), w * 0.07) }), RGBA(1, 1, 1, 0.75))
+                let spots: [Pt] = [Pt(-0.5, -0.32), Pt(-0.12, -0.58), Pt(0.32, -0.42), Pt(0.05, -0.22), Pt(0.66, -0.2)]
+                let dabs: [Outline] = spots.enumerated().map { (n: Int, p: Pt) -> Outline in
+                    let wide: Double = w * (0.11 - Double(n) * 0.012)
+                    return Outline.ellipse(top + p * w, wide, w * 0.07)
+                }
+                b.fill(Shoal.all(dabs), RGBA(1, 1, 1, 0.75))
             }
             b.fill(s.bubbles(12, x: 46, wide: 110, from: -96, to: 60, speed: 0.06, size: 1.9, salt: 71), s.ink.lighter(0.6), glow: true)
         }

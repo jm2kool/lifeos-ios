@@ -215,7 +215,10 @@ extension SeaArt {
                 q.light(.zero, 40, s.shine(brass, 0.3))
                 q.fill(.circle(.zero, 21), .linear([Stop(brass.darker(0.5), 0), Stop(brass.lighter(0.5), 1)], from: Pt(-15, 14), to: Pt(15, -15)))
                 q.fill(.circle(.zero, 16.5), paper)
-                q.stroke(Shoal.lines((0..<8).map { (.polar(Double($0) * .pi / 4, 15), .polar(Double($0) * .pi / 4, $0 % 2 == 0 ? 10.5 : 12.5)) }), RGBA("#5B4327"), 1.4)
+                q.stroke(Shoal.lines((0..<8).map { (n: Int) -> (Pt, Pt) in
+                    let a: Double = Double(n) * .pi / 4
+                    return (Pt.polar(a, 15), Pt.polar(a, n % 2 == 0 ? 10.5 : 12.5))
+                }), RGBA("#5B4327"), 1.4)
                 let n = q.at(.zero, angle: 0.6 + s.wave(1.1, 1) * 0.35)
                 n.fill(.polygon([Pt(0, -13), Pt(3.4, 0), Pt(-3.4, 0)]), RGBA("#D83A3A")); n.fill(.polygon([Pt(0, 13), Pt(3.4, 0), Pt(-3.4, 0)]), RGBA("#33566E"))
             default:

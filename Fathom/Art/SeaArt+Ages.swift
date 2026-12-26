@@ -175,7 +175,10 @@ extension SeaArt {
             b.stroke(Shoal.all([-22.0, -14, -5, 5, 14, 22].map { .smooth([Pt(x + $0 * 0.6, -112), Pt(x + $0 * 0.95, -98), Pt(x + $0 * 1.12, -83)]) }), c.darker(0.6).alpha(0.75), 1.6)
             b.fill(.box(4, -136, 72, 22, 2), round(c.lighter(0.06), 4, 72))
             b.stroke(Shoal.all([.circle(Pt(x + 6, -125), 8.5)]), c.darker(0.7), 2)
-            b.stroke(Shoal.lines((0..<12).map { (Pt(x + 6, -125), Pt(x + 6, -125) + .polar(Double($0) * .pi / 6 + s.t * 0.1, 8)) }), c.darker(0.7), 1)
+            b.stroke(Shoal.lines((0..<12).map { (n: Int) -> (Pt, Pt) in
+                let hub = Pt(x + 6, -125), a: Double = Double(n) * .pi / 6 + s.t * 0.1
+                return (hub, hub + Pt.polar(a, 8))
+            }), c.darker(0.7), 1)
             for flip in [true, false] {
                 let q = b.at(Pt(x, -136), flip: flip)
                 q.fill(.smooth([Pt(-4, 0), Pt(-6, -44), Pt(10, -62), Pt(30, -46), Pt(33, -20), Pt(31, -7), Pt(41, -4), Pt(41, 0)], closed: true), .linear([Stop(c.darker(0.5), 0), Stop(c.lighter(0.25), 1)], from: Pt(-4, 0), to: Pt(38, 0)))

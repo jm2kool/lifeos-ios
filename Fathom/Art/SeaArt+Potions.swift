@@ -133,7 +133,10 @@ extension SeaArt {
             glass(b, shape, liquid, c, middle: Pt(x, -42), r: 58, shines: [[Pt(x + 27, -88), Pt(x + 46, -44), Pt(x + 52, -24)], [Pt(x + 8, -182), Pt(x + 8, -140)]])
             b.fill(s.bubbles(9, x: x, wide: 62, from: -10, to: -74, speed: 0.22, size: 4, salt: 1), RGBA(1, 1, 1, 0.6), glow: true)
             b.fill(s.bubbles(7, x: x, wide: 14, from: -78, to: -232, speed: 0.13, size: 3.6, salt: 4), c.lighter(0.4).alpha(0.75), glow: true)
-            b.stroke(Shoal.lines((0..<5).map { (Pt(x - 40 + Double($0) * 5.4, -30 - Double($0) * 13), Pt(x - 28 + Double($0) * 4.6, -30 - Double($0) * 13)) }), RGBA(1, 1, 1, 0.55), 1.4)
+            b.stroke(Shoal.lines((0..<5).map { (n: Int) -> (Pt, Pt) in
+                let k = Double(n), y: Double = -30 - k * 13
+                return (Pt(x - 40 + k * 5.4, y), Pt(x - 28 + k * 4.6, y))
+            }), RGBA(1, 1, 1, 0.55), 1.4)
             b.stroke(Outline([.move(Pt(x - 18, -196)), .line(Pt(x + 18, -196))]), RGBA(1, 1, 1, 0.75), 3.4)
             gems(b.at(Pt(112, 2), scale: 0.55), brew(i + 1))
         }
@@ -183,7 +186,10 @@ extension SeaArt {
         func still(_ b: Brush, _ i: Int) {
             let c = brew(i), o = Pt(38, -46), r = 43.0
             s.ledge(b, 110, rock)
-            let shape = Outline.smooth([Pt(24, -206), Pt(26, -92)] + (0...10).map { o + .polar(-1.95 - Double($0) * 0.482, r) } + [Pt(50, -92), Pt(52, -206)])
+            var side: [Pt] = [Pt(24, -206), Pt(26, -92)]
+            side += (0...10).map { (n: Int) -> Pt in o + Pt.polar(-1.95 - Double(n) * 0.482, r) }
+            side += [Pt(50, -92), Pt(52, -206)]
+            let shape = Outline.smooth(side)
             let pool = Outline.smooth((0...8).map { o + .polar(0.05 + Double($0) * 3.04 / 8, r - 4) }, closed: true)
             glass(b, shape, pool, c, middle: o + Pt(0, 6), r: 45, shines: [[o + Pt(24, -26), o + Pt(34, -8), o + Pt(35, 8)]])
             b.fill(.box(20, -210, 36, 104, 9), RGBA(1, 1, 1, 0.09))
@@ -266,7 +272,7 @@ extension SeaArt {
             if k == 0 || k == 2 {
                 // benzene, and two of them joined
                 let rings = k == 0 ? [Pt.zero] : [Pt(-14.7, 0), Pt(14.7, 0)], r = k == 0 ? 20.0 : 17.0
-                func hex(_ o: Pt, _ r: Double) -> [Pt] { (0..<6).map { o + .polar(Double($0) * .pi / 3 + .pi / 6, r) } }
+                func hex(_ o: Pt, _ r: Double) -> [Pt] { (0..<6).map { (n: Int) -> Pt in o + Pt.polar(Double(n) * .pi / 3 + .pi / 6, r) } }
                 q.stroke(Shoal.all(rings.map { .polygon(hex($0, r)) }), c.lighter(0.3), 3)
                 q.stroke(Shoal.all(rings.map { .circle($0, r * 0.52) }), c.lighter(0.5).alpha(0.55), 1.5)
                 let atoms = rings.flatMap { hex($0, r) }
@@ -296,7 +302,7 @@ extension SeaArt {
                     glass.append(.box(x - w * 0.7, -h, w * 1.4, h, w * 0.7)); juice.append(.box(x - w * 0.7 + 3, -h * 0.55, w * 1.4 - 6, h * 0.55 - 3, w * 0.7 - 3))
                 default:
                     glass.append(.circle(Pt(x, -w * 1.5), w * 1.5)); glass.append(Shoal.lines([(Pt(x - 5, -w * 2.9), Pt(x - 5, -h)), (Pt(x + 5, -w * 2.9), Pt(x + 5, -h))]))
-                    juice.append(.smooth((0...8).map { Pt(x, -w * 1.5) + .polar(Double($0) * .pi / 8, w * 1.5 - 3) }, closed: true))
+                    juice.append(.smooth((0...8).map { (n: Int) -> Pt in Pt(x, -w * 1.5) + Pt.polar(Double(n) * .pi / 8, w * 1.5 - 3) }, closed: true))
                 }
             }
             b.stroke(Shoal.all(glass), s.ink.lighter(0.5).alpha(0.24), 1.3)
