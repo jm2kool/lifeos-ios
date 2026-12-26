@@ -24,6 +24,11 @@ extension Store {
         guard let c = i.chapter, let b = block(i.block.id), b.status == .planned else { return nil }
         return Todo.finish(c, in: b, live: isLive, at: now)
     }
+
+    func reopen(_ i: Todo.Item, at now: Date) -> (open: Block, rest: Block)? {
+        guard let b = block(i.block.id), b.status == .done else { return nil }
+        return Todo.reopen(i, in: b, live: isLive, at: now)
+    }
 }
 
 extension Ship {
@@ -54,9 +59,29 @@ extension Ship {
         }
     }
 
+    /// Not done after all: that chapter, and no other.
+    func untick(_ i: Todo.Item) {
+        guard let (open, rest) = store.reopen(i, at: Date()) else { return reopen(i.block) }
+        Feel.tick()
+        withAnimation(.snappy) {
+            store.put(rest)
+            store.put(open)
+        }
+    }
+
     private func said(_ name: String, _ free: Date) -> String { "\(name), done. The rest is a break, until \(Words.time(free))." }
 
+    /// The simulator checks have nobody signed in.
+    private var playing: Bool {
+        #if DEBUG
+        return Demo.on
+        #else
+        return false
+        #endif
+    }
+
     func replan(_ items: [Todo.Item]) {
+        guard account.signedIn || playing else { return store.toast = .init(text: "Sign in from Settings first, or this can't reach Claude.") }
         guard let id = store.askToReplan(items) else { return }
         Feel.ping()
         wake(for: id)

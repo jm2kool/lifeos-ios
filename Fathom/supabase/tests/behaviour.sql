@@ -149,7 +149,8 @@ select pg_temp.fails('a signed-in app cannot name chapters in SQL', $q$do $x$ be
 reset role;
 
 -- what wasn't done
-insert into fathom.blocks (id, subject_id, start_at, end_at) values ('30000000-0000-0000-0000-000000000031', '10000000-0000-0000-0000-000000000001', now() - interval '2 days', now() - interval '2 days' + interval '1 second');
+-- (from the calendar, so it's let in whatever the time is now)
+insert into fathom.blocks (id, external_id, subject_id, start_at, end_at) values ('30000000-0000-0000-0000-000000000031', 'b31', '10000000-0000-0000-0000-000000000001', now() - interval '2 days', now() - interval '2 days' + interval '1 second');
 select pg_temp.sync(:A, 0, '[{"table":"blocks","id":"30000000-0000-0000-0000-000000000031","fields":{"chapter_ids":["20000000-0000-0000-0000-000000000021","20000000-0000-0000-0000-000000000022","20000000-0000-0000-0000-000000000023"]}}]') \g /dev/null
 select pg_temp.ok('it is pulled out chapter by chapter', count(*) = 3) from fathom.leftovers where block_id = '30000000-0000-0000-0000-000000000031';
 select pg_temp.fails('and never planned in the past', $$select fathom.replan('30000000-0000-0000-0000-000000000031', '20000000-0000-0000-0000-000000000022', now() - interval '1 hour')$$, 'has gone');

@@ -31,6 +31,16 @@ final class TodoTests: XCTestCase {
         XCTAssertNil(Todo.finish(a, in: block([a], 10), at: at(10)), "the only one is just the block")
     }
 
+    func testUntickingOneLeavesTheOthersDone() throws {
+        var old = block([a, b, c], 10, status: .done)
+        old.doneAt = at(11)
+        let (open, rest) = try XCTUnwrap(Todo.reopen(Todo.items([old])[1], in: old, at: at(12)))
+        XCTAssertEqual(open.chapters, [b]); XCTAssertEqual(open.status, .planned); XCTAssertNil(open.doneAt); XCTAssertEqual(open.span, Span(start: at(10, 15), end: at(10, 30)))
+        XCTAssertEqual(rest.id, old.id); XCTAssertEqual(rest.chapters, [a, c]); XCTAssertEqual(rest.status, .done); XCTAssertEqual(rest.doneAt, at(11))
+        let one = block([a], 10, status: .done)
+        XCTAssertNil(Todo.reopen(Todo.items([one])[0], in: one, at: at(12)))
+    }
+
     func testTheRestIsABreak() {
         let s = Span(start: at(10), end: at(10, 45))
         XCTAssertEqual(Todo.free(s, at: at(10, 20)), at(10, 45))

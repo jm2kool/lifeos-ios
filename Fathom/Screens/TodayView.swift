@@ -61,7 +61,7 @@ struct TodayView: View {
         let name = store.name(i), color = store.color(i.block.subjectId), today = Calendar.current.isDate(i.block.startAt, inSameDayAs: store.now)
         let when = (today ? "" : Words.day(i.block.startAt) + " ") + Words.span(i.span)
         return HStack(alignment: .top, spacing: 8) {
-            Button { i.done ? ship.reopen(i.block) : ship.tick(i) } label: {
+            Button { i.done ? ship.untick(i) : ship.tick(i) } label: {
                 Image(systemName: i.done ? "checkmark.circle.fill" : "circle").font(.system(size: 24)).foregroundStyle(i.done ? color : .haze)
                     .frame(width: 40, height: 44).contentShape(Rectangle())
             }

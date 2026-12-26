@@ -54,6 +54,19 @@ enum Todo {
         return (done, rest)
     }
 
+    /// Not done after all, for one chapter of a finished block with several. It gets a planned block of its own, and the rest stay
+    /// finished. Nothing if it's the only one.
+    static func reopen(_ item: Item, in b: Block, live: (UUID) -> Bool = { _ in true }, at now: Date) -> (open: Block, rest: Block)? {
+        let ids = b.chapters.filter(live)
+        guard let c = item.chapter, ids.count > 1, ids.contains(c) else { return nil }
+        var open = Block(subjectId: b.subjectId, testId: b.testId, startAt: item.span.start, endAt: item.span.end, createdAt: now)
+        open.chapters = [c]
+        var rest = b
+        rest.chapters = ids.filter { $0 != c }
+        rest.title = ""
+        return (open, rest)
+    }
+
     /// Finished early: until when the time is yours.
     static func free(_ span: Span, at now: Date) -> Date? {
         span.contains(now) && span.end.timeIntervalSince(now) >= shortest ? span.end : nil
