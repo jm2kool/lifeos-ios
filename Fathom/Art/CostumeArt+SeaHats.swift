@@ -154,8 +154,10 @@ extension CostumeArt {
 
     /// The loose end of the cloth, down over one shoulder.
     private static func pagriTail(_ b: Brush, _ turn: Double, _ t: Double) {
-        let p = on(tailAt, -0.34, 0.56, turn).p, w = 0.03 * sin(t * 1.3), v = 0.03 * sin(t * 1.3 - 0.9), end = Pt(p.x * 1.12 + v * 1.6, 0.86)
-        let path: [Pt] = [p, Pt(p.x * 1.08, 0.02), Pt(p.x * 1.12 + w, 0.44), end]
+        let p = on(tailAt, -0.34, 0.56, turn).p, w = 0.03 * sin(t * 1.3), v = 0.03 * sin(t * 1.3 - 0.9), s = abs(sin(tailAt + turn))
+        // Straight behind you, there's none of it to be seen.
+        let shown = cos(tailAt + turn) > 0 ? 1 : max(0, min(1, (s - 0.4) / 0.22)), long = 0.2 + 1.0 * shown, end = Pt(p.x * 1.12 + v * 1.6, p.y + long)
+        let path: [Pt] = [p, Pt(p.x * 1.08, p.y + long * 0.3), Pt(p.x * 1.12 + w, p.y + long * 0.65), end]
         func wide(_ q: Double) -> Double { 0.17 + 0.15 * q }
         b.fill(.ribbon(path, width: wide), .linear([Stop(marigold.darker(0.42), 0), Stop(marigold, 0.45), Stop(marigold.lighter(0.18), 1)], from: p, to: end))
         b.stroke(CabinRooms.all([-0.045, 0.05].map { x in .smooth([p + Pt(x * 0.5, 0), path[1] + Pt(x, 0), path[2] + Pt(x * 1.2, 0), end + Pt(x * 1.4, -0.12)]) }), marigold.darker(0.38).alpha(0.7), 0.02)
@@ -170,17 +172,17 @@ extension CostumeArt {
         b.fill(.smooth(dome, closed: true), felt(c, Pt(-0.25, -0.95), 1.15))
         // Each turn of the cloth goes round at a slant, one way and then the other, so they cross over your forehead.
         let turns: [(y: Double, r: Double, slant: Double, h: Double)] = [
-            (-0.99, 0.4, 0.05, 0.075), (-0.9, 0.57, -0.07, 0.085), (-0.79, 0.68, 0.09, 0.09), (-0.67, 0.735, -0.1, 0.095), (-0.55, 0.75, 0.11, 0.095), (-0.44, 0.725, -0.11, 0.095), (-0.35, 0.67, 0.1, 0.085),
+            (-1.03, 0.36, 0.03, 0.07), (-0.94, 0.53, -0.05, 0.085), (-0.83, 0.65, 0.07, 0.095), (-0.71, 0.72, -0.085, 0.1), (-0.58, 0.74, 0.095, 0.1), (-0.46, 0.715, -0.09, 0.1), (-0.36, 0.665, 0.07, 0.085),
         ]
         for (i, w) in turns.enumerated() {
             func edge(_ off: Double) -> [Pt] {
                 (0...10).map { j -> Pt in
-                    let s = (Double(j) / 5 - 1) * .pi / 2, a = s - turn, thin = 0.55 + 0.45 * cos(s)
+                    let s = (Double(j) / 5 - 1) * .pi / 2, a = s - turn, thin = 0.3 + 0.7 * cos(s).squareRoot()
                     return Pt(w.r * sin(s), w.y + w.slant * sin(a) + 0.045 * cos(s) + off * thin)
                 }
             }
             let top = edge(-w.h), low = edge(w.h)
-            b.fill(.smooth(top + low.reversed(), closed: true), .linear([Stop(c.lighter(0.42), 0), Stop(c.lighter(0.06), 0.42), Stop(c.darker(0.3), 1)], from: Pt(-0.12, w.y - w.h), to: Pt(0.16, w.y + w.h * 1.5)))
+            b.fill(.smooth(top + low.reversed(), closed: true), .linear([Stop(c.lighter(0.42), 0), Stop(c.lighter(0.06), 0.42), Stop(c.darker(0.3), 1)], from: Pt(0, w.y - w.h), to: Pt(0, w.y + w.h * 1.6)))
             b.stroke(.smooth(low), i == turns.count - 1 ? RGBA("#8A3F0C") : RGBA("#A9560C", 0.85), 0.02)
         }
         // Shade down the far side, all in one.
@@ -289,9 +291,9 @@ extension CostumeArt {
         // Something went off. It's fine.
         for i in 0..<3 {
             let q = (t / 3.6 + Double(i) / 3).truncatingRemainder(dividingBy: 1), p = Pt(0.08 + 0.09 * sin(q * 5 + Double(i)), -0.9 - 0.52 * q)
-            b.fill(.circle(p, 0.05 + 0.1 * q), .radial([Stop(RGBA("#D9B8FF", 0.7 * (1 - q)), 0), Stop(RGBA("#A874E8", 0.45 * (1 - q)), 0.7), Stop(RGBA("#A874E8", 0), 1)], center: p, radius: 0.05 + 0.1 * q))
+            b.fill(.circle(p, 0.05 + 0.1 * q), .radial([Stop(RGBA("#E6CCFF", 0.95 * (1 - q)), 0), Stop(RGBA("#B98AF0", 0.7 * (1 - q)), 0.7), Stop(RGBA("#A874E8", 0), 1)], center: p, radius: 0.05 + 0.1 * q))
         }
-        let tufts: [[Pt]] = [[Pt(-0.12, -0.62), Pt(-0.17, -0.78), Pt(-0.27, -0.86)], [Pt(0, -0.64), Pt(0.01, -0.82), Pt(-0.04, -0.95)], [Pt(0.1, -0.63), Pt(0.16, -0.79), Pt(0.27, -0.86)]]
+        let tufts: [[Pt]] = [[Pt(-0.12, -0.62), Pt(-0.16, -0.72), Pt(-0.22, -0.78)], [Pt(0, -0.64), Pt(0.01, -0.76), Pt(-0.02, -0.86)], [Pt(0.1, -0.63), Pt(0.15, -0.72), Pt(0.23, -0.77)]]
         b.stroke(CabinRooms.all(tufts.map { .smooth($0) }), hair, 0.075)
         b.fill(strip(0.61, -0.44, -0.32, 0.03), .linear([Stop(band.lighter(0.12), 0), Stop(band.lighter(0.3), 0.3), Stop(band.darker(0.4), 1)], from: Pt(-0.6, 0), to: Pt(0.6, 0)))
         // The buckle's behind.
@@ -429,14 +431,15 @@ extension CostumeArt {
             return Pt(z * sin(turn), -0.3 - r * cos(a) + 0.05 * z * cos(turn))
         }
         let puff = 0.012 * sin(t * 1.8)
-        let inner = (0...6).map { at(Double($0) / 6, 0.62) }, outer = (0...6).map { i -> Pt in at(Double(i) / 6, 0.98 + puff - 0.1 * pow(Double(i) / 6, 3)) }
+        let inner = (0...6).map { at(Double($0) / 6, 0.7) }, outer = (0...6).map { i -> Pt in at(Double(i) / 6, 0.98 + puff - 0.1 * pow(Double(i) / 6, 3)) }
         let fan = Outline.smooth(inner + outer.reversed(), closed: true)
-        b.stroke(fan, red.darker(0.35), thick + 0.05)
+        // The rail it stands in.
+        b.stroke(.smooth(inner), bronze.darker(front ? 0.3 : 0.5), 0.09 + thick)
+        b.stroke(fan, red.darker(0.35), thick + 0.04)
         b.fill(fan, red); b.stroke(fan, red, max(0.02, thick))
         var hairs: [(Pt, Pt)] = []
-        for i in 0...13 { let q = Double(i) / 13, w = (i % 2 == 0 ? 0.25 : -0.25) * thick; hairs.append((at(q, 0.66) + Pt(w * 0.6, 0), at(q, 0.95 - 0.1 * q * q * q + (i % 3 == 0 ? 0.03 : 0)) + Pt(w * 1.5, 0))) }
+        for i in 0...13 { let q = Double(i) / 13, w = (i % 2 == 0 ? 0.25 : -0.25) * thick; hairs.append((at(q, 0.73) + Pt(w * 0.6, 0), at(q, 0.95 - 0.1 * q * q * q + (i % 3 == 0 ? 0.03 : 0)) + Pt(w * 1.5, 0))) }
         b.stroke(CabinRooms.lines(hairs), red.lighter(0.32).alpha(0.75), 0.018)
-        b.stroke(.smooth(inner), bronze.darker(front ? 0.1 : 0.35), 0.05 + thick * 0.6)
     }
 
     private static func crestedhelm(_ b: Brush, _ turn: Double, _ t: Double) {

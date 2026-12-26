@@ -161,7 +161,7 @@ func sheet(_ name: String) -> (Double, Double, [Recorder]) {
         for (i, w) in ([nil] + Ware.all.filter { $0.slot == .hat || $0.slot == .face }.map(Optional.some)).enumerated() {
             SubArt.draw(b.at(Pt(150 + Double(i % 6) * 280, 200 + Double(i / 6) * 330), scale: 125), 1.3, .init(cone: 0), Look(w.map { [$0.key] } ?? []))
         }
-        return (1700, 1060, [r])
+        return (1700, 1720, [r])
     case let n where n.hasPrefix("dress-"):
         for i in 0..<4 {
             let w = World()

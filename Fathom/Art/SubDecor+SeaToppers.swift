@@ -5,7 +5,7 @@ extension SubDecor {
     /// The middle of each on the hull, and how big a circle it fills, for the shop.
     static let seaMiddles: [String: (Pt, Double)] = [
         "bookstop": (Pt(0.76, -1.27), 0.56), "megaphone": (Pt(0.92, -1.3), 0.66), "diya": (Pt(0.68, -1.1), 0.5), "abacus": (Pt(0.76, -1.3), 0.6),
-        "orrery": (Pt(0.8, -1.3), 0.66), "flask": (Pt(0.68, -1.24), 0.56), "helix": (Pt(0.66, -1.4), 0.72), "globe": (Pt(0.72, -1.2), 0.56),
+        "orrery": (Pt(0.81, -1.18), 0.62), "flask": (Pt(0.68, -1.24), 0.56), "helix": (Pt(0.66, -1.4), 0.72), "globe": (Pt(0.72, -1.2), 0.56),
         "column": (Pt(-0.68, -1.3), 0.62), "dish": (Pt(0.76, -1.26), 0.62),
     ]
 
@@ -16,7 +16,7 @@ extension SubDecor {
         case "megaphone": megaphone(b.at(Pt(0.62, -0.78), scale: 0.5, angle: 0.1), t)
         case "diya": diya(b.at(Pt(0.63, -0.8), scale: 0.5, angle: 0.18), t)
         case "abacus": abacus(b.at(Pt(0.66, -0.76), scale: 0.5, angle: 0.18), t)
-        case "orrery": orrery(b.at(Pt(0.72, -0.72), scale: 0.5, angle: 0.12), t)
+        case "orrery": orrery(b.at(Pt(0.76, -0.68), scale: 0.5, angle: 0.08), t)
         case "flask": flask(b.at(Pt(0.62, -0.78), scale: 0.5, angle: 0.16), t)
         case "helix": helix(b.at(Pt(0.58, -0.8), scale: 0.5, angle: 0.14), t)
         case "globe": globe(b.at(Pt(0.66, -0.76), scale: 0.5, angle: 0.14), t)
@@ -175,13 +175,13 @@ extension SubDecor {
         foot(b, brass)
         b.fill(.smooth([Pt(-0.12, 0), Pt(-0.045, -0.2), Pt(-0.045, -1.1), Pt(0.045, -1.1), Pt(0.045, -0.2), Pt(0.12, 0)], closed: true), side(brass, -0.08, 0.16))
         b.fill(.ellipse(Pt(0, -0.55), 0.13, 0.075), side(brass, -0.13, 0.26))
-        let far: [(r: Double, pace: Double, off: Double)] = [(0.42, 1.5, 0.6), (0.7, 0.92, 2.4), (1.0, 0.55, 5.2)]
-        func place(_ r: Double, _ a: Double) -> Pt { let x = r * cos(a), y = 0.34 * r * sin(a); return sun + Pt(x * 0.985 + y * 0.17, y * 0.985 - x * 0.17) }
+        let far: [(r: Double, pace: Double, off: Double)] = [(0.5, 1.5, 0.6), (0.78, 0.92, 2.4), (1.08, 0.55, 5.2)]
+        func place(_ r: Double, _ a: Double) -> Pt { let x = r * cos(a), y = 0.42 * r * sin(a); return sun + Pt(x * 0.985 + y * 0.17, y * 0.985 - x * 0.17) }
         func half(_ from: Double) -> Outline { CabinRooms.all(far.map { f in .smooth((0...12).map { place(f.r, from + .pi * Double($0) / 12) }) }) }
         func planet(_ i: Int, _ front: Bool) {
             let f = far[i], a = t * f.pace + f.off, p = place(f.r, a)
             guard (sin(a) > 0) == front else { return }
-            let r = [0.095, 0.13, 0.17][i] * (1 + 0.14 * sin(a)), c = RGBA(["#F28C5A", "#4FA8F0", "#EBC27C"][i])
+            let r = [0.12, 0.165, 0.2][i] * (1 + 0.14 * sin(a)), c = RGBA(["#F28C5A", "#4FA8F0", "#EBC27C"][i])
             // Lit from the sun's side.
             let lit = p + (sun - p).unit * (r * 0.5)
             let ring = b.at(p, angle: -0.35)
@@ -190,7 +190,7 @@ extension SubDecor {
             b.fill(.circle(p, r), .radial([Stop(c.lighter(0.5), 0), Stop(c, 0.5), Stop(c.darker(0.6), 1)], center: lit, radius: r * 1.6))
             if i == 1 {
                 b.fill(.smooth([p + Pt(-0.07, -0.05), p + Pt(0.02, -0.08), p + Pt(0.04, 0), p + Pt(-0.03, 0.05)], closed: true), RGBA("#7FD08A", 0.9))
-                b.fill(.circle(p + Pt(0.23 * cos(t * 3), 0.1 * sin(t * 3)), 0.04), RGBA("#EDEFF5"))
+                b.fill(.circle(p + Pt(0.27 * cos(t * 3), 0.12 * sin(t * 3)), 0.04), RGBA("#EDEFF5"))
             }
             if i == 2 { band(0) }
         }
@@ -370,7 +370,11 @@ extension SubDecor {
         n.stroke(.ellipse(.zero, r * thin, r), white.lighter(0.5), 0.045)
         // Three legs out to the bit that listens.
         let ear = c + way * 0.72, u = way.unit, v = Pt(-u.y, u.x)
-        let legs = [0.4, 2.5, 4.6].map { q -> (Pt, Pt) in (c + u * (r * thin * 0.9 * cos(q)) + v * (r * 0.9 * sin(q)), ear) }
+        let angles: [Double] = [0.4, 2.5, 4.6]
+        let legs = angles.map { q -> (Pt, Pt) in
+            let x = u * (r * thin * 0.9 * cos(q)), y = v * (r * 0.9 * sin(q))
+            return (c + x + y, ear)
+        }
         b.stroke(CabinRooms.lines(legs), dark.darker(0.1), 0.032)
         for i in 0..<2 {
             let q = (t / 2.8 + Double(i) / 2).truncatingRemainder(dividingBy: 1), far = 0.62 - 0.48 * q, dir = atan2(way.y, way.x)
@@ -383,7 +387,11 @@ extension SubDecor {
     /// An ellipse turned so that its first radius lies along `way`.
     private static func oval(_ c: Pt, _ way: Pt, _ rx: Double, _ ry: Double) -> Outline {
         let u = way.unit, v = Pt(-u.y, u.x)
-        return .smooth((0..<16).map { i -> Pt in let a = Double(i) * .pi / 8; return c + u * (rx * cos(a)) + v * (ry * sin(a)) }, closed: true)
+        let edge: [Pt] = (0..<16).map { i -> Pt in
+            let a = Double(i) * .pi / 8, p = u * (rx * cos(a)), q = v * (ry * sin(a))
+            return c + p + q
+        }
+        return .smooth(edge, closed: true)
     }
 
     // MARK: In the window
@@ -405,8 +413,8 @@ extension SubDecor {
             b.fill(.polygon([Pt(-0.17, -0.31), Pt(-0.03, -0.36), Pt(0.17, -0.31), Pt(0.17, -0.12), Pt(0.03, -0.07), Pt(-0.17, -0.12)]), ink)
             b.stroke(CabinRooms.lines([(Pt(-0.17, -0.31), Pt(0.03, -0.27)), (Pt(0.03, -0.27), Pt(0.17, -0.31)), (Pt(0.03, -0.27), Pt(0.03, -0.07)), (Pt(-0.17, -0.215), Pt(0.03, -0.17)), (Pt(0.03, -0.17), Pt(0.17, -0.215)), (Pt(-0.075, -0.29), Pt(-0.075, -0.095))]), RGBA("#FFDFA0", 0.6), 0.011)
         case "atomhat":
-            b.fill(bowl, ink); b.fill(.circle(Pt(0, -0.33), 0.036), ink)
-            for i in 0..<3 { b.at(Pt(0, -0.33), angle: Double(i) * .pi / 3 + 0.26).stroke(.ellipse(.zero, 0.125, 0.042), ink, 0.012) }
+            b.fill(bowl, ink); b.fill(.circle(Pt(0, -0.305), 0.032), ink)
+            for i in 0..<3 { b.at(Pt(0, -0.305), angle: Double(i) * .pi / 3 + 0.26).stroke(.ellipse(.zero, 0.105, 0.036), ink, 0.012) }
         case "labgoggles":
             b.stroke(CabinRooms.lines([(Pt(-0.02, -0.14), Pt(-0.05, -0.23)), (Pt(0.02, -0.14), Pt(0.02, -0.25)), (Pt(0.05, -0.14), Pt(0.09, -0.22))]), ink, 0.022)
             b.fill(.box(-0.165, -0.165, 0.33, 0.115, 0.05), ink)
@@ -420,13 +428,19 @@ extension SubDecor {
             b.stroke(CabinRooms.lines([(Pt(-0.13, -0.135), Pt(0.13, -0.135))]), RGBA("#FFDFA0", 0.55), 0.013)
         case "crestedhelm":
             b.fill(bowl, ink)
-            b.fill(.smooth([Pt(0.17, -0.16), Pt(0.11, -0.3), Pt(-0.02, -0.36), Pt(-0.17, -0.32), Pt(-0.25, -0.18), Pt(-0.24, -0.04), Pt(-0.17, -0.1), Pt(-0.12, -0.2), Pt(0, -0.24)], closed: true), ink)
+            // The crest from the side, with light between the bristles.
+            let mid = Pt(-0.01, -0.08), from = Double.pi * 0.98, each = Double.pi * 0.76 / 9
+            func rim(_ i: Int, _ r: Double) -> Pt { mid + Pt.polar(from + each * Double(i), r) }
+            let outer: [Pt] = (0...9).map { rim($0, 0.315) }, inner: [Pt] = (0...9).reversed().map { rim($0, 0.16) }
+            b.fill(.polygon(outer + inner), ink)
+            b.stroke(CabinRooms.lines((1..<9).map { i -> (Pt, Pt) in (rim(i, 0.235), rim(i, 0.31)) }), RGBA("#FFDFA0", 0.6), 0.01)
+            b.stroke(.arc(mid, 0.195, from, from + each * 9), RGBA("#FFDFA0", 0.8), 0.014)
             b.fill(CabinRooms.all([.polygon([Pt(-0.16, -0.08), Pt(-0.08, -0.08), Pt(-0.09, 0.1), Pt(-0.13, 0.08)]), .polygon([Pt(0.16, -0.08), Pt(0.08, -0.08), Pt(0.09, 0.1), Pt(0.13, 0.08)])]), ink)
-            b.stroke(.smooth([Pt(0.14, -0.18), Pt(0.05, -0.245), Pt(-0.07, -0.245), Pt(-0.16, -0.17)]), RGBA("#FFDFA0", 0.5), 0.011)
+            b.stroke(.smooth([Pt(-0.15, -0.105), Pt(0, -0.085), Pt(0.15, -0.105)]), RGBA("#FFDFA0", 0.55), 0.012)
         case "antennahat":
             b.fill(bowl, ink)
-            b.stroke(CabinRooms.lines([(Pt(-0.02, -0.22), Pt(-0.15, -0.4)), (Pt(0.02, -0.22), Pt(0.15, -0.4))]), ink, 0.018)
-            b.fill(CabinRooms.all([.circle(Pt(-0.15, -0.4), 0.026), .circle(Pt(0.15, -0.4), 0.026)]), ink)
+            b.stroke(CabinRooms.lines([(Pt(-0.02, -0.22), Pt(-0.15, -0.345)), (Pt(0.02, -0.22), Pt(0.15, -0.345))]), ink, 0.018)
+            b.fill(CabinRooms.all([.circle(Pt(-0.15, -0.345), 0.026), .circle(Pt(0.15, -0.345), 0.026)]), ink)
             b.fill(CabinRooms.all((0..<4).map { i -> Outline in let h = 0.02 + 0.017 * Double(i); return .box(-0.062 + 0.034 * Double(i), -0.09 - h, 0.022, h, 0.004) }), RGBA("#FFDFA0", 0.75))
         default: break
         }
