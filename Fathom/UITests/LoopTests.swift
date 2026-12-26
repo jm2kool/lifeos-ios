@@ -434,7 +434,8 @@ final class LoopTests: XCTestCase {
         pick.tap()
         let lit = app.buttons["Eng Lit"].firstMatch, merchant = app.buttons["pick-The Merchant of Venice"]
         XCTAssertTrue(app.buttons["Biology"].firstMatch.waitForExistence(timeout: 5))
-        for _ in 0..<3 where !lit.isHittable { app.swipeUp() }
+        // The row starts at the subject it's on, with the rest off the edge.
+        app.buttons["History"].firstMatch.swipeLeft(); sleep(1)
         lit.tap(); sleep(1); snap("148-any-chapter")
         merchant.tap(); sleep(3); snap("149-another-sea")
         XCTAssertTrue(pick.label.contains("The Merchant of Venice"), pick.label)

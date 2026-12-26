@@ -178,6 +178,7 @@ struct SubjectChips: View {
     @Binding var chosen: UUID?
 
     var body: some View {
+        ScrollViewReader { reader in
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(store.subjects) { s in
@@ -191,12 +192,15 @@ struct SubjectChips: View {
                     }
                     .buttonStyle(.plain)
                     .glassEffect(on ? .regular.tint(Color(hex: s.color)).interactive() : .regular.interactive(), in: Capsule())
-                    .accessibilityAddTraits(on ? .isSelected : [])
+                    .accessibilityAddTraits(on ? .isSelected : []).id(s.id)
                 }
             }
             .padding(.horizontal, 22)
         }
         .padding(.horizontal, -22).scrollClipDisabled()
+        // With ten of them, the chosen one can start off the edge.
+        .onChange(of: chosen, initial: true) { _, s in if let s { withAnimation(.smooth) { reader.scrollTo(s, anchor: .center) } } }
+        }
     }
 }
 

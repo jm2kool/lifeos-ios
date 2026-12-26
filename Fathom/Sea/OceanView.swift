@@ -9,10 +9,16 @@ struct OceanView: View {
     /// The way into the sub, if someone's in it.
     var hatch = Hatch()
     @State private var tilt = Tilt()
+    /// The simulator draws without a graphics chip, and at full speed it leaves the checks no time to tap anything.
+    #if DEBUG
+    private static let beat = Demo.on ? 1.0 / 15 : 1.0 / 60
+    #else
+    private static let beat = 1.0 / 60
+    #endif
     @Environment(\.accessibilityReduceMotion) private var calm
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: calm ? 1 / 30 : 1 / 60, paused: paused)) { tl in
+        TimelineView(.animation(minimumInterval: calm ? 1 / 30 : Self.beat, paused: paused)) { tl in
             Canvas(opaque: true) { c, size in
                 world.size = Pt(size.width, size.height)
                 world.calm = calm
