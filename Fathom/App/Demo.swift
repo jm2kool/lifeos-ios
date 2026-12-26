@@ -61,7 +61,8 @@ enum Demo {
                 var two = block(9, 0, 0, day.addingTimeInterval(11 * 3600)), none = block(10, 4, 0, day.addingTimeInterval(12 * 3600))
                 two.title = "Physics revision"; two.chapters = [id(120), id(122)]
                 none.title = "Read a bit"; none.chapters = []
-                b.blocks = [two, none, block(5, 0, 4, now.addingTimeInterval(86_400))]
+                // Yesterday's, which wasn't done.
+                b.blocks = [two, none, block(5, 0, 4, now.addingTimeInterval(86_400)), block(11, 1, 2, day.addingTimeInterval(-7 * 3600))]
                 b.chapters[0] = b.chapters[0].unrated().goneOver(.medium, at: now.addingTimeInterval(-4 * 86_400))
             }
             if env["FATHOM_TESTS"] != nil {

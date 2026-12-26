@@ -172,7 +172,7 @@ final class LoopTests: XCTestCase {
         sleep(1); snap("48-saved")
     }
 
-    /// What's on today, chapter by chapter: rate them, complete the block, take it back. Other days can't be completed.
+    /// What's on today, one chapter to a line: rate them, tick one and take it back, and ask for a new time for yesterday's. Other days can't be completed.
     func testCompletingToday() {
         let app = launch(["FATHOM_TODAY": "1"])
         XCTAssertTrue(app.buttons["Plan"].waitForExistence(timeout: 20))
@@ -182,7 +182,7 @@ final class LoopTests: XCTestCase {
         if !app.buttons["Today"].waitForExistence(timeout: 6) { app.buttons["Plan"].tap() }
         XCTAssertTrue(app.buttons["Today"].waitForExistence(timeout: 6))
         app.buttons["Today"].tap()
-        let done = app.buttons["complete-Physics revision"]
+        let done = app.buttons["complete-Machines"]
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         sleep(1); snap("90-today")
         XCTAssertTrue(app.buttons["rate-medium-Force"].isSelected)
@@ -190,11 +190,17 @@ final class LoopTests: XCTestCase {
         XCTAssertFalse(app.buttons["complete-Lenses"].exists, "that's tomorrow")
         app.buttons["rate-hard-Machines"].tap()
         XCTAssertTrue(app.buttons["rate-hard-Machines"].isSelected)
-        XCTAssertEqual(done.label, "Complete", "saying how hard isn't finishing")
+        XCTAssertEqual(done.label, "Complete Machines", "saying how hard isn't finishing")
         done.tap(); sleep(1); snap("91-completed")
-        XCTAssertEqual(done.label, "Completed")
+        XCTAssertEqual(done.label, "Completed Machines")
+        XCTAssertEqual(app.buttons["complete-Force"].label, "Complete Force", "only the one that was ticked")
         app.buttons["Undo"].firstMatch.tap(); sleep(1)
-        XCTAssertEqual(done.label, "Complete")
+        XCTAssertEqual(done.label, "Complete Machines")
+        XCTAssertTrue(app.buttons["complete-Photosynthesis"].exists, "yesterday's wasn't done")
+        for _ in 0..<3 where !app.buttons["replan"].isHittable { app.swipeUp() }
+        app.buttons["replan"].tap(); sleep(1); snap("91b-replan")
+        XCTAssertFalse(app.buttons["replan"].exists, "asked once is enough")
+        for _ in 0..<3 where !app.buttons["Say which chapters"].isHittable { app.swipeDown() }
         app.buttons["Say which chapters"].tap()
         XCTAssertTrue(app.buttons["Complete"].firstMatch.waitForExistence(timeout: 5))
         app.buttons["chapters"].firstMatch.tap(); sleep(1); snap("92-which")

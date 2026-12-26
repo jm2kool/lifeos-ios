@@ -13,9 +13,13 @@ Changes reach the open app within a second or two, or the next time it's opened.
 
 **Plan lightly.** A full timetable is easy to ignore, and the app is there to get a session started, not to fill a day.
 
-- Two to four blocks a day, 45 minutes each unless asked. Leave gaps.
+- **One chapter to a block, always.** They asked for this: each block is a line in the to-do list under Today, and finishing one early
+  leaves the rest of its time as a break. Two chapters are two blocks. The database refuses a planned block with several, and Google Calendar
+  should have one event for each as well.
+- Leave gaps between them, and don't fill the day.
 - Always take times from `free_slots`. It keeps clear of meals, the calendar and other blocks.
-- If a block slipped, don't quietly re-plan it. Its stray is waiting, and doing it late is the best-paid thing in the game.
+- What wasn't done stays on today's list until the day is over. After that it's in `fathom.leftovers`, and gets a new time with `replan` (step 7).
+  That counts as put off, so its stray stays with it.
 - `select part, dives, clean, clean_percent from fathom.focus_times;` is when in the day their dives go best. Where there's a choice of free slots, put the hardest
   chapters in the best part. Under three dives in a part means nothing yet.
 - Look at `session_log` before planning a week, and plan what actually happens, not what should.
@@ -30,9 +34,10 @@ is sent. That means look now:
    these and offered to send you a request, so don't change one nobody asked about. Do check it's no longer there after a change.
 3. Then bring the calendar up to date. Study goes in `blocks`, everything else in `calendar_events` (see the examples).
 
-4. Every study block says **exactly which chapters** it's for. `select id, starts, subject, title from fathom.agenda where state = 'planned' and chapter is null;`
-   is the ones that don't. Fill them in with `select fathom.set_chapters(id, 'Force, Refraction')`. The app shows them under Today, and completing
-   the block counts as going over each of them.
+4. Every study block says **exactly which chapter** it's for. `select id, starts, subject, title from fathom.agenda where state = 'planned' and chapter is null;`
+   is the ones that don't. Fill it in with `select fathom.set_chapters(id, 'Force')`, or, if it's really several,
+   `select * from fathom.split_block(id, 'Force, Refraction')`, which makes a block for each. If it came from Google Calendar, split the event there
+   too and put each new event's id in its block's `external_id`.
 
 5. `select * from fathom.revisions where state = 'due' and planned is null;` is rated chapters it's time to go over again, the
    hardest first. Plan one or two a day at a time from `free_slots`, asking for its `minutes`, with `plan_revision`. It sets the
@@ -42,6 +47,10 @@ is sent. That means look now:
 6. A request with the wish `plan_revision` asks for all its chapters to be planned, due yet or not. `inbox` lists them with how hard
    each was, when it's due, how long it needs and its id. Give each a time on its due day or soon after with `plan_revision`, and
    answer with the days and times.
+
+7. `select * from fathom.leftovers;` is every chapter from an earlier day that wasn't done and has no new time. Give each its own time from
+   `free_slots`, before its test, with `select fathom.replan(block_id, chapter_id, '<start>', <minutes>)`. Spread them out over the next days. Move
+   the calendar event as well if the block has an `external_id`. The app's **Replan** button sends a request for the same thing.
 
 A request that starts "I've made today lighter" is a light day: those blocks (`item_ids`) have already moved here. Before the calendar is copied
 again, move the ones with an `external_id` in Google Calendar to match, then answer. Don't move them back or fill the gaps.
@@ -55,7 +64,7 @@ If something came from Google Calendar, change it there as well, or the next cop
 | `subjects` | Subjects and their colours | `name`, `color` (`#RRGGBB`) |
 | `chapters` | Chapters per subject | `subject_id`, `number`, `title`. The app fills in the rest when they say how hard it is: `effort` (`easy`, `medium`, `hard`), `revised_at`, `gap_days`, `revise_minutes` and `done_at`. A chapter is never finished: `done_at` is only when they first rated it, so don't set it or read it as completed |
 | `tests` | Tests; each is a wreck on the chart | `title`, `subject_id`, `held_at`, `chapter_ids`, `done_at`, `minutes` (how long the paper is), `score`, `out_of`. Leave `debriefed_at` to the app: empty means it still asks how the test went |
-| `blocks` | Study blocks | `subject_id`, `chapter_ids` (all it covers; `chapter_id` follows as the first), `test_id`, `title` (optional), `start_at`, `end_at`, `status` (`planned`, `done`, `let_go`) |
+| `blocks` | Study blocks | `subject_id`, `chapter_ids` (the one chapter it's for; `chapter_id` follows), `test_id`, `title` (optional), `start_at`, `end_at`, `status` (`planned`, `done`, `let_go`) |
 | `block_moves` | Every move of a block, by whom, and whether it counted. Read only | |
 | `sessions` | What was really focused on, written by the app. `planned_minutes` 0 means a dive with no limit. `test_id` means a past paper for that test, with `score` and `out_of` once it's marked. Read only | |
 | `calendar_events` | Your copy of Google Calendar, apart from study. Grey in the app, and can't be started | `external_id`, `title`, `start_at`, `end_at`, `all_day` |
@@ -70,7 +79,7 @@ If something came from Google Calendar, change it there as well, or the next cop
 | `widget_keys` | A hash of the widget's key. Leave it alone | |
 
 Views to read: `agenda` (the plan, in words and local time; `chapter` is every chapter, with commas, or null if nobody has said), `session_log` (how each session went), `progress` (one line),
-`inbox` (requests waiting for you), `clashes` (what runs into a meal), `revisions` (rated chapters, how hard each is, and
+`inbox` (requests waiting for you), `clashes` (what runs into a meal), `leftovers` (chapters that weren't done and need a new time), `revisions` (rated chapters, how hard each is, and
 when to go over it again; state `over` has no test left to go over it for), `scores` (tests and past papers), `focus_times` (when dives go best).
 
 Deleting a row only marks it (`deleted_at`), so the phone hears about it. Set `deleted_at` back to null to undo. A planned
@@ -89,9 +98,17 @@ order by started_at desc limit 20;
 -- Free times in the next three days (add a third number to ask for a length other than the usual 45)
 select day, local_time, starts, fits from fathom.free_slots(current_date, current_date + 2);
 
--- Say exactly which chapters a block is for: names or numbers, with commas. Part of a name will do if only one has it.
--- It answers with the full names, and refuses one the subject hasn't got, with the list.
-select fathom.set_chapters('<block id>', 'Force, Refraction, Ch 7');
+-- Say exactly which chapter a block is for: its name or number. Part of a name will do if only one has it.
+-- It answers with the full name, and refuses one the subject hasn't got, with the list.
+select fathom.set_chapters('<block id>', 'Force');
+
+-- Older blocks with several chapters, and how to make each one a block for every chapter. The time is shared out.
+select id, starts, subject, chapter from fathom.agenda a where state = 'planned' and (select cardinality(chapter_ids) from fathom.blocks b where b.id = a.id) > 1;
+select * from fathom.split_block('<block id>');
+
+-- What wasn't done, and a new time for one of them
+select block_id, chapter_id, subject, chapter, was, minutes from fathom.leftovers;
+select fathom.replan('<block id>', '<chapter id>', '2027-01-05 16:00+05:30', 30);
 
 -- Add a block for a chapter
 insert into fathom.blocks (subject_id, chapter_id, start_at, end_at)
@@ -181,7 +198,7 @@ Chapters, and there's one notification a day at most, at a free time after 16:00
 planned is left to its block.
 
 Plan → Chapters shows one subject or **All** of them, and **Hard**, **Medium** and **Easy** leave only the chapters that are that hard. Plan → Today is
-the day's blocks with their chapters, and the only list with **Complete**: another day's block can't be completed ahead or afterwards, only dived on. **Plan** there sends Claude the ones on show that have no time yet, with how hard each was, when
+the to-do list (below). A later day's block can't be completed ahead, only dived on. **Plan** there sends Claude the ones on show that have no time yet, with how hard each was, when
 it's due and how long it needs (`Revision.request`, `plan_revision` in `requests`).
 
 **Tests change when** (`Chapter.due`, and `fathom.due_day` in the database). A chapter never comes back on the day of a test it's in or, once the last of its tests is
@@ -189,6 +206,13 @@ over, at all. A hard one always comes back three days before a test, unless it's
 
 **After a test** the app asks how it went, for a week: the score, and which chapters went badly. Those count as hard and come back in two days, tests or no tests.
 It asks once the paper's time is up (three hours, if nobody has said how long it is), or straight after **It's over**.
+
+## The to-do list
+
+Plan → Today is one line for each chapter on today, with a circle to tick. Ticking counts as going over that chapter and no other: in an older
+block with several, it's taken out as a finished block of its own and the rest stay. Done before its time is up, the rest is a break, and the app says until when.
+What wasn't done by the end of its day moves to **Not done** for two weeks, until it's ticked, done some other way or given a new time.
+`Core/Todo.swift` has the rules, and `fathom.leftovers` the same ones for Claude.
 
 ## Past papers
 

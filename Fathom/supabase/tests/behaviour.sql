@@ -126,11 +126,15 @@ insert into fathom.chapters (id, subject_id, number, title) values
 insert into fathom.blocks (id, external_id, subject_id, title, start_at, end_at) values
   ('30000000-0000-0000-0000-000000000021', 'b2', '10000000-0000-0000-0000-000000000001', 'Physics revision', (:'ds' || 'T10:00+05:30')::timestamptz + interval '1 day', (:'ds' || 'T10:45+05:30')::timestamptz + interval '1 day');
 select pg_temp.ok('a block nobody named chapters for says so', chapter is null and title = 'Physics revision') from fathom.agenda where id = '30000000-0000-0000-0000-000000000021';
-select pg_temp.ok('chapters by name, with commas in and between them', fathom.set_chapters('30000000-0000-0000-0000-000000000021', 'lenses, Work, Power and Energy, Ch 22') = 'Lenses, Work, Power and Energy, Current Electricity');
-select pg_temp.ok('and the plan lists them', chapter = 'Lenses, Work, Power and Energy, Current Electricity') from fathom.agenda where id = '30000000-0000-0000-0000-000000000021';
-select pg_temp.ok('the first is the one older things see', chapter_id = '20000000-0000-0000-0000-000000000013' and cardinality(chapter_ids) = 3) from fathom.blocks where id = '30000000-0000-0000-0000-000000000021';
+select pg_temp.fails('several chapters in one block are refused', $$select fathom.set_chapters('30000000-0000-0000-0000-000000000021', 'Lenses, Ch 22')$$, 'One chapter to a block');
+select pg_temp.fails('in a new one too', $$insert into fathom.blocks (subject_id, chapter_ids, start_at, end_at) values ('10000000-0000-0000-0000-000000000001', '{20000000-0000-0000-0000-000000000022,20000000-0000-0000-0000-000000000023}', now() + interval '20 days', now() + interval '20 days 45 minutes')$$, 'One chapter to a block|stays free');
+select pg_temp.ok('split by name, with commas in and between them', array_agg(chapter order by starts) = array['Lenses', 'Work, Power and Energy', 'Current Electricity'] and min(ends - starts) = interval '15 minutes' and max(ends) - min(starts) = interval '45 minutes')
+  from fathom.split_block('30000000-0000-0000-0000-000000000021', 'lenses, Work, Power and Energy, Ch 22');
+select pg_temp.ok('the plan lists the first', chapter = 'Lenses' and title = 'Lenses') from fathom.agenda where id = '30000000-0000-0000-0000-000000000021';
+select pg_temp.ok('which is still the one from the calendar', external_id = 'b2' and chapter_id = '20000000-0000-0000-0000-000000000013') from fathom.blocks where id = '30000000-0000-0000-0000-000000000021';
 select pg_temp.ok('so that one is planned already', planned is not null) from fathom.revisions where chapter = 'Lenses';
-select pg_temp.ok('part of a name will do', fathom.set_chapters('30000000-0000-0000-0000-000000000021', 'Static, energy') = 'Static Electricity, Work, Power and Energy');
+delete from fathom.blocks where chapter_id in ('20000000-0000-0000-0000-000000000021', '20000000-0000-0000-0000-000000000022');
+select pg_temp.ok('part of a name will do', fathom.set_chapters('30000000-0000-0000-0000-000000000021', 'Static') = 'Static Electricity');
 select pg_temp.fails('unless two have it', $$select fathom.set_chapters('30000000-0000-0000-0000-000000000021', 'Electricity')$$, 'More than one');
 select pg_temp.fails('and a made-up one is refused', $$select fathom.set_chapters('30000000-0000-0000-0000-000000000021', 'Lenses, Alchemy')$$, 'No chapter called "Alchemy"');
 select pg_temp.ok('which changes nothing', chapter like 'Static%') from fathom.agenda where id = '30000000-0000-0000-0000-000000000021';
@@ -143,6 +147,22 @@ select pg_temp.ok('really none', chapter_id is null and chapter_ids = '{}') from
 select pg_temp.ok('one chapter fills in the list', chapter_ids = array[chapter_id]) from fathom.blocks where id = '30000000-0000-0000-0000-000000000001';
 select pg_temp.fails('a signed-in app cannot name chapters in SQL', $q$do $x$ begin set local role authenticated; perform fathom.set_chapters('30000000-0000-0000-0000-000000000021', '1'); end $x$$q$, 'permission denied');
 reset role;
+
+-- what wasn't done
+insert into fathom.blocks (id, subject_id, start_at, end_at) values ('30000000-0000-0000-0000-000000000031', '10000000-0000-0000-0000-000000000001', now() - interval '2 days', now() - interval '2 days' + interval '1 second');
+select pg_temp.sync(:A, 0, '[{"table":"blocks","id":"30000000-0000-0000-0000-000000000031","fields":{"chapter_ids":["20000000-0000-0000-0000-000000000021","20000000-0000-0000-0000-000000000022","20000000-0000-0000-0000-000000000023"]}}]') \g /dev/null
+select pg_temp.ok('it is pulled out chapter by chapter', count(*) = 3) from fathom.leftovers where block_id = '30000000-0000-0000-0000-000000000031';
+select pg_temp.fails('and never planned in the past', $$select fathom.replan('30000000-0000-0000-0000-000000000031', '20000000-0000-0000-0000-000000000022', now() - interval '1 hour')$$, 'has gone');
+select starts as slot from fathom.free_slots(current_date + 12, current_date + 12, 30) limit 1 \gset
+select pg_temp.ok('one gets a time of its own', fathom.replan('30000000-0000-0000-0000-000000000031', '20000000-0000-0000-0000-000000000022', :'slot', 30) like 'Current Electricity is planned for%');
+select pg_temp.fails('and nothing goes on top of it', format($$select fathom.replan('30000000-0000-0000-0000-000000000031', '20000000-0000-0000-0000-000000000021', %L)$$, :'slot'), 'overlaps Current Electricity');
+select pg_temp.ok('which counts as put off', push_count = 1 and cardinality(chapter_ids) = 1 and end_at - start_at = interval '30 minutes') from fathom.blocks where start_at = :'slot' and deleted_at is null;
+select pg_temp.ok('the others are still waiting', array_agg(chapter order by chapter) = array['Static Electricity', 'Work, Power and Energy']) from fathom.leftovers where block_id = '30000000-0000-0000-0000-000000000031';
+insert into fathom.blocks (subject_id, chapter_id, start_at, end_at, status) values ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000023', now() - interval '1 day', now() - interval '23 hours', 'done');
+select pg_temp.ok('until they are done some other way', array_agg(chapter) = array['Work, Power and Energy']) from fathom.leftovers where block_id = '30000000-0000-0000-0000-000000000031';
+select fathom.replan('30000000-0000-0000-0000-000000000031', '20000000-0000-0000-0000-000000000021', :'slot'::timestamptz + interval '1 day') \g /dev/null
+select pg_temp.ok('and then there are none', count(*) = 0) from fathom.leftovers where chapter_id in ('20000000-0000-0000-0000-000000000021', '20000000-0000-0000-0000-000000000022', '20000000-0000-0000-0000-000000000023');
+delete from fathom.blocks where id = '30000000-0000-0000-0000-000000000031' or start_at in (:'slot', :'slot'::timestamptz + interval '1 day') or chapter_id = '20000000-0000-0000-0000-000000000023' and status = 'done';
 select pg_temp.sync(:A, :rev, '[{"table":"chapters","id":"20000000-0000-0000-0000-000000000001","fields":{"done_at":"2030-01-07T12:00:00Z","effort":"hard","revised_at":"2030-01-07T12:00:00Z","gap_days":2,"revise_minutes":40}},
   {"table":"chapters","id":"20000000-0000-0000-0000-000000000014","fields":{"done_at":null,"effort":null,"revised_at":null,"gap_days":null,"revise_minutes":null}},
   {"table":"chapters","id":"20000000-0000-0000-0000-000000000013","fields":{"effort":"impossible"}}]') as r \gset

@@ -1,67 +1,95 @@
 import SwiftUI
 
-/// What's on for today, with exactly which chapters, and the one place to say it's done.
+/// What's on for today as a to-do list, one chapter to a line, and the one place to say each is done.
 struct TodayView: View {
     @Environment(Ship.self) private var ship
     @Environment(Store.self) private var store
     var open: (Block) -> Void
 
     var body: some View {
-        let blocks = store.blocks(on: store.now)
+        let todo = store.todo, missed = store.leftovers
         ScrollView {
-            if blocks.isEmpty {
+            if todo.isEmpty {
                 VStack(spacing: 8) {
                     Text("Nothing on today.").font(.story(24)).foregroundStyle(Color.foam)
                     Text("Add a block with the plus, or ask Claude for one.").font(.subheadline).foregroundStyle(Color.haze)
                 }
-                .multilineTextAlignment(.center).padding(.horizontal, 40).padding(.top, 120)
+                .multilineTextAlignment(.center).padding(.horizontal, 40).padding(.top, missed.isEmpty ? 120 : 40).padding(.bottom, 20)
             }
-            let left = LightDay.left(blocks, now: store.now, calendar: .current).count
+            let left = LightDay.left(store.blocks(on: store.now), now: store.now, calendar: .current).count
             if left >= LightDay.from {
                 NoticeLine(symbol: "wind", color: .haze, text: "\(left) still to go. Keep the two that matter most and move the rest?", button: "Light day", id: "light-day") { withAnimation(.snappy) { ship.lightDay() } }
                     .padding(.horizontal, 18).padding(.vertical, 6)
             }
-            LazyVStack(spacing: 12) {
-                ForEach(blocks) { b in card(b) }
+            VStack(spacing: 14) {
+                if !todo.isEmpty { list("To do", "\(todo.filter(\.done).count) of \(todo.count) done", todo) }
+                if !missed.isEmpty {
+                    list("Not done", nil, missed)
+                    let ask = missed.filter { !store.isAsked($0) }
+                    if ask.isEmpty {
+                        Label("Claude is finding new times for these.", systemImage: "hourglass").font(.footnote).foregroundStyle(Color.haze)
+                    } else {
+                        NoticeLine(symbol: "calendar.badge.clock", color: .lamp, text: "\(ask.count == 1 ? "This one needs" : "These need") a new time.", button: "Replan", id: "replan") { withAnimation(.snappy) { ship.replan(ask) } }
+                    }
+                }
             }
             .padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 40)
         }
         .scrollIndicators(.hidden)
     }
 
-    private func card(_ b: Block) -> some View {
-        let done = b.status == .done, color = store.color(b.subjectId), chapters = store.chapters(in: b), shape = RoundedRectangle(cornerRadius: 22)
-        return VStack(alignment: .leading, spacing: 10) {
-            Button { Feel.tick(); open(b) } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 7) {
-                        Circle().fill(color).frame(width: 7, height: 7)
-                        Text([Words.span(b.span), store.subject(b.subjectId)?.name].compactMap { $0 }.joined(separator: " · ")).font(.caption.weight(.medium)).foregroundStyle(Color.haze)
-                    }
-                    Text(store.title(b)).font(.story(21, .medium)).foregroundStyle(done ? Color.haze : .foam).multilineTextAlignment(.leading)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+    private func list(_ title: String, _ count: String?, _ items: [Todo.Item]) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 22)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).font(.story(21, .medium)).foregroundStyle(Color.foam).accessibilityAddTraits(.isHeader)
+                Spacer()
+                if let count { Text(count).font(.caption.weight(.medium)).foregroundStyle(Color.haze).contentTransition(.numericText()).accessibilityIdentifier("todo-count") }
             }
-            .buttonStyle(.plain).accessibilityHint("Change it")
-            if chapters.isEmpty {
-                Button { Feel.tick(); open(b) } label: {
-                    Label("Say which chapters", systemImage: "text.badge.plus").font(.subheadline.weight(.medium)).foregroundStyle(Color.lamp).frame(minHeight: 44).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            } else {
-                VStack(spacing: 2) { ForEach(chapters) { RateRow(chapter: $0) } }
+            .padding(.bottom, 6)
+            ForEach(items) { i in
+                Rectangle().fill(Color.white.opacity(0.07)).frame(height: 0.7)
+                row(i)
             }
-            Button { done ? ship.reopen(b) : ship.complete(b) } label: {
-                Label(done ? "Completed" : "Complete", systemImage: done ? "checkmark.circle.fill" : "circle")
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(done ? color : .foam)
-                    .frame(maxWidth: .infinity, minHeight: 46).key(!done, in: RoundedRectangle(cornerRadius: 16))
+        }
+        .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 4)
+        .background(Color.black.opacity(0.5), in: shape)
+        .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 0.7))
+    }
+
+    private func row(_ i: Todo.Item) -> some View {
+        let name = store.name(i), color = store.color(i.block.subjectId), today = Calendar.current.isDate(i.block.startAt, inSameDayAs: store.now)
+        let when = (today ? "" : Words.day(i.block.startAt) + " ") + Words.span(i.span)
+        return HStack(alignment: .top, spacing: 8) {
+            Button { i.done ? ship.reopen(i.block) : ship.tick(i) } label: {
+                Image(systemName: i.done ? "checkmark.circle.fill" : "circle").font(.system(size: 24)).foregroundStyle(i.done ? color : .haze)
+                    .frame(width: 40, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityHint(done ? "Opens it again" : "").accessibilityIdentifier("complete-\(store.title(b))")
+            .accessibilityLabel("\(i.done ? "Completed" : "Complete") \(name)").accessibilityHint(i.done ? "Opens it again" : "")
+            .accessibilityIdentifier("complete-\(name)")
+            VStack(alignment: .leading, spacing: 0) {
+                Button { Feel.tick(); open(i.block) } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(name).font(.system(size: 17, weight: .medium)).foregroundStyle(i.done ? Color.haze : .foam).strikethrough(i.done, color: .haze).multilineTextAlignment(.leading)
+                        HStack(spacing: 7) {
+                            Circle().fill(color).frame(width: 7, height: 7)
+                            Text([when, store.subject(i.block.subjectId)?.name].compactMap { $0 }.joined(separator: " · ")).font(.caption.weight(.medium)).foregroundStyle(Color.haze)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).accessibilityHint("Change it")
+                if let c = store.chapter(i.chapter) {
+                    EffortKeys(chapter: c).padding(.leading, -4)
+                } else {
+                    Button { Feel.tick(); open(i.block) } label: {
+                        Label("Say which chapters", systemImage: "text.badge.plus").font(.subheadline.weight(.medium)).foregroundStyle(Color.lamp).frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
         }
-        .padding(16)
-        .background(LinearGradient(colors: [color.opacity(done ? 0.05 : 0.16), color.opacity(0.04)], startPoint: .topLeading, endPoint: .bottomTrailing), in: shape)
-        .background(Color.black.opacity(0.5), in: shape)
-        .overlay(shape.strokeBorder(color.opacity(done ? 0.12 : 0.3), lineWidth: 0.7))
+        .padding(.vertical, 6)
     }
 }
