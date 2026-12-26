@@ -10,6 +10,8 @@ struct Species: Equatable, Sendable {
     var to: Int
     var color: String
     var fact: String
+    /// Only met in this subject's sea. The depths are that sea's own.
+    var sea: Realm? = nil
 
     static let all: [Species] = [
         .init(name: "Moon jelly", plan: .jelly, from: 0, to: 700, color: "#B9D8FF", fact: "No brain, no heart, 500 million years of doing fine."),
@@ -37,6 +39,41 @@ struct Species: Equatable, Sendable {
         .init(name: "Unnamed, long", plan: .eel, from: 9_000, to: .max, color: "#8FFFE0", fact: "Not in any book. Yours to name."),
         .init(name: "Unnamed, round", plan: .octopus, from: 9_800, to: .max, color: "#E8B8FF", fact: "Looked at you for a while. Then went on with its evening."),
     ]
+
+    /// Two for each sea. The first is there from the start, the second a bit further down.
+    static let natives: [Species] = [
+        .init(name: "Narwhal", plan: .fish, from: 0, to: .max, color: "#B9C8E8", fact: "That horn is a tooth. People once sold them as unicorns'.", sea: .stories),
+        .init(name: "Sperm whale", plan: .fish, from: 250, to: .max, color: "#8E9BC9", fact: "Moby-Dick was one. It has the biggest brain there is.", sea: .stories),
+        .init(name: "Pistol shrimp", plan: .fish, from: 0, to: .max, color: "#FF9A8A", fact: "Snaps one claw so fast that the bubble flashes and bangs.", sea: .words),
+        .init(name: "Humpback whale", plan: .fish, from: 250, to: .max, color: "#8FB3D9", fact: "Learns new songs from its neighbours.", sea: .words),
+        .init(name: "Olive ridley turtle", plan: .ray, from: 0, to: .max, color: "#A9C77E", fact: "Comes ashore in Odisha to nest, thousands at a time.", sea: .verses),
+        .init(name: "Peacock mantis shrimp", plan: .fish, from: 250, to: .max, color: "#4FE0B0", fact: "Dressed for a wedding. Punches like a bullet.", sea: .verses),
+        .init(name: "Chambered nautilus", plan: .fish, from: 0, to: .max, color: "#FFC79A", fact: "Adds a room to its shell as it grows, in a perfect spiral.", sea: .numbers),
+        .init(name: "Sunflower sea star", plan: .octopus, from: 250, to: .max, color: "#FFA94D", fact: "Starts with five arms and keeps counting, up to about twenty-four.", sea: .numbers),
+        .init(name: "Archerfish", plan: .fish, from: 0, to: .max, color: "#D8E6A8", fact: "Shoots down insects with a jet of water, and allows for how light bends.", sea: .forces),
+        .init(name: "Torpedo ray", plan: .ray, from: 250, to: .max, color: "#8FC7FF", fact: "Makes its own electricity. Doctors in ancient Rome used it for headaches.", sea: .forces),
+        .init(name: "Blue sea dragon", plan: .fish, from: 0, to: .max, color: "#6FA0FF", fact: "Eats stinging things and saves the stings for later.", sea: .potions),
+        .init(name: "Blue-ringed octopus", plan: .octopus, from: 250, to: .max, color: "#FFD98A", fact: "Golf-ball small. The rings mean leave me alone, and they mean it.", sea: .potions),
+        .init(name: "Leafy seadragon", plan: .octopus, from: 0, to: .max, color: "#C9D96A", fact: "Looks like seaweed. The dads carry the eggs.", sea: .life),
+        .init(name: "Immortal jellyfish", plan: .jelly, from: 250, to: .max, color: "#FF9FB0", fact: "When life gets too much, it turns back into a baby and starts again.", sea: .life),
+        .init(name: "Green turtle", plan: .ray, from: 0, to: .max, color: "#7FCB9A", fact: "Finds its way home by feeling the Earth's magnetic field.", sea: .maps),
+        .init(name: "Whale shark", plan: .fish, from: 250, to: .max, color: "#7FA6C9", fact: "The biggest fish there is, with a map of spots all its own.", sea: .maps),
+        .init(name: "Horseshoe crab", plan: .ray, from: 0, to: .max, color: "#C99A6B", fact: "Older than the dinosaurs, and hasn't changed its mind since.", sea: .ages),
+        .init(name: "Coelacanth", plan: .fish, from: 250, to: .max, color: "#7F9BE0", fact: "Everyone thought it died out with the dinosaurs. It turned up in 1938.", sea: .ages),
+        .init(name: "Bottlenose dolphin", plan: .fish, from: 0, to: .max, color: "#A9C4DA", fact: "Sees with sound, and has a whistle that works like a name.", sea: .signals),
+        .init(name: "Cuttlefish", plan: .fish, from: 250, to: .max, color: "#E0A8FF", fact: "Its skin is a screen, and it can't see the colours on it.", sea: .signals),
+    ]
+    /// Everyone there is.
+    static let every = all + natives
+
+    /// Someone who only lives in this sea and hasn't been met. The first comes on your first good dive there, the next takes some luck.
+    static func native(of sea: Realm, at depth: Int, seed: Seed, seen: Set<String>) -> Species? {
+        let home = natives.filter { $0.sea == sea }
+        guard let s = home.first(where: { depth >= $0.from && !seen.contains($0.name) }) else { return nil }
+        var luck = seed
+        for _ in 0..<3 { _ = luck.unit() }
+        return s == home.first || luck.unit() < 0.6 ? s : nil
+    }
 
     /// Someone who lives at this depth. New faces first.
     static func sighting(at depth: Int, seed: Seed, seen: Set<String>) -> Species? {

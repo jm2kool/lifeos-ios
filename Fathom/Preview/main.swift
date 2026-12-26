@@ -117,6 +117,45 @@ func sheet(_ name: String) -> (Double, Double, [Recorder]) {
         if name == "point" { w.settle() }
         w.draw(b)
         return (w.size.x, w.size.y, [r])
+    // The subjects' seas. `seas-40` is all ten drifting at that depth, `seas-900-dive` diving, `seas-900-free` with no limit, and `sea-maps-40` is one on its own.
+    // `voyage` is the way from one to another, `natives` who lives in them, and `finds` what drifts by.
+    case let n where n.hasPrefix("seas-") || n.hasPrefix("sea-"):
+        let p = n.split(separator: "-").map(String.init), one = p[0] == "sea"
+        let colors: [Realm: String] = [.stories: "#7C8CFF", .words: "#FF7A9C", .verses: "#5BE3A1", .numbers: "#FFB35C", .forces: "#5CC8FF", .potions: "#C38BFF", .life: "#FF8A5C", .maps: "#FFD65C", .ages: "#FF5CD1", .signals: "#5CFFE0"]
+        let list = one ? Realm.allCases.filter { $0.rawValue == p[1] } : Realm.allCases, depth = Double(p[one ? 2 : 1]) ?? 40, how = p.last ?? ""
+        for (i, k) in list.enumerated() {
+            let w = World()
+            w.realm = k; w.hue = colors[k]; w.depth = depth; w.words = 270
+            crew(w, strays: how == "dive" ? 0 : 1, pets: 2)
+            if how == "dive" || how == "free" { w.mode = .diving; w.unbound = how == "free" }
+            if how == "choose" { w.mode = .choosing; w.level = Length.level(45) }
+            w.settle()
+            w.draw(b.at(Pt(Double(i % 5) * 403, Double(i / 5) * 862)))
+        }
+        return (Double(min(5, list.count)) * 403 - 10, list.count > 5 ? 1714 : 852, [r])
+    case "voyage":
+        let w = World()
+        w.realm = .stories; w.hue = "#7C8CFF"; w.depth = 700; w.words = 270
+        crew(w, strays: 1, pets: 2)
+        w.settle()
+        w.sail(1); w.realm = .numbers; w.hue = "#FFB35C"; w.depth = 180
+        for i in 0..<8 {
+            for _ in 0..<(i == 0 ? 18 : 26) { w.step(1 / 60) }
+            w.draw(b.at(Pt(Double(i) * 403, 0)))
+        }
+        return (8 * 403, 852, [r])
+    case "natives":
+        b.fill(.box(0, 0, 1300, 1040, 0), RGBA("#03101B"))
+        for (i, s) in Species.natives.enumerated() { SpeciesArt.draw(b.at(Pt(130 + Double(i % 5) * 260, 130 + Double(i / 5) * 260), scale: 72), s, 1.7 + Double(i)) }
+        return (1300, 1040, [r])
+    case "finds":
+        b.fill(.box(0, 0, 1400, 1560, 0), RGBA("#0A2233"))
+        for (i, w) in Ware.all.filter({ $0.sea != nil }).enumerated() {
+            let at = Pt(140 + Double(i % 5) * 280, 90 + Double(i / 5) * 390)
+            WareArt.draw(b.at(at, scale: 62), w.key, 1.3)
+            SubArt.draw(b.at(at + Pt(0, 205), scale: 78), 1.3, .init(cone: 0), Look([w.key]))
+        }
+        return (1400, 1560, [r])
     // Dressed up: `dress-ember-duck` is a whole sea with those on, drifting, thrown about, diving and paused. `dress-hats` is every hat in the window.
     case "dress-hats":
         for (i, w) in ([nil] + Ware.all.filter { $0.slot == .hat || $0.slot == .face }.map(Optional.some)).enumerated() {

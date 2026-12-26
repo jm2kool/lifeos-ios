@@ -17,6 +17,9 @@ struct Glow {
 
     private(set) var strength = 0.0
     private var burst = 0.0
+    /// A subject's sea lights up in that subject's colour, with only a hint of the rest.
+    var tint = RGBA("#7CF5E0"), tinted = 0.0
+    private func ink(_ k: Double) -> RGBA { let i = Self.ink(k); return tinted < 0.01 ? i : i.mix(tint.mix(i, 0.26), tinted) }
 
     mutating func wake() { burst = 1 }
 
@@ -36,7 +39,7 @@ struct Glow {
                 let q = Double(j) / 8
                 return Pt(size.x * (0.1 + 0.4 * f) + sin(q * 4.2 + t * 0.42 + f * 1.9) * size.x * 0.2, size.y * (1.06 - 1.12 * q))
             }
-            let shades = stride(from: 0.0, through: 1.0, by: 0.25).map { q in Stop(Self.ink(q * 0.7 + f * 0.3 - t * 0.09).alpha(lit * 0.034 * sin(.pi * (0.12 + q * 0.76))), q) }
+            let shades = stride(from: 0.0, through: 1.0, by: 0.25).map { q in Stop(ink(q * 0.7 + f * 0.3 - t * 0.09).alpha(lit * 0.034 * sin(.pi * (0.12 + q * 0.76))), q) }
             for wide in [0.56, 0.46, 0.37, 0.29, 0.21, 0.14, 0.08, 0.035] {
                 b.fill(.ribbon(line) { q in size.x * wide * (0.35 + 0.65 * sin(.pi * q)) * (1 + 0.25 * sin(t * 0.8 + q * 7 + f)) }, .linear(shades, from: Pt(0, size.y), to: .zero), glow: true)
             }
@@ -53,21 +56,21 @@ struct Glow {
             guard (sin(turn) > 0) == front else { continue }
             let near = 0.5 + 0.5 * sin(turn)
             let p = Pt(sub.x + cos(turn) * (scale * 1.25 + c * size.x * 0.3), size.y * (1.04 - 1.08 * up))
-            let k = lit * sin(.pi * up) * (0.3 + 0.7 * near), ink = Self.ink(up + a * 0.4 - t * 0.12), r = 0.8 + near * (1.1 + c * 1.5)
-            b.light(p, r * 4.5, ink.alpha(k * 0.42))
-            b.fill(.circle(p, r), ink.lighter(0.45).alpha(k), glow: true)
+            let k = lit * sin(.pi * up) * (0.3 + 0.7 * near), shade = ink(up + a * 0.4 - t * 0.12), r = 0.8 + near * (1.1 + c * 1.5)
+            b.light(p, r * 4.5, shade.alpha(k * 0.42))
+            b.fill(.circle(p, r), shade.lighter(0.45).alpha(k), glow: true)
         }
         guard front else { return }
         for i in 0..<3 {
             let from = Double(i) * 0.14, q = (1 - burst - from) / (1 - from)
-            if burst > 0, q > 0 { b.stroke(.circle(sub, scale * 1.1 + q * size.y * 0.55), Self.ink(q * 0.8 + from * 2).alpha(pow(1 - q, 1.7) * 0.9), 2 + 7 * (1 - q), glow: true) }
+            if burst > 0, q > 0 { b.stroke(.circle(sub, scale * 1.1 + q * size.y * 0.55), ink(q * 0.8 + from * 2).alpha(pow(1 - q, 1.7) * 0.9), 2 + 7 * (1 - q), glow: true) }
         }
     }
 
     /// A rim of light around the hull.
     func halo(_ b: Brush, _ sub: Pt, _ scale: Double, _ t: Double) {
         guard lit > 0.01 else { return }
-        for i in 0..<4 { b.light(sub + .polar(t * 0.9 + Double(i) * .pi / 2, scale * 0.75), scale * 1.9, Self.ink(Double(i) / 4 + t * 0.1).alpha(0.3 * lit)) }
+        for i in 0..<4 { b.light(sub + .polar(t * 0.9 + Double(i) * .pi / 2, scale * 0.75), scale * 1.9, ink(Double(i) / 4 + t * 0.1).alpha(0.3 * lit)) }
     }
 }
 

@@ -7,7 +7,7 @@ struct SpeciesFacts: Equatable, Sendable {
     var home: String
     var about: String
 
-    static func of(_ s: Species) -> SpeciesFacts { all[s.name] ?? SpeciesFacts(size: "Hard to say", home: "\(s.from) m down and deeper", about: s.fact) }
+    static func of(_ s: Species) -> SpeciesFacts { all[s.name] ?? natives[s.name] ?? SpeciesFacts(size: "Hard to say", home: "\(s.from) m down and deeper", about: s.fact) }
 
     static let all: [String: SpeciesFacts] = [
         "Moon jelly": .init(size: "Up to 40 cm across", home: "Coasts all over the world",
@@ -58,5 +58,49 @@ struct SpeciesFacts: Equatable, Sendable {
             about: "This one isn't in any book, because we made it up. That said, most of the deep sea has never been seen by anyone, so don't rule it out. It has no opinion on being discovered."),
         "Unnamed, round": .init(size: "Round", home: "Just outside the window",
             about: "Also made up, and quite relaxed about it. Real new animals turn up on almost every trip to the bottom of the sea. Most of them have to wait years for a name, so this one is in good company."),
+    ]
+
+    /// The ones that only live in one subject's sea.
+    static let natives: [String: SpeciesFacts] = [
+        "Narwhal": .init(size: "Up to about 5 m, without the tusk", home: "The cold seas of the Arctic",
+            about: "The tusk is a tooth that grows out through the lip in a spiral, up to about 3 m long. Mostly males have one, and now and then one has two. For centuries they were sold in Europe as unicorn horns."),
+        "Sperm whale": .init(size: "Males up to about 18 m", home: "Deep water in every ocean",
+            about: "The biggest hunter with teeth, and the biggest brain of any animal. It dives more than a kilometre for squid and can hold its breath for over an hour. They sleep upright, hanging in the water like bookmarks."),
+        "Pistol shrimp": .init(size: "Mostly 3 to 5 cm", home: "Warm, shallow seas and reefs",
+            about: "One claw is far bigger than the other. It snaps shut so fast that it leaves a bubble behind, and when that collapses there's a bang and a tiny flash. A whole colony crackles loudly enough to bother submarines' listening gear."),
+        "Humpback whale": .init(size: "Up to about 16 m", home: "Every ocean, moving with the seasons",
+            about: "The males sing long songs with parts that repeat, and everyone in one area sings much the same one. It changes a little at a time, and new songs can spread from group to group right across an ocean."),
+        "Olive ridley turtle": .init(size: "About 60 to 70 cm", home: "Warm parts of the Pacific, Indian and Atlantic oceans",
+            about: "Thousands of females come ashore together to lay their eggs, which is called an arribada. Some of the biggest in the world happen on the beaches of Odisha, in India. The temperature of the sand decides whether an egg becomes male or female."),
+        "Peacock mantis shrimp": .init(size: "Up to about 18 cm", home: "Reefs in the Indian and Pacific oceans",
+            about: "Neither a peacock, a mantis nor a shrimp. It hits its food with two club-like arms that move so fast the water around them boils for an instant. Its eyes have at least a dozen kinds of colour sensor. Yours have three."),
+        "Chambered nautilus": .init(size: "The shell is up to about 25 cm across", home: "Reef slopes in the Indian and Pacific oceans",
+            about: "It lives in the newest and biggest room of its shell, and seals off the old ones behind it. They hold gas and a little water, which is how it floats. The shell keeps very nearly the same shape as it grows, a curve called a logarithmic spiral."),
+        "Sunflower sea star": .init(size: "Up to about 1 m across", home: "The Pacific coast of North America",
+            about: "One of the biggest sea stars, and one of the fastest: it can cover about a metre in a minute, on thousands of tiny tube feet. It's critically endangered since a disease swept the coast from 2013."),
+        "Archerfish": .init(size: "Mostly 10 to 20 cm", home: "River mouths and mangroves from India to the Pacific",
+            about: "It spits a jet of water at insects above the surface and knocks them in. Light bends as it leaves the water, so the insect isn't quite where it seems to be, and the fish corrects for that."),
+        "Torpedo ray": .init(size: "The biggest reach about 1.8 m", home: "The seabed in warm and mild seas",
+            about: "Two organs beside its head work like stacks of tiny batteries, and the biggest kinds can give a shock of around 200 volts. The Romans used live ones to treat headaches and gout. The weapon is named after the fish."),
+        "Blue sea dragon": .init(size: "About 3 cm", home: "The surface of warm open oceans",
+            about: "A sea slug that floats upside down, held up by a bubble of air it has swallowed. It eats the Portuguese man o' war and keeps the strongest stings in the tips of its fingers. Don't pick one up."),
+        "Blue-ringed octopus": .init(size: "Up to about 20 cm with its arms out", home: "Rock pools and reefs from Japan to Australia",
+            about: "Most of the time it's plain and sandy. Worried, it flashes bright blue rings. Its bite carries tetrodotoxin, the poison that pufferfish have, and there's no antidote. The poison is made by bacteria that live in it."),
+        "Leafy seadragon": .init(size: "Up to about 35 cm", home: "Only the south coast of Australia",
+            about: "A relation of the seahorse. The leaves don't help it swim, they're only a disguise. The female lays her eggs on the male's tail and he carries them until they hatch. It has no teeth and no stomach."),
+        "Immortal jellyfish": .init(size: "About 4.5 mm across", home: "Warm and mild seas around the world",
+            about: "Hurt or starving, the grown-up jellyfish can turn itself back into a polyp, the stage it grew from, and begin again. In theory it can do that over and over. In practice something usually eats it."),
+        "Green turtle": .init(size: "Up to about 1.2 m", home: "Warm seas around the world",
+            about: "Females cross hundreds of kilometres of open sea, some much more, to lay their eggs near the beach they hatched on. They can sense the Earth's magnetic field and use it to find the way. The green is the colour of its fat, not its shell."),
+        "Whale shark": .init(size: "The biggest measured was over 18 m", home: "Warm seas around the world",
+            about: "The biggest fish alive, and it eats some of the smallest things: plankton, little fish and eggs. The pattern of spots is different on every one. Scientists tell them apart with software first written for mapping stars."),
+        "Horseshoe crab": .init(size: "Up to about 60 cm with the tail", home: "Coasts of eastern North America and of Asia",
+            about: "Not a crab at all: it's closer to spiders. Ones very like it were around some 445 million years ago, long before the dinosaurs. It has blue blood, which has been used to check that medicines are clean."),
+        "Coelacanth": .init(size: "Up to about 2 m", home: "Deep rocky slopes off Africa and Indonesia",
+            about: "Known only from fossils, and thought to have died out with the dinosaurs, until one was caught off South Africa in 1938. Marjorie Courtenay-Latimer, who ran the local museum, spotted it. It may live for about a hundred years."),
+        "Bottlenose dolphin": .init(size: "2 to 4 m", home: "Warm and mild seas around the world",
+            about: "It sends out clicks and listens to the echoes to work out what's there. Each one makes up a whistle of its own when it's young, and others copy that whistle to call it. It sleeps with half its brain at a time."),
+        "Cuttlefish": .init(size: "From a few centimetres to about 50 cm", home: "Shallow seas, though not around the Americas",
+            about: "Millions of tiny bags of colour in its skin open and close to make patterns, which can change in under a second. As far as anyone can tell it's colour-blind. It has three hearts and blue-green blood."),
     ]
 }

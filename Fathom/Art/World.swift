@@ -51,6 +51,9 @@ final class World {
     /// What time of day it is up there.
     var light = Daylight.day
     var calm = false
+    /// Whose sea it is, and that subject's colour. Neither is open water, as it always was.
+    var realm: Realm?
+    var hue: String?
     /// What's on the sub, and round it.
     var look = Look()
     /// Where the sub is being held, if a finger has it.
@@ -94,6 +97,11 @@ final class World {
     /// Which side of the sub they trail on, -1 or 1, and how far across they are.
     private var side = -1.0, across = -1.0
     private var shownDepth = 0.0
+    /// The sea that's showing, and how much of it is.
+    private var scene: Realm?, sceneK = 0.0, tone = RGBA("#7FD6FF"), toned = 0.0, sunk = 0.0, begun = false
+    /// On the way to another sea: how long it's been, and which way, -1 or 1.
+    private var voyage: (t: Double, way: Double)?
+    var sailing: Bool { voyage != nil }
     private var sky: Daylight?
     private var plankton = Plankton()
     private var lamp = 1.0, thrust = 0.0, rush = 0.0, wobble = 0.0
@@ -234,6 +242,43 @@ final class World {
     func node(_ id: UUID) -> Node? { strays.first { $0.guest.id == id } }
     private func local() -> [Species] { Species.all.filter { Int(depth) >= $0.from && Int(depth) <= $0.to } }
 
+    // MARK: Another sea
+
+    /// Up to the surface, across, and down into the next one. Say which sea it is by setting `realm`, `hue` and `depth` as usual.
+    func sail(_ way: Double) {
+        guard !calm else { return }
+        voyage = (0, way < 0 ? -1 : 1)
+        grab(nil)
+        shine = nil
+    }
+
+    /// Where a journey is at: up by 1, out of the picture by `turn`, across by `down`, and home by `end`.
+    private static let turn = 1.45, down = 2.0, end = 3.1
+
+    private func carry(_ dt: Double) {
+        let goal = hue.map { RGBA($0) }
+        func become() { scene = realm; toned = goal == nil ? 0 : 1; if let g = goal { tone = g } }
+        guard begun else { begun = true; sceneK = realm == nil ? 0 : 1; return become() }
+        guard let v = voyage else {
+            if scene != realm { sceneK = max(0, sceneK - dt * 1.8); if sceneK == 0 { scene = realm } } else { sceneK += ((realm == nil ? 0 : 1) - sceneK) * min(1, dt * 1.6) }
+            if let g = goal { tone = toned < 0.02 ? g : tone.mix(g, min(1, dt * 2.4)) }
+            toned += ((goal == nil ? 0 : 1) - toned) * min(1, dt * 2.4)
+            return
+        }
+        let t = v.t + dt
+        if v.t < Self.turn, t >= Self.turn {
+            // Out of sight: this is where one sea becomes the other.
+            let to = Pt(size.x / 2 - v.way * (size.x / 2 + 90), sub.y), jump = to - sub
+            sub = to
+            for n in strays { n.at = n.at + jump }
+            for p in pets { p.at = p.at + jump }
+            visitors = []
+            become()
+        }
+        sceneK += ((t < 0.7 || t > Self.down ? 1 : 0) * (scene == nil ? 0 : 1) - sceneK) * min(1, dt * 4)
+        voyage = t >= Self.end ? nil : (t, v.way)
+    }
+
     // MARK: Moving
 
     private var last: Double?
@@ -252,7 +297,9 @@ final class World {
     func step(_ raw: Double) {
         let dt = min(1 / 20, max(0, raw))
         time += dt
-        shownDepth += (depth - shownDepth) * min(1, dt * 2.2)
+        carry(dt)
+        let above = voyage.map { $0.t < Self.down } ?? false
+        shownDepth += ((above ? 0 : depth) - shownDepth) * min(1, dt * (above ? 4.5 : 2.2))
         rush = max(0, rush - dt * 0.55)
         wobble = max(0, wobble - dt * 1.4)
 
@@ -283,6 +330,11 @@ final class World {
         // Held, it follows the finger. Let go, it swings on its line for a while before it settles.
         var stiff = 20.0, damping = 0.8
         if mode == .drifting, let g = grabbed { home = g; stiff = 190; damping = 0.72 } else if loose > 0 { stiff = 24; damping = calm ? 0.9 : 0.8 - 0.62 * loose }
+        if let v = voyage {
+            home = Pt(size.x / 2 + (v.t > 1 && v.t < Self.turn ? v.way * (size.x / 2 + 130) : 0), v.t < Self.down ? size.y * 0.47 + sin(time * 2) * 3 : home.y)
+            stiff = v.t > 1 && v.t < Self.down ? 46 : 20
+            damping = 0.95
+        }
         loose = max(0, loose - dt / 3.4)
         subSpeed = subSpeed + ((home - sub) * stiff - subSpeed * (2 * stiff.squareRoot() * damping)) * dt
         sub = sub + subSpeed * dt
@@ -291,12 +343,12 @@ final class World {
         thrust += (max(wantThrust, rush, min(1, subSpeed.length / 420)) - thrust) * min(1, dt * 4)
         point(dt)
         let under = mode == .choosing || mode == .diving || mode == .paused || mode == .adrift
-        tether += ((unbound && under && mode != .choosing ? 0 : 1) - tether) * min(1, dt * 3.2)
+        tether += (sailing || (unbound && under && mode != .choosing) ? -tether : 1 - tether) * min(1, dt * (sailing ? 9 : 3.2))
         clamps += (((unbound && mode == .choosing) || open > 0 || charge > 0.3 ? 1 : 0) - clamps) * min(1, dt * 7)
         for i in 0..<3 { ajar[i] += ((i < open ? 1 : 0) - ajar[i]) * min(1, dt * 16) }
         follow(dt)
         shownWords += ((mode == .drifting ? words : 0) - shownWords) * min(1, dt * 5)
-        swell.step(to: mode == .choosing ? level.map { Swell.y($0, size.y) } : nil, held: sliding, dt, calm: calm)
+        swell.step(to: above ? size.y * 0.44 : mode == .choosing ? level.map { Swell.y($0, size.y) } : nil, held: sliding, dt, calm: calm)
         // It wakes a little more for every minute you stay.
         let long = min(1, (follower?.seconds ?? 0) / 7_200)
         glow.step(to: hushed ? 0 : max(charge, unbound ? (mode == .choosing ? 0.55 : mode == .diving ? 0.26 + 0.3 * long : 0) : 0), dt)
@@ -314,7 +366,13 @@ final class World {
         // It's always the right light when you open the app, and changes gently after that.
         sky = sky?.mix(light, min(1, dt * 0.6)) ?? light
 
-        let fall = (mode == .diving ? 46.0 : mode == .adrift ? -20 : 5) * (calm ? 0.35 : 1) + rush * 1500
+        glow.tint = tone
+        glow.tinted = toned
+        // Coming up everything goes past downwards, and going down again it all comes back.
+        let trip = voyage.map { v in v.t < 1 ? -1100 * sin(.pi * v.t) : v.t > Self.down ? 1300 * sin(.pi * (v.t - Self.down) / (Self.end - Self.down)) : 0 } ?? 0
+        let fall = (mode == .diving ? 46.0 : mode == .adrift ? -20 : 5) * (calm ? 0.35 : 1) + rush * 1500 + trip
+        // Drifting, the scene hangs still. It goes by slowly on a dive, and fast on a drop.
+        sunk += ((mode == .diving ? 16.0 : 0) * (calm ? 0.35 : 1) + rush * 900 + trip * 0.7) * dt
         for i in specks.indices {
             specks[i].y -= fall * specks[i].z / size.y * dt
             specks[i].x += (sin(time * 0.3 + specks[i].tint * 20) * 0.004 * bob + leaning * 0.05 * specks[i].z) * dt
@@ -487,6 +545,15 @@ final class World {
         return (w[i - 1].1.mix(w[i].1, k), w[i - 1].2.mix(w[i].2, k))
     }
 
+    /// The water in the subject's own colour. It never goes quite as black as open water, or they'd all look the same further down.
+    private func coloured() -> (RGBA, RGBA) {
+        let (top, mid) = shade(), deep = min(1, shownDepth / 3_000)
+        // Greyed out, a warm colour turns to mud, so it's made stronger before it's made darker.
+        let low = min(tone.r, tone.g, tone.b) * 0.6, high = max(tone.r, tone.g, tone.b), k = high / max(0.01, high - low)
+        let deepened = RGBA((tone.r - low) * k, (tone.g - low) * k, (tone.b - low) * k)
+        return (top.mix(deepened.darker(0.46 + 0.22 * deep), 0.82 * toned), mid.mix(deepened.darker(0.74 + 0.1 * deep), 0.82 * toned))
+    }
+
     private func closer(_ b: Brush) -> Brush {
         let e = max(0, min(1, boarding))
         guard e > 0 else { return b }
@@ -497,7 +564,7 @@ final class World {
     func draw(_ plain: Brush) {
         let b = closer(plain)
         let W = size.x, H = size.y
-        let (top, mid) = shade()
+        let (top, mid) = coloured()
         let sky = sky ?? light
         // The sun never reached the deep, so it isn't missed there at night.
         let near = max(0, 1 - shownDepth / 420), sun = 1 - 0.74 * (1 - sky.sun) * max(0, 1 - shownDepth / 1_400)
@@ -516,6 +583,10 @@ final class World {
         if glowing > 0.01 { lowSun(above, glowing, sky) }
         moonlight(above, sky.moon * (0.1 + 0.9 * max(0, 1 - shownDepth / 460)))
         glow.curtains(b, size, time)
+        if let s = scene, sceneK > 0.01 {
+            let study = mode == .diving || mode == .paused || mode == .adrift
+            SeaArt.draw(b.at(.zero, strength: sceneK), s, .init(size: size, time: calm ? 2.4 : time, sunk: sunk, depth: shownDepth, surface: swell.at + 14, ink: tone, quiet: study, calm: calm))
+        }
         for v in visitors where v.at.y > swell.at + v.size {
             let fade = min(1, v.age / 1.2, max(0, v.life - v.age) / 1.6)
             if v.dash > 0.02 { b.light(v.at, v.size * 3, RGBA(v.species.color, 0.75 * v.dash * fade)) }

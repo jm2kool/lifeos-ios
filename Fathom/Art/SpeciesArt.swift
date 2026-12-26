@@ -3,6 +3,7 @@ import Foundation
 /// The animals you meet. Six body plans, drawn as thin glowing glass, each facing right around (0, 0) at about radius 1.
 enum SpeciesArt {
     static func draw(_ b: Brush, _ s: Species, _ t: Double, glow: Double = 1) {
+        if s.sea != nil { return NativeArt.draw(b, s.name, RGBA(s.color), t, glow: glow) }
         let c = RGBA(s.color)
         var seed = Seed(UInt64(s.name.unicodeScalars.reduce(7) { $0 &* 31 &+ Int($1.value) } & 0xFFFFFF))
         let v = seed.unit()

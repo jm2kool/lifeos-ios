@@ -15,6 +15,8 @@ struct Ware: Identifiable, Equatable, Sendable {
     var price = 0
     /// How deep all your diving has to add up to before it can turn up. Only for what's found.
     var from = 0
+    /// Only drifts by in this subject's sea. `from` is then how deep that one sea has to be.
+    var sea: Realm?
     var id: String { key }
     var isFound: Bool { price == 0 }
 
@@ -98,6 +100,27 @@ struct Ware: Identifiable, Equatable, Sendable {
         .init(key: "trampoline", name: "A trampoline", line: "Mind the pipes.", slot: .room, price: 75),
         .init(key: "disco", name: "A disco ball", line: "Every fish is a dance floor.", slot: .room, price: 90),
         .init(key: "arcade", name: "An arcade machine", line: "The high score belongs to a crab.", slot: .room, price: 140),
+        // Only in one subject's sea
+        .init(key: "quillcap", name: "Cap with a quill", line: "For writing things down before you forget them.", slot: .hat, from: 100, sea: .stories),
+        .init(key: "bookstop", name: "An open book", line: "Turns its own pages. No spoilers.", slot: .topper, from: 450, sea: .stories),
+        .init(key: "paperhat", name: "Newspaper hat", line: "Yesterday's news. Still fits.", slot: .hat, from: 100, sea: .words),
+        .init(key: "megaphone", name: "A megaphone", line: "Every word counts. Some count twice.", slot: .topper, from: 450, sea: .words),
+        .init(key: "pagri", name: "Marigold turban", line: "Tied by an expert. Don't ask it to do it again.", slot: .hat, from: 100, sea: .verses),
+        .init(key: "diya", name: "A diya", line: "A little flame that isn't bothered by the ocean.", slot: .topper, from: 450, sea: .verses),
+        .init(key: "cubehat", name: "Puzzle cube hat", line: "Solved, apart from one side.", slot: .hat, from: 100, sea: .numbers),
+        .init(key: "abacus", name: "An abacus", line: "Counts the bubbles.", slot: .topper, from: 450, sea: .numbers),
+        .init(key: "atomhat", name: "Atom hat", line: "Mostly empty space. The hat, not you.", slot: .hat, from: 100, sea: .forces),
+        .init(key: "orrery", name: "A tiny solar system", line: "The planets go round. Gravity said so.", slot: .topper, from: 450, sea: .forces),
+        .init(key: "labgoggles", name: "Lab goggles", line: "Safety first, even at depth.", slot: .hat, from: 100, sea: .potions),
+        .init(key: "flask", name: "A bubbling flask", line: "Don't ask what's in it. It might answer.", slot: .topper, from: 450, sea: .potions),
+        .init(key: "mushroomcap", name: "Toadstool cap", line: "Grew overnight.", slot: .hat, from: 100, sea: .life),
+        .init(key: "helix", name: "A spiral of DNA", line: "Instructions for a submarine, probably.", slot: .topper, from: 450, sea: .life),
+        .init(key: "explorerhat", name: "Explorer's hat", line: "Has been lost in eleven countries.", slot: .hat, from: 100, sea: .maps),
+        .init(key: "globe", name: "A globe", line: "Mostly blue. That's your bit.", slot: .topper, from: 450, sea: .maps),
+        .init(key: "crestedhelm", name: "Crested helmet", line: "Two thousand years old. One careful owner.", slot: .hat, from: 100, sea: .ages),
+        .init(key: "column", name: "A ruined column", line: "It held up a temple. Now it holds up a starfish.", slot: .topper, from: 450, sea: .ages),
+        .init(key: "antennahat", name: "Antenna hat", line: "Full bars, all the way down.", slot: .hat, from: 100, sea: .signals),
+        .init(key: "dish", name: "A satellite dish", line: "Listening. Nobody's said anything yet.", slot: .topper, from: 450, sea: .signals),
     ]
 }
 
@@ -162,7 +185,7 @@ enum Drift {
     static let chance = 0.45
     static func find(on dive: Session, reached: Int, had: Set<String>) -> Ware? {
         guard dive.focusedSeconds >= Rules.sightingNeeds else { return nil }
-        let left = Ware.all.filter { $0.isFound && $0.from <= reached && !had.contains($0.key) }.sorted { ($0.from, $0.key) < ($1.from, $1.key) }
+        let left = Ware.all.filter { $0.isFound && $0.sea == nil && $0.from <= reached && !had.contains($0.key) }.sorted { ($0.from, $0.key) < ($1.from, $1.key) }
         guard !left.isEmpty else { return nil }
         var s = Seed(dive.id)
         // Its own luck, apart from who turns up on the same dive.
@@ -170,5 +193,15 @@ enum Drift {
         // The first long dive always brings something, so you know it can.
         guard had.isEmpty || s.unit() < chance else { return nil }
         return s.pick(left)
+    }
+
+    /// Something that only drifts by in this sea, which comes before anything else. The hat turns up as soon as it's deep enough there.
+    static func find(on dive: Session, in sea: Realm, depth: Int, had: Set<String>) -> Ware? {
+        guard dive.focusedSeconds >= Rules.sightingNeeds else { return nil }
+        let home = Ware.all.filter { $0.sea == sea }
+        guard let w = home.first(where: { $0.from <= depth && !had.contains($0.key) }) else { return nil }
+        var s = Seed(dive.id)
+        for _ in 0..<11 { _ = s.unit() }
+        return w == home.first || s.unit() < 0.6 ? w : nil
     }
 }
