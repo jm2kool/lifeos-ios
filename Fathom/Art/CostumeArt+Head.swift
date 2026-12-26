@@ -11,6 +11,8 @@ extension CostumeArt {
         case "divehelm": 0.88
         case "tophat", "partyhat": -0.45
         case "jellyhat": 0.1
+        case "cubehat": -0.32
+        case "crestedhelm": 0.24
         default: -0.14
         }
     }
@@ -24,7 +26,7 @@ extension CostumeArt {
             if cos(turn) > -0.2 { b.fill(.smooth([Pt(-0.66 + x * 0.6, -0.3), Pt(0.66 + x * 0.6, -0.3), Pt(0.56 + x * 1.5, 0.3), Pt(x * 1.7, 0.44), Pt(-0.56 + x * 1.5, 0.3)], closed: true), RGBA("#C98F14")) }
         case "jellyhat": feelers(b, turn, t, back: true)
         case "kelpwreath": wreath(b, turn, t, back: true)
-        default: break
+        default: seaBehind(b, key, turn, t)
         }
     }
 
@@ -100,7 +102,7 @@ extension CostumeArt {
                 for s in [-1.0, 1] { n.fill(.ellipse(Pt(s * 0.34 * k, -0.12), 0.22 * k, 0.26), c) }
             }
         case "divehelm": helmet(b, turn)
-        default: break
+        default: seaHat(b, key, turn, t)
         }
     }
 

@@ -15,6 +15,7 @@ enum SubDecor {
             case "periscope": (Pt(0.36, -1.52), 0.52)
             case "duck": (Pt(0.68, -1.12), 0.42)
             case "palm": (Pt(-0.86, -1.28), 0.6)
+            case let k where seaMiddles[k] != nil: seaMiddles[k] ?? (.zero, 1)
             default: (Pt(0.7, -1.3), 0.66)
             }
             let n = b.at(mid * (-0.92 / size), scale: 0.92 / size)
@@ -154,7 +155,7 @@ enum SubDecor {
         case "tricorn": b.fill(.smooth([Pt(-0.27, -0.15), Pt(-0.13, -0.15), Pt(0, -0.3), Pt(0.13, -0.15), Pt(0.27, -0.15), Pt(0.15, -0.08), Pt(0, -0.06), Pt(-0.15, -0.08)], closed: true), ink)
         case "divehelm":
             b.stroke(.circle(Pt(0, -0.01), 0.21), ink, 0.045); b.fill(.box(-0.17, 0.15, 0.34, 0.06, 0.02), ink); b.fill(.box(-0.035, -0.28, 0.07, 0.07, 0.02), ink)
-        default: break
+        default: if let k = look[.hat] { seaDressed(b, ink, k, t) }
         }
         // Ink on ink wouldn't show, so what's on the face catches the light.
         let shine = RGBA("#FFDFA0", 0.75)

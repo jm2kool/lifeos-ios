@@ -499,6 +499,15 @@ func sheet(_ name: String) -> (Double, Double, [Recorder]) {
             ReaderArt.draw(b.at(at, scale: 54), 1.3 + Double(j) * 0.4, p, Look([w.key]))
         } }
         return (1200, Double(list.count) * 220 + 10, [r])
+    // The hats that only turn up in one sea, close up and all the way round.
+    case "seahats":
+        let poses: [ReaderArt.Pose] = [.init(turn: 0), .init(turn: 0.5), .init(turn: 1), .init(turn: -1), .init(turn: 0.02, climb: 1), .init(turn: 0.02, climb: 0.5)]
+        for (i, w) in Ware.all.filter({ $0.sea != nil && $0.slot == .hat }).enumerated() { for (j, p) in poses.enumerated() {
+            let at = Pt(100 + Double(i % 2) * 1210 + Double(j) * 200, 300 + Double(i / 2) * 270)
+            b.fill(.box(at.x - 96, at.y - 246, 192, 262, 10), RGBA("#3A5058"))
+            ReaderArt.draw(b.at(at, scale: 78), 1.3 + Double(j) * 0.4, p, Look([w.key]))
+        } }
+        return (2410, 1410, [r])
     // Getting settled, and staying there: `down` is every way of doing it, `down-tea` one of them. The last is dressed up.
     case let n where n.hasPrefix("down"):
         let list = Lounge.allCases.filter { n == "down" || n == "down-\($0.rawValue)" }, look = Look(["cape", "buckethat", "raincoat"])
