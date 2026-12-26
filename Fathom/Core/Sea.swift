@@ -17,6 +17,14 @@ struct Sea: Equatable, Sendable {
     var washedUp: [Ware] = []
     var minutesToday = 0
     var minutesThisWeek = 0
+    /// How far down you've been in each subject's own sea, and in open water, which has no subject.
+    var seas: [UUID?: Int] = [:]
+
+    func reached(in subject: UUID?) -> Int { seas[subject] ?? 0 }
+    /// A stray only holds you up in the sea it belongs to.
+    func strays(in subject: UUID?) -> [Stray] { strays.filter { $0.block.subjectId == subject } }
+    func lift(in subject: UUID?) -> Int { min(Rules.maxLift, reached(in: subject), strays(in: subject).reduce(0) { $0 + $1.lift }) }
+    func depth(in subject: UUID?) -> Int { max(0, reached(in: subject) - lift(in: subject)) }
 
     var depth: Int { max(0, reached - lift) }
     var zone: Zone { Zone.at(depth) }
@@ -35,8 +43,12 @@ struct Sea: Equatable, Sendable {
     /// One dive in the logbook, and whoever turned up.
     struct Entry: Identifiable, Equatable, Sendable {
         var session: Session
+        /// Of all your diving together.
         var from: Int
         var to: Int
+        /// In that subject's sea.
+        var seaFrom = 0
+        var seaTo = 0
         var sighting: Species?
         var firstSighting = false
         /// Something to wear that came up with you.
@@ -46,19 +58,25 @@ struct Sea: Equatable, Sendable {
         var id: UUID { session.id }
     }
 
-    static func build(blocks: [Block], sessions: [Session], now: Date, calendar: Calendar) -> Sea {
+    static func build(blocks: [Block], sessions: [Session], now: Date, calendar: Calendar, realms: [UUID: Realm] = [:], opened: Date = Realm.opened) -> Sea {
         let dives = sessions.filter { $0.deletedAt == nil }.sorted { ($0.startedAt, $0.id.uuidString) < ($1.startedAt, $1.id.uuidString) }
         var sea = Sea()
         var seen: Set<String> = []
         for d in dives {
             let from = sea.reached
             sea.reached += d.metres
-            var e = Entry(session: d, from: from, to: sea.reached)
-            if d.focusedSeconds >= Rules.sightingNeeds, let s = Species.sighting(at: sea.reached, seed: Seed(d.id), seen: seen) {
+            let deep = sea.seas[d.subjectId] ?? 0, there = deep + d.metres
+            sea.seas[d.subjectId] = there
+            var e = Entry(session: d, from: from, to: sea.reached, seaFrom: deep, seaTo: there)
+            // Whoever and whatever is only in this sea comes first.
+            let realm = d.startedAt >= opened ? d.subjectId.flatMap { realms[$0] } : nil
+            let native = realm.flatMap { Species.native(of: $0, at: there, seed: Seed(d.id), seen: seen) }
+            let ours = realm.flatMap { Drift.find(on: d, in: $0, depth: there, had: Set(sea.washedUp.map(\.key))) }
+            if d.focusedSeconds >= Rules.sightingNeeds, let s = native ?? Species.sighting(at: sea.reached, seed: Seed(d.id), seen: seen) {
                 e.sighting = s
                 e.firstSighting = seen.insert(s.name).inserted
             }
-            if let w = Drift.find(on: d, reached: sea.reached, had: Set(sea.washedUp.map(\.key))) {
+            if let w = ours ?? Drift.find(on: d, reached: sea.reached, had: Set(sea.washedUp.map(\.key))) {
                 e.washedUp = w
                 sea.washedUp.append(w)
             }

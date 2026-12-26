@@ -84,13 +84,20 @@ final class Ship {
     private(set) var spotted: Species?
     @ObservationIgnored private var forget: Task<Void, Never>?
 
-    /// Choosing how deep to go, and for which subject if you picked one.
+    /// The sea you went to yourself. Without one, you're in the sea you need next.
+    struct Berth: Equatable { var subject: UUID? }
+    var visited: Berth?
+    /// On the way to another one, with nothing written on the water.
+    var sailing = false
+    @ObservationIgnored private var closedAt: Date?
+
+    /// Choosing how deep to go, and what for if you picked something.
     struct Choice: Equatable {
-        var subject: UUID?
+        var pick: Pick?
         /// Going over something again takes as long as it needs. It starts there, and your usual length is left alone.
         var suggested: Int?
     }
-    private(set) var choice: Choice?
+    var choice: Choice?
     /// Where the water stands, in minutes. 0 is no limit.
     private(set) var length = 45
     /// How long it would really be: a dive comes up in time for a meal.
@@ -123,11 +130,13 @@ final class Ship {
 
     /// The big button. Whatever you picked, or whatever the plan says, or just open water.
     func dive(_ block: Block? = nil, subject: UUID? = nil, minutes: Int? = nil) {
+        dive(block.map { Pick($0) } ?? subject.map { Pick(subject: $0) } ?? resting, minutes: minutes)
+    }
+
+    func dive(_ p: Pick, minutes: Int? = nil) {
         guard captain.dive == nil || captain.dive?.phase == .resting else { return }
-        let target = subject == nil ? block ?? store.target : block
-        let over = subject == nil && target == nil ? store.chapter(store.again) : nil
-        let long = minutes ?? target.flatMap(store.revision) ?? over?.minutes
-        descend { captain.start(target, subject: subject, chapter: over, minutes: long) }
+        let block = store.block(p.block), part = store.isPart(p)
+        descend { captain.start(block, subject: p.subject, chapter: block == nil || part ? store.chapter(p.chapter) : nil, part: part, minutes: minutes ?? store.minutes(for: p)) }
     }
 
     /// Landed, and going straight back down.
@@ -146,6 +155,7 @@ final class Ship {
         aboard = false
         touched = nil
         choice = nil
+        visited = nil
         world.charge = 0
         world.clampUp()
         world.drop(0.9)
@@ -165,15 +175,23 @@ final class Ship {
 
     // MARK: How deep?
 
-    func choose(subject: UUID? = nil) {
-        guard captain.dive == nil else { return }
-        let suggested = subject == nil ? store.goingOver : nil
+    /// No limit is something you decide each time, never where it starts.
+    var usualLength: Int {
         let usual = store.settings.dialled, last = UserDefaults.standard.integer(forKey: "lastLength")
-        // No limit is something you decide each time, never where it starts.
-        length = suggested ?? (usual != Length.free ? usual : last > 0 ? last : 45)
+        return usual != Length.free ? usual : last > 0 ? last : 45
+    }
+
+    func begin(at minutes: Int) {
+        length = minutes
         world.level = length == Length.free ? nil : Length.level(length)
         world.sliding = false
-        withAnimation(.smooth(duration: 0.45)) { choice = Choice(subject: subject, suggested: suggested) }
+    }
+
+    func choose() {
+        guard captain.dive == nil, !sailing else { return }
+        let suggested = store.minutes(for: resting)
+        begin(at: suggested ?? usualLength)
+        withAnimation(.smooth(duration: 0.45)) { choice = Choice(suggested: suggested) }
         updateSea()
     }
 
@@ -182,7 +200,10 @@ final class Ship {
         updateSea()
     }
 
-    func go() { dive(subject: choice?.subject, minutes: length) }
+    func go(minutes: Int? = nil) {
+        guard !sailing else { return }
+        dive(aim, minutes: minutes ?? length)
+    }
 
     /// The water follows your finger.
     func slide(to level: Double) {
@@ -274,7 +295,7 @@ final class Ship {
     func goOver(_ c: Chapter) {
         guard captain.dive == nil || captain.dive?.phase == .resting else { return }
         if captain.dive != nil { captain.endBreak() }
-        withAnimation(.snappy) { store.again = c.id }
+        withAnimation(.snappy) { store.again = c.id; visited = nil }
         showsSettings = false
         rating = nil
         place = .now
@@ -330,7 +351,7 @@ final class Ship {
         let now = Date()
         if lastPlay.map({ now.timeIntervalSince($0) > 25 }) ?? true { playSince = now }
         lastPlay = now
-        guard captain.dive == nil, let since = playSince, now.timeIntervalSince(since) > 30, !store.sea.strays.isEmpty, !pointing else { return }
+        guard captain.dive == nil, let since = playSince, now.timeIntervalSince(since) > 30, !strays.isEmpty, !pointing else { return }
         withAnimation(.snappy) { pointing = true }
         world.pointing = true
         Feel.tick()
@@ -374,8 +395,13 @@ final class Ship {
         let sea = store.sea
         let choosing = choice != nil && place == .now && captain.dive == nil
         // While you choose, the water is already the colour of where you'd end up.
-        world.depth = choosing ? Double(sea.reached + (length == Length.free ? 700 : Rules.metres(seconds: length * 60)))
-            : Double(captain.dive.map { $0.isUnderway ? $0.depth(at: captain.now) : sea.depth } ?? sea.depth)
+        // A dive keeps its sea until its break is over. Saved air has no dive, so no sea of its own.
+        let subject: UUID?
+        if let d = captain.dive, d.fromTank == nil { subject = d.subjectId } else { subject = choosing ? aim.subject : berth }
+        world.realm = store.realm(subject)
+        world.hue = store.realm(subject) == nil ? nil : store.colorHex(subject)
+        world.depth = choosing ? Double(sea.reached(in: subject) + (length == Length.free ? 700 : Rules.metres(seconds: length * 60)))
+            : Double(captain.dive.flatMap { $0.isUnderway ? $0.depth(at: captain.now) : nil } ?? sea.depth(in: subject))
         world.unbound = choosing ? length == Length.free : captain.dive.map { $0.free && $0.isUnderway } ?? false
         world.follower = captain.landing?.light.map { ($0.id, Double($0.seconds)) } ?? captain.dive.flatMap { $0.free && $0.isUnderway ? ($0.id, $0.focused(at: captain.now)) : nil }
         world.light = Daylight.at(Date(), .current)
@@ -389,7 +415,7 @@ final class Ship {
         case nil: world.mode = choosing ? .choosing : place == .now ? .drifting : place == .plan ? .planning : .reading
         }
         let shaken = captain.dive.map { $0.isUnderway && $0.focused(at: captain.now) >= Double(Rules.shakesThemOff) } ?? false
-        var guests = shaken ? [] : sea.strays.map { World.Guest(id: $0.id, look: look($0.block, $0.stage), holding: $0.holding) }
+        var guests = shaken ? [] : sea.strays(in: subject).map { World.Guest(id: $0.id, look: look($0.block, $0.stage), holding: $0.holding) }
         if let l = captain.landing, let id = l.stray, let b = l.block { guests = [World.Guest(id: id, look: look(b, l.session.strayPushes), holding: false)] }
         world.invite(guests)
         // Everyone who stayed has grown into a hat.
@@ -462,6 +488,9 @@ final class Ship {
 
     func opened() {
         open = true
+        // Back after a while, it opens in the sea you need next.
+        if let away = closedAt, Date().timeIntervalSince(away) > 15 * 60, captain.dive == nil { visited = nil }
+        closedAt = nil
         captain.returned()
         store.refresh()
         // The plan follows you when you travel.
@@ -476,6 +505,7 @@ final class Ship {
 
     func closed() {
         open = false
+        closedAt = Date()
         Hum.shared.play(false, depth: world.depth)
         captain.left()
         courier.close()

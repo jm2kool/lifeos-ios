@@ -60,6 +60,7 @@ final class Deck: NSObject, UIApplicationDelegate, UNUserNotificationCenterDeleg
             case Alerts.dipNow: ship.dive(block, minutes: 5)
             default:
                 ship.place = .now
+                ship.visited = nil
                 ship.store.chosen = block.id
             }
         }

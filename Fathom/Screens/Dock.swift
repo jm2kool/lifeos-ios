@@ -34,10 +34,10 @@ struct Dock: View {
         let choosing = ship.choice != nil
         round(choosing ? "xmark" : "calendar", choosing ? "Back" : "Plan", on: ship.place == .plan) { choosing ? ship.stopChoosing() : ship.toggle(.plan) }.glassEffectID("left", in: glass)
         if ship.place == .now {
-            DiveButton(minutes: choosing ? ship.actual : nil, about: store.target.map(store.title) ?? store.chapter(store.again)?.name, lit: choosing || !eating) {
+            DiveButton(minutes: choosing ? ship.actual : nil, about: ship.aim == .open ? nil : store.title(ship.aim), lit: choosing || !eating) {
                 choosing ? ship.go() : ship.choose()
             } hold: {
-                ship.dive(subject: ship.choice?.subject, minutes: Length.free)
+                ship.go(minutes: Length.free)
             } almost: {
                 ship.almost()
             }

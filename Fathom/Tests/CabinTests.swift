@@ -130,5 +130,6 @@ final class CabinTests: XCTestCase {
 
     func testEverySpeciesHasItsFacts() {
         XCTAssertEqual(Set(SpeciesFacts.all.keys), Set(Species.all.map(\.name)))
+        XCTAssertEqual(Set(SpeciesFacts.natives.keys), Set(Species.natives.map(\.name)))
     }
 }

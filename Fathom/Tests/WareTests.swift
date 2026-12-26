@@ -106,7 +106,7 @@ final class WareTests: XCTestCase {
         let here = sea(dives), there = sea(dives.reversed())
         XCTAssertEqual(here.washedUp, there.washedUp, "the order they arrive in doesn't matter")
         XCTAssertEqual(Set(here.washedUp.map(\.key)).count, here.washedUp.count)
-        XCTAssertEqual(here.washedUp.count, Ware.all.filter(\.isFound).count, "twenty thousand metres is enough for all of them")
+        XCTAssertEqual(here.washedUp.count, Ware.all.filter { $0.isFound && $0.sea == nil }.count, "twenty thousand metres is enough for all of them")
         XCTAssertEqual(here.log.compactMap(\.washedUp), here.washedUp)
     }
 

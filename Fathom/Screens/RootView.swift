@@ -56,6 +56,8 @@ struct RootView: View {
         .onChange(of: store.look) { ship.updateSea(); ship.cabin.look = store.look }
         .onChange(of: store.chosen) { ship.updateSea() }
         .onChange(of: store.again) { ship.updateSea() }
+        .onChange(of: ship.berth) { ship.updateSea() }
+        .onChange(of: captain.dive?.subjectId) { ship.updateSea() }
         .task {
             // Blocks start, slip and swim off by themselves, so look at the clock now and then.
             while !Task.isCancelled {

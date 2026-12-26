@@ -32,6 +32,8 @@ struct Dive: Codable, Equatable, Sendable {
     var carriesOn: Bool?
     /// A past paper for this test.
     var testId: UUID?
+    /// Only one of the chapters in its block.
+    var part: Bool?
 
     init(id: UUID = UUID(), block: Block? = nil, title: String, subjectId: UUID? = nil, chapterId: UUID? = nil, startedAt: Date,
          plannedMinutes: Int, strayPushes: Int = 0, fromDepth: Int = 0) {
@@ -165,7 +167,7 @@ struct Dive: Codable, Equatable, Sendable {
                         endedAt: max(startedAt, endedAt ?? startedAt), focusedSeconds: seconds, plannedMinutes: plannedSeconds / 60,
                         driftCount: driftCount, driftSeconds: driftSeconds, strayPushes: strayPushes, outcome: outcome)
         s.testId = testId
-        s.bonusM = carriesOn == true ? 0 : Rules.bonus(block: block, startedAt: startedAt, focusedSeconds: seconds)
+        s.bonusM = carriesOn == true ? 0 : Rules.bonus(block: part == true && (block?.pushCount ?? 0) > 0 ? nil : block, startedAt: startedAt, focusedSeconds: seconds)
         if free { s.bonusM += Rules.fall(seconds: seconds) }
         return s
     }

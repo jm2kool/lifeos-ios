@@ -6,6 +6,8 @@ import SwiftUI
 final class Store {
     private(set) var book = Book()
     private(set) var sea = Sea()
+    /// Which sea is each subject's.
+    private(set) var realms: [UUID: Realm] = [:]
     private(set) var now = Date()
     private(set) var focus = Now.open
     /// A stray you picked to do next, instead of what the plan says.
@@ -162,7 +164,9 @@ final class Store {
 
     func refresh(at date: Date = Date()) {
         now = date
-        sea = Sea.build(blocks: book.blocks, sessions: book.sessions, now: date, calendar: .current)
+        let own = Dictionary(uniqueKeysWithValues: subjects.enumerated().map { ($1.id, Realm.of($1.name, place: $0)) })
+        if own != realms { realms = own }
+        sea = Sea.build(blocks: book.blocks, sessions: book.sessions, now: date, calendar: .current, realms: own)
         focus = Now.find(blocks: book.blocks, strays: sea.strays, schedule: schedule, now: date)
         let found = Clash.find(inTheWay, schedule: schedule, now: date)
         if found != clashes { clashes = found }

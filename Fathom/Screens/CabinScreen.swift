@@ -361,7 +361,7 @@ struct AnimalCard: Identifiable {
             let of = subject.map { $0 == what ? "" : " (\($0))" } ?? ""
             let ago = p.since.formatted(.relative(presentation: .named))
             about = "Used to be \(what)\(of), \(p.stage == 1 ? "put off once" : p.stage == 2 ? "put off twice" : "put off again and again"). You did it in the end, \(ago), and \(p.name) let go of the line. Then it found the hat, and never left."
-        } else if let s = Species.all.first(where: { $0.name == id }) {
+        } else if let s = Species.every.first(where: { $0.name == id }) {
             let facts = SpeciesFacts.of(s)
             kind = .species(s)
             name = s.name
@@ -370,7 +370,7 @@ struct AnimalCard: Identifiable {
             size = facts.size
             home = facts.home
             if let e = store.sea.log.first(where: { $0.firstSighting && $0.sighting?.name == s.name }) {
-                when = "Met \(Words.day(e.session.endedAt)), \(e.to) m down"
+                when = "Met \(Words.day(e.session.endedAt)), \(s.sea == nil ? e.to : e.seaTo) m down\(s.sea.map { " in the \($0.name)" } ?? "")"
             } else {
                 when = "Just visiting"
             }

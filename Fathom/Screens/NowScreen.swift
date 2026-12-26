@@ -27,6 +27,7 @@ struct NowScreen: View {
                         AirLeft()
                     }
                 }
+                if eve == nil, store.seas.count > 1 { SeaStrip().padding(.top, 2) }
                 if let eve {
                     EveCard(eve: eve) { withAnimation(.smooth) { hidden = eve.key(.current) } }
                         .padding(.top, 10)
@@ -37,14 +38,14 @@ struct NowScreen: View {
                     Below(quiet: true)
                 } else {
                     VStack(spacing: 14) {
-                        Briefing().allowsHitTesting(false)
+                        Briefing().allowsHitTesting(false).opacity(ship.sailing ? 0 : 1)
                         Notices()
                         if let found { EveBack(eve: found) { withAnimation(.smooth) { hidden = "" } } }
                     }
                     .padding(.top, 10)
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { ship.world.words = $0 }
                     Spacer(minLength: 200)
-                    Below()
+                    Below().opacity(ship.sailing ? 0 : 1)
                 }
             }
             .padding(.horizontal, 22).padding(.top, 4).padding(.bottom, 18)
@@ -52,28 +53,32 @@ struct NowScreen: View {
         .task(id: store.partyDue?.id) { if store.partyDue != nil { await ship.partyWhenQuiet() } }
         .accessibilityElement(children: .contain)
         .accessibilityRotor("Strays") {
-            ForEach(store.sea.strays) { AccessibilityRotorEntry("\($0.name), \(store.title($0.block))", id: $0.id) }
+            ForEach(ship.strays) { AccessibilityRotorEntry("\($0.name), \(store.title($0.block))", id: $0.id) }
         }
     }
 }
 
-/// How deep you are, and what's holding you up.
+/// How deep you are in this sea, what's holding you up, and how far you've been in all of them.
 struct Gauge: View {
+    @Environment(Ship.self) private var ship
     @Environment(Store.self) private var store
 
     var body: some View {
+        let here = ship.berth, depth = store.sea.depth(in: here), lift = store.sea.lift(in: here), total = store.sea.reached
+        let name = [store.realm(here)?.name, Zone.at(depth).name].compactMap { $0 }.joined(separator: " · ")
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(store.sea.depth, format: .number).font(.dial(40)).foregroundStyle(Color.foam).contentTransition(.numericText(value: Double(store.sea.depth)))
+                Text(depth, format: .number).font(.dial(40)).foregroundStyle(Color.foam).contentTransition(.numericText(value: Double(depth)))
                 Text("m").font(.dial(17)).foregroundStyle(Color.haze)
             }
-            .animation(.smooth(duration: 0.9), value: store.sea.depth)
-            Text(store.sea.zone.name).label()
-            if store.sea.lift > 0 { Text("held up \(store.sea.lift) m").font(.caption).foregroundStyle(Color.deep).padding(.top, 1) }
+            .animation(.smooth(duration: 0.9), value: depth)
+            Text(name).label().lineLimit(1).minimumScaleFactor(0.8)
+            if store.seas.count > 1 { Text("\(total.formatted()) m in all your seas").font(.caption).foregroundStyle(Color.haze).padding(.top, 1).accessibilityIdentifier("total-depth") }
+            if lift > 0 { Text("held up \(lift) m").font(.caption).foregroundStyle(Color.deep).padding(.top, 1) }
         }
         .shadow(color: .black.opacity(0.5), radius: 8)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Depth \(store.sea.depth) metres, \(store.sea.zone.name)\(store.sea.lift > 0 ? ", held up \(store.sea.lift) metres by strays" : "")")
+        .accessibilityLabel("Depth \(depth) metres, \(name)\(lift > 0 ? ", held up \(lift) metres by strays" : ""), \(total) metres in all your seas")
     }
 }
 
@@ -103,7 +108,8 @@ private struct Briefing: View {
     }
 
     private var lines: Lines {
-        if ship.pointing, let s = store.sea.strays.first { return Lines(label: "Ahem", title: Voice.pointing(s), detail: "It's the button. It always is.", color: store.color(s.block.subjectId)) }
+        if ship.pointing, let s = ship.strays.first { return Lines(label: "Ahem", title: Voice.pointing(s), detail: "It's the button. It always is.", color: store.color(s.block.subjectId)) }
+        if case .meal = store.focus, ship.visited == nil, store.chosen == nil, store.again == nil {} else if ship.isVisiting { return visiting }
         if let id = store.chosen, let b = store.block(id) {
             let subject = store.color(b.subjectId)
             if let s = store.sea.strays.first(where: { $0.id == id }) { return Lines(label: s.name, title: store.title(b), detail: "\(Voice.stray(s)) Do it and you drop \(s.lift + Rules.plunge(pushes: s.stage)) m.", color: subject) }
@@ -121,6 +127,13 @@ private struct Briefing: View {
         case .next(let b): return Lines(label: "Next · \(when(b))", title: store.title(b), detail: context(b) ?? "Start early if you like.", color: store.color(b.subjectId))
         case .open: return Lines(label: "Open water", title: Voice.open(minutesToday: store.sea.minutesToday, hour: Calendar.current.component(.hour, from: store.now)), detail: today, color: nil)
         }
+    }
+
+    /// Another subject's sea: the first thing waiting there, or the subject.
+    private var visiting: Lines {
+        let p = ship.resting, name = store.seaName(p.subject), list = store.waitingList.filter { $0.block.subjectId == p.subject }.count
+        guard p.block != nil else { return Lines(label: store.realm(p.subject)?.name ?? "Open water", title: name, detail: list == 0 && p.subject != nil ? "Nothing on your list here. Dive for any of it." : today, color: p.subject == nil ? nil : store.color(p.subject)) }
+        return Lines(label: "On your list", title: store.title(p), detail: list > 1 ? "\(name) · \(list - 1) more here" : name, color: store.color(p.subject))
     }
 
     private var today: String? { store.sea.minutesToday > 0 ? "\(Words.minutes(store.sea.minutesToday)) down today." : nil }
@@ -157,13 +170,13 @@ private struct Below: View {
                 lines("Just passing", s.name, Color(hex: s.color))
             } else if quiet {
                 if let b = store.block(store.chosen) { lines("Lined up", store.title(b), .foam.opacity(0.85)) }
-            } else if let c = store.chapter(store.again) {
+            } else if let c = store.chapter(store.again), !ship.isVisiting {
                 HStack(spacing: 8) {
                     if (store.left(c) ?? 1) <= 0 { chip("Not today") { ship.notToday(c) } }
                     chip("Something else") { withAnimation(.snappy) { store.again = nil } }
                 }
-            } else if store.target == nil, !store.subjects.isEmpty {
-                SubjectPicker()
+            } else if ship.isVisiting, let b = store.target {
+                lines("Planned · \(Words.time(b.startAt))", store.title(b), .foam.opacity(0.85))
             } else if let b = next {
                 lines("Then · \(Words.time(b.startAt))", store.title(b), .foam.opacity(0.85))
             }
@@ -198,30 +211,39 @@ private struct Below: View {
     }
 }
 
-/// Nothing planned: pick a subject and go, or just go.
-private struct SubjectPicker: View {
+/// Every sea and how deep you are in it. A tap goes there, and so does a swipe across the water.
+struct SeaStrip: View {
     @Environment(Ship.self) private var ship
     @Environment(Store.self) private var store
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(store.subjects) { s in
-                    Button { Feel.tick(); ship.choose(subject: s.id) } label: {
-                        HStack(spacing: 7) {
-                            Circle().fill(Color(hex: s.color)).frame(width: 7, height: 7)
-                            Text(s.name).font(.subheadline.weight(.medium)).foregroundStyle(Color.foam)
-                        }
-                        .padding(.horizontal, 14).frame(height: 38).contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule())
-                    .accessibilityHint("Asks how deep")
-                }
+        let here = ship.berth
+        ScrollViewReader { reader in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) { ForEach(store.seas, id: \.self) { s in berth(s, on: s == here).id(s) } }.padding(.horizontal, 22)
             }
-            .padding(.horizontal, 22)
+            .padding(.horizontal, -22).scrollClipDisabled()
+            .onChange(of: here, initial: true) { _, s in withAnimation(.smooth) { reader.scrollTo(s, anchor: .center) } }
         }
-        .padding(.horizontal, -22)
-        .defaultScrollAnchor(.center, for: .alignment)
-        .scrollClipDisabled()
+    }
+
+    private func berth(_ s: UUID?, on: Bool) -> some View {
+        let depth = store.sea.depth(in: s), n = store.sea.strays(in: s).count, name = store.seaName(s), color = s == nil ? Color.deep : store.color(s)
+        return Button { ship.sail(to: s) } label: {
+            HStack(spacing: 6) {
+                Circle().fill(color).frame(width: 7, height: 7)
+                Text(name).font(.caption.weight(.semibold)).foregroundStyle(on ? Color.foam : .haze)
+                Text("\(depth.formatted()) m").font(.caption.weight(.medium)).monospacedDigit().foregroundStyle(on ? Color.foam : .haze).contentTransition(.numericText(value: Double(depth)))
+                if n > 0 { Text("\(n)").font(.system(size: 10, weight: .bold)).foregroundStyle(Color.black.opacity(0.8)).frame(minWidth: 15, minHeight: 15).background(Color.coral, in: Capsule()) }
+            }
+            .padding(.horizontal, 11).frame(height: 30)
+            .background(on ? color.opacity(0.32) : Color.black.opacity(0.28), in: Capsule())
+            .overlay(Capsule().strokeBorder(on ? color : Color.white.opacity(0.1), lineWidth: on ? 1.2 : 0.7))
+            // Small to look at, easy to hit.
+            .frame(height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(name), \(depth) metres\(n > 0 ? ", \(n) stray\(n == 1 ? "" : "s")" : "")")
+        .accessibilityHint(on ? "" : "Goes to this sea").accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("sea-\(name)")
     }
 }

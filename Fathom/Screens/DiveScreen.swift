@@ -9,6 +9,9 @@ struct DiveScreen: View {
     @State private var lines: [String] = []
     @State private var bottle: Note?
     @State private var parked: Note?
+    @State private var picking = false
+    /// Where this sea began. When it changes you're in another one, and nothing was passed on the way.
+    @State private var from: Int?
     @AppStorage("parkHint") private var hinted = false
     @Environment(Store.self) private var store
 
@@ -18,7 +21,8 @@ struct DiveScreen: View {
             ZStack {
                 SeaTouch(canPlay: false).ignoresSafeArea()
                 VStack(spacing: 6) {
-                    Text(d.title).font(.story(20)).foregroundStyle(Color.haze).lineLimit(1)
+                    if d.testId == nil { PickPill(title: d.title, color: d.subjectId == nil ? nil : store.color(d.subjectId)) { picking = true } } else { Text(d.title).font(.story(20)).foregroundStyle(Color.haze).lineLimit(1).frame(height: 44) }
+                    Group {
                     Text(Words.clock(clock, up: d.free)).font(.dial(62)).foregroundStyle(Color.foam).lineLimit(1).minimumScaleFactor(0.6)
                         .contentTransition(.numericText(countsDown: !d.free)).animation(.smooth(duration: 0.35), value: Int(clock))
                         .accessibilityLabel(d.free ? "\(Int(clock / 60)) minutes so far" : "\(Int(clock / 60) + 1) minutes left")
@@ -27,14 +31,15 @@ struct DiveScreen: View {
                         Text("·").foregroundStyle(Color.deep)
                         Text(Zone.at(d.depth(at: captain.now)).name).label()
                     }
+                    }
+                    .allowsHitTesting(false)
                     Spacer()
                     Text(ship.writing ? " " : line(d) ?? " ").font(.story(18)).foregroundStyle(Color.haze).multilineTextAlignment(.center)
-                        .id(line(d)).transition(.opacity).padding(.horizontal, 32).padding(.bottom, 18)
+                        .id(line(d)).transition(.opacity).padding(.horizontal, 32).padding(.bottom, 18).allowsHitTesting(false)
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.horizontal, 24).padding(.top, 18)
+                .padding(.horizontal, 24).padding(.top, 6)
                 .shadow(color: .black.opacity(0.6), radius: 8)
-                .allowsHitTesting(false)
                 afloat
                 parking
             }
@@ -60,10 +65,12 @@ struct DiveScreen: View {
             }
             .onChange(of: d.depth(at: captain.now)) { was, now in pass(was, now) }
             .onAppear {
+                from = d.fromDepth
                 if let away = captain.welcomeBack { back(away) }
                 bottle = store.bottle(for: d.subjectId)
             }
             .task { await hint() }
+            .sheet(isPresented: $picking) { PickSheet(current: Pick(block: d.blockId, chapter: d.chapterId, subject: d.subjectId)) { captain.aim(at: $0) } }
             .onChange(of: captain.welcomeBack) { _, away in if let away { back(away) } }
         }
     }
@@ -134,6 +141,7 @@ struct DiveScreen: View {
     /// Only what goes by while you're here, so opening the app again repeats nothing. After a long time with the phone locked,
     /// just the last one.
     private func pass(_ was: Int, _ now: Int) {
+        if let base = captain.dive?.fromDepth, base != from { from = base; return }
         guard let l = Landmarks.passed(from: was, to: now).last else { return }
         Feel.tick()
         say("\(now - was < 9 ? "You just passed" : "On the way you passed") \(l.name), \(l.place).")

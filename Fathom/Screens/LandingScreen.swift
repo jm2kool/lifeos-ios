@@ -14,7 +14,7 @@ struct LandingScreen: View {
     var body: some View {
         if let l = captain.landing {
             let asks = captain.dive?.asksIfDone == true, answered = captain.dive?.answer != nil
-            let dollars = Purse.earned(l.to) - Purse.earned(l.from), drifted = store.sea.log.first { $0.session.id == l.session.id }?.washedUp
+            let dollars = l.dollars, drifted = store.sea.log.first { $0.session.id == l.session.id }?.washedUp
             VStack(spacing: 0) {
                 Text(Voice.arrived(l)).font(.story(29, .medium)).foregroundStyle(Color.foam).multilineTextAlignment(.center)
                 HStack(alignment: .firstTextBaseline, spacing: 5) {

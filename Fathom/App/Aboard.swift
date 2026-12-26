@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Going aboard and coming back out. Only from the first screen, and only while no dive or break is on.
 extension Ship {
-    var canBoard: Bool { captain.dive == nil && place == .now && choice == nil && !aboard }
+    var canBoard: Bool { captain.dive == nil && place == .now && choice == nil && !aboard && !sailing }
 
     private static var clock: Double { Date().timeIntervalSinceReferenceDate }
 

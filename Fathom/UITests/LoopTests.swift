@@ -400,6 +400,76 @@ final class LoopTests: XCTestCase {
         XCTAssertTrue(app.buttons["dive"].waitForExistence(timeout: 5), "coming straight back up is a slip, not a dive")
     }
 
+    /// To another sea with a tap and with a swipe, then pick what the dive is for, before it and during it.
+    func testTheSeas() {
+        let app = launch()
+        let physics = app.buttons["sea-Physics"], biology = app.buttons["sea-Biology"], history = app.buttons["sea-History"], pick = app.buttons["pick"]
+        XCTAssertTrue(physics.waitForExistence(timeout: 20))
+        allowAlerts()
+        sleep(2); snap("140-the-sea-you-need")
+        XCTAssertTrue(physics.isSelected, "it opens where the next thing is")
+        biology.tap()
+        snap("141a-leaving"); snap("141b-leaving")
+        sleep(4); snap("142-biology")
+        XCTAssertTrue(biology.isSelected)
+        let water = app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.72))
+        water.press(forDuration: 0.01, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.72)), withVelocity: .fast, thenHoldForDuration: 0)
+        sleep(4); snap("143-swiped")
+        XCTAssertTrue(history.isSelected, "a swipe goes to the next one")
+
+        app.buttons["dive"].tap()
+        XCTAssertTrue(pick.waitForExistence(timeout: 5))
+        sleep(1); snap("144-how-deep")
+        XCTAssertTrue(pick.label.contains("The Revolt of 1857"), "what's waiting in that sea: \(pick.label)")
+        pick.tap()
+        XCTAssertTrue(app.buttons["todo-Refraction"].waitForExistence(timeout: 5), "the list comes first")
+        sleep(1); snap("145-pick")
+        app.buttons["todo-Refraction"].tap()
+        XCTAssertTrue(app.buttons["go"].waitForExistence(timeout: 5))
+        sleep(1); snap("146-picked")
+        XCTAssertTrue(pick.label.contains("Refraction"), pick.label)
+        app.buttons["go"].tap()
+        XCTAssertTrue(app.buttons["surface"].waitForExistence(timeout: 5))
+        sleep(2); snap("147-diving")
+        pick.tap()
+        let lit = app.buttons["Eng Lit"].firstMatch, merchant = app.buttons["pick-The Merchant of Venice"]
+        XCTAssertTrue(app.buttons["Biology"].firstMatch.waitForExistence(timeout: 5))
+        for _ in 0..<3 where !lit.isHittable { app.swipeUp() }
+        lit.tap(); sleep(1); snap("148-any-chapter")
+        merchant.tap(); sleep(3); snap("149-another-sea")
+        XCTAssertTrue(pick.label.contains("The Merchant of Venice"), pick.label)
+        XCTAssertTrue(app.buttons["surface"].exists, "still on the same dive")
+    }
+
+    /// One chapter of a block with two: finishing it leaves the other on the list.
+    func testDivingForOneChapter() {
+        let app = launch(["FATHOM_TODAY": "1", "FATHOM_FOCUS": "1"])
+        XCTAssertTrue(app.buttons["dive"].waitForExistence(timeout: 20))
+        allowAlerts()
+        app.buttons["dive"].tap()
+        XCTAssertTrue(app.buttons["pick"].waitForExistence(timeout: 5))
+        app.buttons["pick"].tap()
+        XCTAssertTrue(app.buttons["todo-Machines"].waitForExistence(timeout: 5))
+        app.buttons["todo-Machines"].tap()
+        XCTAssertTrue(app.buttons["go"].waitForExistence(timeout: 5))
+        app.buttons["go"].tap()
+        XCTAssertTrue(app.buttons["surface"].waitForExistence(timeout: 5))
+        sleep(33)
+        app.buttons["surface"].press(forDuration: 1.6)
+        XCTAssertTrue(app.buttons["finished"].waitForExistence(timeout: 8))
+        app.buttons["finished"].tap()
+        XCTAssertTrue(app.buttons["break-save"].waitForExistence(timeout: 5))
+        sleep(1); snap("150-one-done")
+        app.buttons["break-save"].tap()
+        XCTAssertTrue(app.buttons["Plan"].waitForExistence(timeout: 5))
+        app.buttons["Plan"].tap(); sleep(1)
+        if app.buttons["Today"].waitForExistence(timeout: 5) { app.buttons["Today"].tap() }
+        XCTAssertTrue(app.buttons["complete-Machines"].waitForExistence(timeout: 5))
+        sleep(1); snap("151-the-other-stays")
+        XCTAssertEqual(app.buttons["complete-Machines"].label, "Completed Machines")
+        XCTAssertEqual(app.buttons["complete-Force"].label, "Complete Force")
+    }
+
     /// Two hours of focus bring up a chest. It opens, it can be saved for later, and the list is yours to change.
     func testAReward() {
         let app = launch(["FATHOM_PRIZE": "1", "FATHOM_FOCUS": "1"])

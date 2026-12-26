@@ -25,8 +25,8 @@ enum Realm: String, CaseIterable, Sendable {
         (.stories, ["lit"]), (.words, ["lang", "grammar", "french", "spanish", "german", "italian", "japanese", "mandarin", "chinese", "arabic", "latin"]),
         (.verses, ["hindi", "sanskrit", "marathi", "gujarati", "tamil", "telugu", "kannada", "malayalam", "bengali", "punjabi", "urdu", "music", "art", "poet"]),
         (.numbers, ["math", "algebra", "geometry", "stat", "calculus", "account", "econ", "commerc"]), (.forces, ["phys", "mechanic", "engineer"]), (.potions, ["chem"]),
-        (.life, ["bio", "botan", "zoo", "psych", "environment", "evs", "science"]), (.maps, ["geo"]), (.ages, ["hist", "civic", "politic", "social", "religio", "philos"]),
-        (.signals, ["comput", "ict", "program", "coding", "robot", "ai", "informat", "tech"]), (.stories, ["eng", "read", "writ"]),
+        (.life, ["bio", "botan", "zoo", "psych", "environment", "evs"]), (.maps, ["geo"]), (.ages, ["hist", "civic", "politic", "social", "religio", "philos"]),
+        (.signals, ["comput", "ict", "program", "coding", "robot", "ai", "informat", "tech"]), (.stories, ["eng", "read", "writ"]), (.life, ["science"]),
     ]
 
     /// A subject nobody has thought of gets the next one along, by its place in the list.

@@ -6,6 +6,7 @@ struct LengthScreen: View {
     @Environment(Store.self) private var store
     @State private var from: Double?
     @GestureState private var touching = false
+    @State private var picking = false
 
     private var free: Bool { ship.length == Length.free }
 
@@ -20,8 +21,13 @@ struct LengthScreen: View {
             }
             .ignoresSafeArea()
             .accessibilityHidden(true)
-            heading.padding(.horizontal, 24).padding(.top, 8).allowsHitTesting(false)
+            VStack(spacing: 2) {
+                PickPill(title: title, color: color) { picking = true }
+                heading.allowsHitTesting(false)
+            }
+            .padding(.horizontal, 24)
         }
+        .sheet(isPresented: $picking) { PickSheet(current: ship.aim) { ship.take($0) } }
         // If the system takes the touch away, the water still has to come to rest.
         .onChange(of: touching) { _, on in if !on, from != nil { from = nil; ship.settle() } }
         .onDisappear { ship.world.sliding = false }
@@ -31,10 +37,6 @@ struct LengthScreen: View {
 
     private var heading: some View {
         VStack(spacing: 3) {
-            HStack(spacing: 7) {
-                if let c = color { Circle().fill(c).frame(width: 7, height: 7).shadow(color: c, radius: 5) }
-                Text(title).label().lineLimit(1)
-            }
             ZStack {
                 if free {
                     GlimmerText(text: "No limit", font: .dial(44, .regular), lift: 3).transition(.scale(scale: 0.8).combined(with: .opacity))
@@ -60,22 +62,15 @@ struct LengthScreen: View {
         .accessibilityIdentifier("length")
     }
 
-    private var title: String {
-        if let s = store.subject(ship.choice?.subject) { return s.name }
-        return store.target.map(store.title) ?? store.chapter(store.again)?.name ?? "Open water"
-    }
-
-    private var color: Color? {
-        let id = ship.choice?.subject ?? store.target?.subjectId ?? store.chapter(store.again)?.subjectId
-        return id == nil ? nil : store.color(id)
-    }
+    private var title: String { store.title(ship.aim) }
+    private var color: Color? { ship.aim.subject == nil ? nil : store.color(ship.aim.subject) }
 
     private var caption: String {
         if free { return "No line to hold you. You fall faster the longer you stay, and a light follows you home." }
         let m = ship.actual
         if m < ship.length, let meal = store.schedule.nextMeal(after: store.now) { return "\(meal.name) is at \(Words.time(meal.span.start)), so you'll be up after \(m) min." }
-        let down = Rules.metres(seconds: m * 60), there = Zone.at(store.sea.reached + down)
-        let into = there == store.sea.zone ? "" : ", into \(there.name.replacingOccurrences(of: "The ", with: "the "))"
+        let down = Rules.metres(seconds: m * 60), here = ship.aim.subject, there = Zone.at(store.sea.reached(in: here) + down)
+        let into = there == Zone.at(store.sea.depth(in: here)) ? "" : ", into \(there.name.replacingOccurrences(of: "The ", with: "the "))"
         return "\(down) m deeper\(into), then a \(Rules.breakMinutes(seconds: m * 60)) min break."
     }
 

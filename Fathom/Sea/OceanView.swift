@@ -37,6 +37,7 @@ struct SeaTouch: View {
     @State private var hit: World.Hit?
     @State private var grip = Pt.zero
     @State private var notch = 0
+    @State private var began: Date?
     @GestureState private var touching = false
 
     var body: some View {
@@ -50,6 +51,7 @@ struct SeaTouch: View {
                         if hit == nil {
                             hit = ship.world.hit(start)
                             grip = ship.world.sub - start
+                            began = g.time
                         }
                         ship.played()
                         let moved = (p - start).length > 6
@@ -65,6 +67,14 @@ struct SeaTouch: View {
                         // Down there, a swipe up parks a thought. Not with a stray in your hand.
                         let up = !canPlay && g.translation.height < -60 && abs(g.translation.width) < -g.translation.height * 0.7
                         if up, hit == .sub || hit == .water { ship.write() }
+                        // A quick swipe across the water goes to the next sea. The lamp is slower than that.
+                        let quick = began.map { g.time.timeIntervalSince($0) < 0.45 } ?? false, wide = abs(g.translation.width)
+                        if canPlay, quick, wide > 70, wide > abs(g.translation.height) * 2 {
+                            switch hit {
+                            case .water, .visitor: ship.sail(by: g.translation.width < 0 ? 1 : -1)
+                            default: break
+                            }
+                        }
                         switch hit {
                         case .stray(let id):
                             ship.world.hold(id, at: nil)
@@ -92,6 +102,7 @@ struct SeaTouch: View {
         ship.world.grab(nil)
         ship.world.shine = nil
         hit = nil
+        began = nil
         notch = 0
     }
 

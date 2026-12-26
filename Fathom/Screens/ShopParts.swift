@@ -33,8 +33,12 @@ extension Ware.Slot {
 
 extension Ware {
     /// Where to look for something that isn't sold, when you've sunk this far.
-    func hint(reached: Int) -> String {
-        from <= reached ? "Out there now. Any dive of 15 minutes might bring it in." : "Drifts by somewhere below \(from.formatted()) m."
+    @MainActor func hint(_ store: Store) -> String {
+        if let sea {
+            guard let s = store.subjects.first(where: { store.realm($0.id) == sea }) else { return "Only drifts by in the \(sea.name)." }
+            return from <= store.sea.reached(in: s.id) ? "Out there now, in the \(sea.name). Any 15 minutes of \(s.name) might bring it in." : "Only in the \(sea.name): \(s.name), below \(from.formatted()) m."
+        }
+        return from <= store.sea.reached ? "Out there now. Any dive of 15 minutes might bring it in." : "Drifts by somewhere below \(from.formatted()) m."
     }
 }
 

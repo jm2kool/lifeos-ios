@@ -240,7 +240,11 @@ final class World {
     func befriend(_ id: UUID) { if let n = node(id) { n.leaving = false; n.joy = 1 } }
 
     func node(_ id: UUID) -> Node? { strays.first { $0.guest.id == id } }
-    private func local() -> [Species] { Species.all.filter { Int(depth) >= $0.from && Int(depth) <= $0.to } }
+    private func local() -> [Species] { 
+        let here = Species.all.filter { Int(depth) >= $0.from && Int(depth) <= $0.to }, ours = Species.natives.filter { $0.sea == realm && Int(depth) >= $0.from }
+        // The ones that only live here come by about as often as all the others together.
+        return here + (ours.isEmpty ? [] : (0..<max(1, here.count)).map { ours[$0 % ours.count] })
+    }
 
     // MARK: Another sea
 

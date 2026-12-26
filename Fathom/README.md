@@ -261,7 +261,7 @@ Pinch, a hermit crab, sells costumes, things for the outside of the sub, things 
 thing for each slot; things for the decks are simply there. The list is `Core/Wares.swift`, and the pictures are `Art/WareArt.swift` and what it calls.
 
 Some costumes aren't sold. They drift in (`Drift`): a dive of fifteen minutes or more has a 45% chance of bringing one up, from those that live no
-deeper than you've been, and the first such dive always does. The dive's id decides, so every phone agrees and nothing is stored. Landing says so.
+deeper than you've been, and the first such dive always does. The ones that belong to a subject's sea have rules of their own, below. The dive's id decides, so every phone agrees and nothing is stored. Landing says so.
 
 It's all only for looks. Nothing changes how a dive counts, when chests come or what's in them. Keep it that way, and don't take a key off the list or
 rename one: people own them.
@@ -302,6 +302,23 @@ fit. `Widget/preview/art.sh` redraws the pictures in `Widget/art` from the app's
 - The water follows the clock (`Core/Daylight.swift`): dawn, day, dusk, moonlight, and plankton that glows late at night wherever something moves.
 - The three newest strays you won over trail behind the sub in their hats (`World.keep`). Touch one and it turns a somersault.
 - Settings → Ocean sound, off to begin with. `Core/Drone.swift` makes it up live and `App/Hum.swift` plays it, darker and quieter the deeper you are.
+
+## A sea for every subject
+
+- Each subject has a sea with its own scene, animals and things to find (`Core/Realm.swift`). Which one it gets is worked out from its name, and the light in it is
+  the subject's colour. A dive with no subject is in open water. Nothing is stored: `Sea.build` adds up each one's depth from the dives, old ones included.
+- A dive only takes you down in its own sea, and strays only hold you up in theirs. Sand dollars, furniture, landmarks in the logbook and the year go by the total.
+- The first screen opens in the sea you need next (`Store.nextSea`), with the total and a row of all of them (`SeaStrip`). A tap there or a quick swipe across the
+  water sails to another (`Ship.sail`, `World.sail`): up, across and down. It goes back to the one you need after a dive or a quarter of an hour away.
+- Scenes are `Art/SeaArt+*.swift`. Each has to be told apart without its colour. Edges can be busy, the middle is for words and the sub, and it's half as strong on a dive.
+- Two animals and two finds live only in each sea (`Species.natives`, `sea:` in `Core/Wares.swift`). The first of each comes on the first dive there of fifteen
+  minutes, the others need that sea to be deeper. Only dives since the seas opened (`Realm.opened`) can find them, so nothing found before changes.
+
+## What a dive is for
+
+The name at the top while choosing how deep, and during a dive, opens `PickSheet`: what's left on the to-do list first, then any subject and chapter, or open
+water. A chapter that's on the list counts as that line. If its block has others, finishing the dive only ticks off that one (`Dive.part`). Changing it halfway
+keeps the clock and everything done so far, and moves you to the other sea. A past paper can't be changed.
 
 ## No limit
 

@@ -13,8 +13,10 @@ final class Captain {
     /// What the last dive brought, shown while the sub settles.
     struct Landing: Equatable {
         var session: Session
+        /// In the sea it was in.
         var from: Int
         var to: Int
+        var dollars = 0
         var met: Species?
         var firstTime = false
         /// The put-off block this was, if it was one.
@@ -58,25 +60,42 @@ final class Captain {
     // MARK: Going down
 
     /// `minutes` is just for this one dive. 0 is no limit.
-    func start(_ block: Block? = nil, subject: UUID? = nil, chapter: Chapter? = nil, minutes: Int? = nil, carryingOn: Bool = false, paper: Exam? = nil) {
+    func start(_ block: Block? = nil, subject: UUID? = nil, chapter: Chapter? = nil, part: Bool = false, minutes: Int? = nil, carryingOn: Bool = false, paper: Exam? = nil) {
         guard dive == nil || dive?.phase == .resting else { return }
         if dive != nil { endBreak() }
         let date = Date()
-        let title = paper.map { "Past paper: \($0.title)" } ?? block.map(store.title) ?? chapter?.name ?? store.subject(subject)?.name ?? "Open water"
-        let stage = carryingOn ? 0 : block.map { Strays.stage(of: $0, at: date) } ?? 0
+        let title = paper.map { "Past paper: \($0.title)" } ?? (part ? chapter?.name : nil) ?? block.map(store.title) ?? chapter?.name ?? store.subject(subject)?.name ?? "Open water"
+        let stage = carryingOn || part ? 0 : block.map { Strays.stage(of: $0, at: date) } ?? 0
         landing = nil
         welcomeBack = nil
         let wanted = minutes.map { max(0, min(240, $0)) }
         // A paper is as long as the real one, even over lunch.
         let long = paper == nil ? store.schedule.diveMinutes(startingAt: date, wanting: wanted) : wanted ?? 120
         var d = Dive(block: block, title: title, subjectId: subject ?? chapter?.subjectId, chapterId: chapter?.id, startedAt: date,
-                     plannedMinutes: long, strayPushes: stage, fromDepth: store.sea.depth)
+                     plannedMinutes: long, strayPushes: stage)
+        d.fromDepth = store.sea.depth(in: d.subjectId)
+        if part { d.part = true }
         if carryingOn { d.carriesOn = true }
         d.testId = paper?.id
         change(d)
         if d.free, !carryingOn { Feel.letGo() } else { Feel.dive() }
         run()
         Task { await Alerts.ask(); self.diveAlerts(); self.planAlerts?() }
+    }
+
+    /// It's for something else after all. The clock carries on, and so does everything you've done.
+    func aim(at p: Pick) {
+        guard let was = dive, was.isUnderway, was.testId == nil else { return }
+        let block = store.block(p.block), part = store.isPart(p)
+        edit {
+            $0.blockId = block?.id
+            $0.subjectId = p.subject
+            $0.chapterId = p.chapter ?? block?.chapterId
+            $0.title = store.title(p)
+            $0.part = part ? true : nil
+            $0.strayPushes = part || $0.carriesOn == true ? 0 : block.map { Strays.stage(of: $0, at: was.startedAt) } ?? 0
+            $0.fromDepth = store.sea.depth(in: p.subject)
+        }
     }
 
     func pause() { edit { $0.pause(at: Date()) }; Feel.tap() }
@@ -109,7 +128,7 @@ final class Captain {
         store.put(s)
         // What the fall added isn't a bonus for the block.
         let fall = s.plannedMinutes == 0 ? Rules.fall(seconds: s.focusedSeconds) : 0, bonus = s.bonusM - fall
-        landing = Landing(session: s, from: entry?.from ?? 0, to: entry?.to ?? 0, met: entry?.sighting, firstTime: entry?.firstSighting ?? false,
+        landing = Landing(session: s, from: entry?.seaFrom ?? 0, to: entry?.seaTo ?? 0, dollars: entry.map { Purse.earned($0.to) - Purse.earned($0.from) } ?? 0, met: entry?.sighting, firstTime: entry?.firstSighting ?? false,
                           stray: s.strayPushes > 0 ? s.blockId : nil, plunge: s.strayPushes > 0 ? bonus : 0, onTheBell: s.strayPushes == 0 && bonus > 0, fall: fall, light: Light(s), block: block, prizes: store.award(for: s))
         if s.strayPushes > 0, bonus > 0 { Feel.plunge(s.strayPushes) } else { Feel.arrive() }
         diveAlerts()
@@ -117,18 +136,29 @@ final class Captain {
 
     /// The first question, if there was something to finish: is it, or does it need another go? The break comes after.
     func finish(_ outcome: Session.Outcome) {
-        guard let d = dive, d.asksIfDone else { return }
-        record(outcome, d)
-        if outcome == .done, var b = store.block(d.blockId) {
+        guard var d = dive, d.asksIfDone else { return }
+        let whole = store.block(d.blockId).flatMap { b in d.part != true || b.chapters.contains { $0 == d.chapterId } ? b : nil }
+        if outcome == .done, d.part == true, let b = whole, let split = store.finish(Todo.Item(block: b, chapter: d.chapterId, span: b.span), at: Date()) {
+            // Just the one: the others stay on the list, and the dive goes with the one that's finished.
+            store.put(split.rest)
+            store.put(split.done)
+            d.blockId = split.done.id
+            landing?.session.blockId = split.done.id
+            edit { $0.blockId = split.done.id }
+            record(outcome, d)
+        } else if outcome == .done, var b = whole {
+            record(outcome, d)
             b.status = .done
             b.doneAt = Date()
             store.put(b)
+        } else {
+            record(outcome, d)
         }
         edit { $0.answered(outcome) }
         planAlerts?()
         Feel.tap()
         guard outcome == .done else { return }
-        let over = store.block(d.blockId).map(store.chapters(in:)) ?? [store.chapter(d.chapterId)].compactMap { $0 }
+        let over = (d.part == true ? nil : store.block(d.blockId)).map(store.chapters(in:)) ?? [store.chapter(d.chapterId)].compactMap { $0 }
         // One gets the whole screen to say how hard it was. Several are listed on the way up instead.
         if over.count == 1, over[0].doneAt != nil { wentOver?(over[0]) } else { store.goneOver(over, at: Date()) }
     }
@@ -163,7 +193,7 @@ final class Captain {
         store.again = nil
         store.air(d.id, minutes: n)
         close()
-        start(more ? store.block(d.blockId) : nil, subject: d.subjectId, chapter: more ? store.chapter(d.chapterId) : nil, minutes: d.testId == nil ? d.plannedSeconds / 60 : nil, carryingOn: true)
+        start(more ? store.block(d.blockId) : nil, subject: d.subjectId, chapter: more ? store.chapter(d.chapterId) : nil, part: more && d.part == true, minutes: d.testId == nil ? d.plannedSeconds / 60 : nil, carryingOn: true)
         store.toast = .init(text: "\(Words.minutes(n)) saved in your air tank.")
     }
 
@@ -199,6 +229,7 @@ final class Captain {
         // The saved one first: it may have a score by now.
         guard var s = store.book.sessions.first(where: { $0.id == d.id }) ?? landing?.session else { return }
         s.outcome = outcome
+        s.blockId = d.blockId
         store.put(s)
     }
 
@@ -207,7 +238,7 @@ final class Captain {
         if d.answer == nil { record(.done, d) }
         store.chosen = nil
         store.again = nil
-        guard d.answer == .more, var b = store.block(d.blockId), let next = store.schedule.firstOpening(after: date, length: b.duration, busy: store.busy(except: b.id)) else { return nil }
+        guard d.answer == .more, d.part != true, var b = store.block(d.blockId), let next = store.schedule.firstOpening(after: date, length: b.duration, busy: store.busy(except: b.id)) else { return nil }
         // Another go isn't putting it off, so this move doesn't count.
         let long = b.duration
         b.startAt = next

@@ -69,7 +69,7 @@ struct ShopScreen: View {
     private var line: String {
         if let thanks { return thanks }
         guard let w = picked else { return "Tap anything to try it on. Pinch doesn't mind." }
-        return lost(w) ? w.hint(reached: store.sea.reached) : w.line
+        return lost(w) ? w.hint(store) : w.line
     }
 
     private var shelves: some View {
