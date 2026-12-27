@@ -173,18 +173,18 @@ struct ChaptersView: View {
 
     /// How hard they were. Tap one to see only those, and again to see them all.
     private func hardness(_ chapters: [Chapter]) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             ForEach([Effort.unknown, .hard, .medium, .easy], id: \.self) { e in
                 let on = only == e, n = chapters.filter { $0.felt == e }.count
                 Button { withAnimation(.snappy(duration: 0.25)) { only = on ? nil : e }; Feel.tick() } label: {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 4) {
                         // The longest name needs the room.
                         if e != .unknown { Circle().fill(Color(e)).frame(width: 8, height: 8).overlay(Circle().strokeBorder(Color.black.opacity(on ? 0.35 : 0), lineWidth: 1)) }
                         Text(Voice.name(e)).foregroundStyle(on ? Color(hex: "#241503") : n == 0 ? .haze : e == .unknown ? Color(e) : .foam)
                         Text("\(n)").monospacedDigit().foregroundStyle(on ? Color(hex: "#241503").opacity(0.7) : .haze)
                     }
-                    .font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.75)
-                    .frame(maxWidth: .infinity, minHeight: 44).key(!on)
+                    .font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.65)
+                    .padding(.horizontal, 9).frame(maxWidth: .infinity, minHeight: 44).key(!on)
                 }
                 .buttonStyle(.plain).lampGlass(on)
                 .accessibilityLabel("\(Voice.name(e)), \(n)").accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("only-\(e.rawValue)")
