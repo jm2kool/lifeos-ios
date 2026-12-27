@@ -42,7 +42,10 @@ enum Revision {
         return chapters
             .compactMap { c in c.due(calendar, tests: tests, at: now).map { (c, $0) } }
             .filter { $0.1 <= now && !planned.contains($0.0.id) }
-            .sorted { a, b in (a.0.isUnknown ? 1 : 0, a.0.minutes, b.1, a.0.id.uuidString) > (b.0.isUnknown ? 1 : 0, b.0.minutes, a.1, b.0.id.uuidString) }
+            .sorted { a, b in
+                if a.0.isUnknown != b.0.isUnknown { return a.0.isUnknown }
+                return (a.0.minutes, b.1, a.0.id.uuidString) > (b.0.minutes, a.1, b.0.id.uuidString)
+            }
             .map(\.0)
     }
 
@@ -56,7 +59,10 @@ enum Revision {
         return chapters
             .compactMap { c in c.due(calendar, tests: tests, at: now).map { (c, $0) } }
             .filter { !planned.contains($0.0.id) }
-            .sorted { a, b in (a.0.isUnknown ? 0 : 1, a.1, b.0.minutes, a.0.id.uuidString) < (b.0.isUnknown ? 0 : 1, b.1, a.0.minutes, b.0.id.uuidString) }
+            .sorted { a, b in
+                if a.0.isUnknown != b.0.isUnknown { return a.0.isUnknown }
+                return (a.1, b.0.minutes, a.0.id.uuidString) < (b.1, a.0.minutes, b.0.id.uuidString)
+            }
             .map(\.0)
     }
 

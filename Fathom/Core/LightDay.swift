@@ -30,8 +30,12 @@ enum LightDay {
     /// The one that matters most first: the nearest test, then what you don't know, then the hardest chapters, then what's been put off most.
     static func ranked(_ blocks: [Block], chapters: [Chapter], exams: [Exam], now: Date) -> [Block] {
         let hard = Set(chapters.filter { $0.felt == .hard }.map(\.id)), unknown = Set(chapters.filter(\.isUnknown).map(\.id))
+        func weight(_ b: Block) -> Int {
+            let new: Int = b.chapters.filter(unknown.contains).count, tough: Int = b.chapters.filter(hard.contains).count
+            return new * 100 + tough
+        }
         return blocks
-            .map { b in (b, test(for: b, exams, now: now)?.heldAt ?? .distantFuture, -b.chapters.filter(hard.contains).count - 100 * b.chapters.filter(unknown.contains).count) }
+            .map { b in (b, test(for: b, exams, now: now)?.heldAt ?? .distantFuture, -weight(b)) }
             .sorted { a, b in (a.1, a.2, -a.0.pushCount, a.0.startAt, a.0.id.uuidString) < (b.1, b.2, -b.0.pushCount, b.0.startAt, b.0.id.uuidString) }
             .map(\.0)
     }
