@@ -251,7 +251,7 @@ final class CoreTests: XCTestCase {
 
     func testTheHarderItWasTheSoonerAndLongerTheNextOne() {
         let first = Effort.allCases.map { chapter(done: at(17), $0) }
-        XCTAssertEqual(first.map(\.gap), [7, 4, 2])
+        XCTAssertEqual(first.map(\.gap), [7, 4, 2, 0])
         XCTAssertEqual(first.map(\.minutes), [15, 25, 40, 45])
         XCTAssertEqual(first.map { $0.due(cal) }, [at(0, day: 7), at(0, day: 4), at(0, day: 2), at(0)])
 
