@@ -134,7 +134,7 @@ struct ReefBand: View {
 private func mood(_ patches: [Reef.Patch]) -> String {
     let grown = patches.flatMap(\.corals).filter { $0.state != .bud }
     if patches.allSatisfy({ $0.corals.isEmpty }) { return "Bare rock, good light." }
-    if grown.isEmpty { return "All in bud. They open when you say how hard they are." }
+    if grown.isEmpty { return "All in bud. They open as you get to know them." }
     let glow = grown.reduce(0) { $0 + $1.glow } / Double(grown.count)
     switch glow {
     case 0.8...: return "All lit up."
@@ -307,6 +307,7 @@ struct ReefView: View {
 
     private func when(_ c: Chapter) -> String {
         guard c.felt != nil else { return "Still a bud. Say how hard it is and it opens." }
+        if c.isUnknown { return "You don't know this one yet, so it's still a bud." }
         let n = c.daysSince(at: store.now, .current)
         let ago = n < 1 ? "Gone over today." : n == 1 ? "Gone over yesterday." : "Gone over \(n) days ago."
         guard let left = store.left(c) else { return "\(ago) \(Voice.resting(c, store.exams, at: store.now))." }

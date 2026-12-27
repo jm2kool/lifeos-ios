@@ -48,14 +48,15 @@ struct Eve: Equatable, Sendable {
         return days.values.compactMap { $0.min { $0.heldAt < $1.heldAt } }.map { (at: bedtime(for: $0.heldAt, calendar), test: $0) }.filter { $0.at > now }.min { $0.at < $1.at }
     }
 
-    /// The hard chapters of each test, or the medium ones if none were, taking turns between tests. The ones left longest come
+    /// What you don't know and then the hard chapters of each test, or the medium ones if none were, taking turns between tests. The ones left longest come
     /// first. A test that doesn't say what's on it means its whole subject.
     func chapters(_ all: [Chapter]) -> [Chapter] {
         let lists = tests.map { t -> [Chapter] in
             let on = all.filter { c in c.deletedAt == nil && (t.chapterIds.isEmpty ? c.subjectId == t.subjectId : t.chapterIds.contains(c.id)) }
                 .sorted { ($0.lastOver ?? .distantPast, $0.sort, $0.id.uuidString) < ($1.lastOver ?? .distantPast, $1.sort, $1.id.uuidString) }
             let hard = on.filter { $0.felt == .hard }
-            return hard.isEmpty ? on.filter { $0.felt == .medium } : hard
+            let first = on.filter(\.isUnknown) + hard
+            return first.isEmpty ? on.filter { $0.felt == .medium } : first
         }
         var out: [Chapter] = []
         for i in 0..<(lists.map(\.count).max() ?? 0) { for l in lists where i < l.count && !out.contains(where: { $0.id == l[i].id }) { out.append(l[i]) } }

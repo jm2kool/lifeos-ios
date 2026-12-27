@@ -22,7 +22,7 @@ struct TodayView: View {
                     .padding(.horizontal, 18).padding(.vertical, 6)
             }
             VStack(spacing: 14) {
-                if !todo.isEmpty { list("To do", "\(todo.filter(\.done).count) of \(todo.count) done", todo) }
+                if !todo.isEmpty { list("To do", "\(todo.filter(store.isDone).count) of \(todo.count) done", todo) }
                 if !missed.isEmpty {
                     list("Not done", nil, missed)
                     let ask = missed.filter { !store.isAsked($0) }
@@ -60,18 +60,19 @@ struct TodayView: View {
     private func row(_ i: Todo.Item) -> some View {
         let name = store.name(i), color = store.color(i.block.subjectId), today = Calendar.current.isDate(i.block.startAt, inSameDayAs: store.now)
         let when = (today ? "" : Words.day(i.block.startAt) + " ") + Words.span(i.span)
+        let done = store.isDone(i), unknown = i.done && !done
         return HStack(alignment: .top, spacing: 8) {
             Button { i.done ? ship.untick(i) : ship.tick(i) } label: {
-                Image(systemName: i.done ? "checkmark.circle.fill" : "circle").font(.system(size: 24)).foregroundStyle(i.done ? color : .haze)
+                Image(systemName: unknown ? "questionmark.circle.fill" : i.done ? "checkmark.circle.fill" : "circle").font(.system(size: 24)).foregroundStyle(unknown ? Color(Effort.unknown) : i.done ? color : .haze)
                     .frame(width: 40, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(i.done ? "Completed" : "Complete") \(name)").accessibilityHint(i.done ? "Opens it again" : "")
+            .accessibilityLabel(unknown ? "Not known yet, \(name)" : "\(i.done ? "Completed" : "Complete") \(name)").accessibilityHint(i.done ? "Opens it again" : "")
             .accessibilityIdentifier("complete-\(name)")
             VStack(alignment: .leading, spacing: 0) {
                 Button { Feel.tick(); open(i.block) } label: {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(name).font(.system(size: 17, weight: .medium)).foregroundStyle(i.done ? Color.haze : .foam).strikethrough(i.done, color: .haze).multilineTextAlignment(.leading)
+                        Text(name).font(.system(size: 17, weight: .medium)).foregroundStyle(done ? Color.haze : .foam).strikethrough(done, color: .haze).multilineTextAlignment(.leading)
                         HStack(spacing: 7) {
                             Circle().fill(color).frame(width: 7, height: 7)
                             Text([when, store.subject(i.block.subjectId)?.name].compactMap { $0 }.joined(separator: " · ")).font(.caption.weight(.medium)).foregroundStyle(Color.haze)

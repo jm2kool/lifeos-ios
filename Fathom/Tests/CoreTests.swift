@@ -252,8 +252,8 @@ final class CoreTests: XCTestCase {
     func testTheHarderItWasTheSoonerAndLongerTheNextOne() {
         let first = Effort.allCases.map { chapter(done: at(17), $0) }
         XCTAssertEqual(first.map(\.gap), [7, 4, 2])
-        XCTAssertEqual(first.map(\.minutes), [15, 25, 40])
-        XCTAssertEqual(first.map { $0.due(cal) }, [at(0, day: 7), at(0, day: 4), at(0, day: 2)])
+        XCTAssertEqual(first.map(\.minutes), [15, 25, 40, 45])
+        XCTAssertEqual(first.map { $0.due(cal) }, [at(0, day: 7), at(0, day: 4), at(0, day: 2), at(0)])
 
         func gaps(_ e: Effort...) -> [Int] {
             var c = chapter(), out: [Int] = []
@@ -284,14 +284,26 @@ final class CoreTests: XCTestCase {
     func testSayingHowHardIsNotGoingOverIt() {
         let new = chapter(), c = new.rated(.medium, at: at(17))
         XCTAssertEqual(c.due(cal), at(0, day: 4), "the first time starts it off")
-        XCTAssertEqual(Effort.allCases.map { c.rated($0, at: at(9, day: 3)).due(cal) }, [at(0, day: 7), at(0, day: 4), at(0, day: 2)], "a new answer counts from the same day")
+        XCTAssertEqual(Effort.allCases.map { c.rated($0, at: at(9, day: 3)).due(cal) }, [at(0, day: 7), at(0, day: 4), at(0, day: 2), at(0)], "a new answer counts from the same day")
         XCTAssertEqual(new.rated(.hard, at: at(17)).rated(.medium, at: at(18)), c, "so changing your mind leaves no trace")
         XCTAssertEqual(c.rated(.medium, at: at(9, day: 3)), c)
         let later = c.goneOver(.medium, at: at(17, day: 4)).goneOver(.medium, at: at(17, day: 11))
         XCTAssertEqual(later.gap, 12)
-        XCTAssertEqual(Effort.allCases.map { later.rated($0, at: at(9, day: 12)).gap }, [20, 12, 4])
+        XCTAssertEqual(Effort.allCases.map { later.rated($0, at: at(9, day: 12)).gap }, [20, 12, 4, 0])
         XCTAssertEqual(later.rated(.hard, at: at(9, day: 12)).minutes, 40)
         XCTAssertEqual(later.rated(.hard, at: at(9, day: 12)).revisedAt, at(17, day: 11))
+    }
+
+    func testNotKnowingItComesFirstAndIsNotDone() {
+        let c = chapter("Force", done: at(9), .unknown), hard = chapter("Lenses", done: at(9, day: -9), .hard)
+        XCTAssertEqual(c.daysLeft(at: at(10), cal), 0, "still wanted today")
+        XCTAssertEqual(Revision.due([hard, c], blocks: [], now: at(10), calendar: cal), [c, hard])
+        XCTAssertEqual(Revision.toPlan([hard, c], blocks: [], now: at(10), calendar: cal), [c, hard], "even before one that's overdue")
+        XCTAssertEqual(c.notToday(at: at(10), cal).daysLeft(at: at(10), cal), 1)
+        XCTAssertEqual(c.notToday(at: at(10), cal).goneOver(.medium, at: at(9, day: 1)).gap, 4, "knowing it starts from the beginning")
+        XCTAssertEqual(c.rated(.easy, at: at(10)).gap, 7)
+        XCTAssertEqual(Reef.state(c, tests: [], at: at(10), cal), .bud)
+        XCTAssertEqual(try JSONDecoder().decode(Effort.self, from: Data("\"dont_know\"".utf8)), .unknown)
     }
 
     func testABlockForSeveralChapters() {

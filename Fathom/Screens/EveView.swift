@@ -97,7 +97,7 @@ struct EveCard: View {
 
     private var hard: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(chapters.contains { $0.felt == .hard } ? "The hard ones" : "Worth a look").label().padding(.bottom, 4)
+            Text(!chapters.isEmpty && chapters.allSatisfy { $0.felt == .hard } ? "The hard ones" : "Worth a look").label().padding(.bottom, 4)
             ForEach(chapters) { c in chapter(c) }
         }
     }

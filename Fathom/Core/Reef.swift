@@ -33,7 +33,8 @@ enum Reef {
     }
 
     static func state(_ c: Chapter, tests: [Exam], at now: Date, _ cal: Calendar) -> State {
-        guard c.felt != nil else { return .bud }
+        // One you don't know hasn't opened yet.
+        guard c.felt != nil, !c.isUnknown else { return .bud }
         // One that's only waiting for a test that's still ahead goes on fading like the rest.
         let ahead = tests.contains { $0.deletedAt == nil && $0.chapterIds.contains(c.id) && !$0.isOver(at: now) }
         return !ahead && c.due(cal, tests: tests, at: now) == nil ? .resting : .alive

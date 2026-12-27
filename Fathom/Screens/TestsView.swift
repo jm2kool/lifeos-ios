@@ -62,7 +62,7 @@ struct TestsView: View {
         let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: store.now), to: Calendar.current.startOfDay(for: e.heldAt)).day ?? 0
         let depth = store.sea.wreckDepth(of: e, blocks: store.blocks, now: store.now)
         let planned = store.blocks.filter { $0.status == .planned && $0.endAt > store.now && $0.startAt < e.heldAt && ($0.testId == e.id || $0.chapters.contains(where: e.chapterIds.contains)) }.count
-        let hard = e.chapterIds.filter { store.chapter($0)?.felt == .hard }.count
+        let hard = e.chapterIds.filter { store.chapter($0)?.felt == .hard }.count, unknown = e.chapterIds.filter { store.chapter($0)?.isUnknown == true }.count
         return HStack(alignment: .top, spacing: 18) {
             VStack(spacing: 0) {
                 Text("\(max(0, days))").font(.dial(38)).foregroundStyle(days <= 3 ? Color.lamp : .foam)
@@ -80,7 +80,7 @@ struct TestsView: View {
                     }
                     .padding(.vertical, 5)
                 }
-                Text(summary(e, hard: hard, planned: planned, depth: depth)).font(.footnote).foregroundStyle(Color.deep)
+                Text(summary(e, hard: hard, unknown: unknown, planned: planned, depth: depth)).font(.footnote).foregroundStyle(Color.deep)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -88,9 +88,9 @@ struct TestsView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func summary(_ e: Exam, hard: Int, planned: Int, depth: Int) -> String {
+    private func summary(_ e: Exam, hard: Int, unknown: Int, planned: Int, depth: Int) -> String {
         var bits: [String] = []
-        if !e.chapterIds.isEmpty { bits.append("\(e.chapterIds.count) chapter\(e.chapterIds.count == 1 ? "" : "s")\(hard > 0 ? ", \(hard) hard" : "")") }
+        if !e.chapterIds.isEmpty { bits.append("\(e.chapterIds.count) chapter\(e.chapterIds.count == 1 ? "" : "s")\(unknown > 0 ? ", \(unknown) you don't know" : "")\(hard > 0 ? ", \(hard) hard" : "")") }
         bits.append(planned == 0 ? "no blocks for it yet" : "\(planned) block\(planned == 1 ? "" : "s") to go")
         if let p = store.papers(for: e).first(where: { $0.score != nil }), let s = Mark.words(p.score, p.outOf) { bits.append("last paper \(s)") }
         bits.append("lies at \(depth.formatted()) m")
@@ -98,7 +98,7 @@ struct TestsView: View {
     }
 }
 
-/// Every chapter, one subject at a time or all together, and only the hard ones if you like. E, M and H say how
+/// Every chapter, one subject at a time or all together, and only the hard ones if you like. E, M, H and ? say how
 /// hard each one is and colour it in. Tap its name for the rest.
 struct ChaptersView: View {
     @Environment(Ship.self) private var ship
@@ -148,7 +148,7 @@ struct ChaptersView: View {
                 if let only, !chapters.contains(where: { $0.felt == only }) {
                     VStack(spacing: 8) {
                         Text(Voice.none(only, in: subject?.name)).font(.story(24)).foregroundStyle(Color.foam)
-                        Text("Tap E, M or H next to a chapter to say how hard it is.").font(.subheadline).foregroundStyle(Color.haze)
+                        Text("Tap E, M or H next to a chapter to say how hard it is, or ? if you don't know it.").font(.subheadline).foregroundStyle(Color.haze)
                     }
                     .multilineTextAlignment(.center).padding(.horizontal, 40).padding(.top, 60)
                 }
@@ -174,12 +174,13 @@ struct ChaptersView: View {
     /// How hard they were. Tap one to see only those, and again to see them all.
     private func hardness(_ chapters: [Chapter]) -> some View {
         HStack(spacing: 8) {
-            ForEach([Effort.hard, .medium, .easy], id: \.self) { e in
+            ForEach([Effort.unknown, .hard, .medium, .easy], id: \.self) { e in
                 let on = only == e, n = chapters.filter { $0.felt == e }.count
                 Button { withAnimation(.snappy(duration: 0.25)) { only = on ? nil : e }; Feel.tick() } label: {
                     HStack(spacing: 6) {
-                        Circle().fill(Color(e)).frame(width: 8, height: 8).overlay(Circle().strokeBorder(Color.black.opacity(on ? 0.35 : 0), lineWidth: 1))
-                        Text(Voice.name(e)).foregroundStyle(on ? Color(hex: "#241503") : n > 0 ? .foam : .haze)
+                        // The longest name needs the room.
+                        if e != .unknown { Circle().fill(Color(e)).frame(width: 8, height: 8).overlay(Circle().strokeBorder(Color.black.opacity(on ? 0.35 : 0), lineWidth: 1)) }
+                        Text(Voice.name(e)).foregroundStyle(on ? Color(hex: "#241503") : n == 0 ? .haze : e == .unknown ? Color(e) : .foam)
                         Text("\(n)").monospacedDigit().foregroundStyle(on ? Color(hex: "#241503").opacity(0.7) : .haze)
                     }
                     .font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.75)

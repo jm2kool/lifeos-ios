@@ -198,6 +198,11 @@ insert into fathom.requests (id, message, wish, item_ids) values ('50000000-0000
 select pg_temp.ok('the inbox can still say so', message like '%Heat (Physics), hard, no test left to plan it for, 40 min%') from fathom.inbox where id = '50000000-0000-0000-0000-000000000009';
 delete from fathom.requests where id = '50000000-0000-0000-0000-000000000009';
 
+-- one they don't know
+select pg_temp.sync(:A, 0, '[{"table":"chapters","id":"20000000-0000-0000-0000-000000000031","fields":{"effort":"dont_know","gap_days":0,"revise_minutes":45}}]') as r \gset
+select pg_temp.ok('one they don''t know is due the same day', jsonb_array_length(:'r'::jsonb->'rejected') = 0 and pg_temp.due('Sound') = '0 due');
+update fathom.chapters set effort = 'hard', gap_days = 2, revise_minutes = 40 where title = 'Sound';
+
 -- scores, and when dives go best
 select pg_temp.sync(:A, 0, '[{"table":"sessions","id":"40000000-0000-0000-0000-000000000031","fields":{"title":"Past paper","test_id":"90000000-0000-0000-0000-000000000001","started_at":"2029-12-01T03:30:00Z","ended_at":"2029-12-01T05:30:00Z","focused_seconds":7200,"planned_minutes":120,"score":64.5,"out_of":80}},
   {"table":"tests","id":"90000000-0000-0000-0000-000000000001","fields":{"minutes":120,"score":70,"out_of":80,"debriefed_at":"2029-12-02T03:30:00Z"}}]') as r \gset

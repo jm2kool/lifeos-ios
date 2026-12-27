@@ -196,6 +196,13 @@ final class LoopTests: XCTestCase {
         XCTAssertEqual(app.buttons["complete-Force"].label, "Complete Force", "only the one that was ticked")
         app.buttons["Undo"].firstMatch.tap(); sleep(1)
         XCTAssertEqual(done.label, "Complete Machines")
+        done.tap(); sleep(1)
+        app.buttons["rate-dont_know-Machines"].tap(); sleep(1); snap("91-dont-know")
+        XCTAssertEqual(done.label, "Not known yet, Machines", "one you don't know isn't completed")
+        app.buttons["rate-hard-Machines"].tap()
+        XCTAssertEqual(done.label, "Completed Machines")
+        done.tap(); sleep(1)
+        XCTAssertEqual(done.label, "Complete Machines")
         XCTAssertTrue(app.buttons["complete-Photosynthesis"].exists, "yesterday's wasn't done")
         for _ in 0..<3 where !app.buttons["replan"].isHittable { app.swipeUp() }
         app.buttons["replan"].tap(); sleep(1); snap("91b-replan")

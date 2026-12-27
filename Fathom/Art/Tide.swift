@@ -24,8 +24,8 @@ final class Tide {
 
     /// The highest and lowest the surface goes, down the screen from 0 to 1.
     static let top = 0.37, bottom = 0.71
-    /// Where easy, medium and hard sit.
-    static let stops = [1.0 / 12, 0.5, 11.0 / 12]
+    /// Where easy, medium, hard and don't know sit.
+    static let stops = [1.0 / 12, 4.0 / 12, 8.0 / 12, 11.0 / 12]
     static func y(_ level: Double, in height: Double) -> Double { height * (bottom + (top - bottom) * level) }
 
     private var floatX: Double { size.x * 0.7 }
@@ -112,7 +112,7 @@ final class Tide {
         }
     }
 
-    /// A gauge down the side, with a longer mark at each of the three answers.
+    /// A gauge down the side, with a longer mark at each of the answers.
     private func marks(_ b: Brush) {
         for i in 0...12 {
             let l = Double(i) / 12, big = Tide.stops.contains { abs($0 - l) < 0.001 }, under = y(l) > y(shown)

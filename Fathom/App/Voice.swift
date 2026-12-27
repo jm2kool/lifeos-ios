@@ -38,16 +38,22 @@ enum Voice {
         return "\(how.prefix(1).uppercased())\(how.dropFirst()). \(s.holding ? "Pulling you up \(s.lift) m." : "Along for the ride.")"
     }
 
-    static func name(_ e: Effort) -> String { switch e { case .easy: "Easy"; case .medium: "Medium"; case .hard: "Hard" } }
+    static func name(_ e: Effort) -> String { switch e { case .easy: "Easy"; case .medium: "Medium"; case .hard: "Hard"; case .unknown: "Don't know" } }
+    /// What fits on a key.
+    static func letter(_ e: Effort) -> String { e == .unknown ? "?" : String(name(e).prefix(1)) }
 
-    static func none(_ e: Effort, in subject: String?) -> String { "Nothing \(name(e).lowercased())\(subject.map { " in \($0)" } ?? "") yet." }
+    static func none(_ e: Effort, in subject: String?) -> String {
+        let place = subject.map { " in \($0)" } ?? ""
+        return e == .unknown ? "Nothing you don't know\(place)." : "Nothing \(name(e).lowercased())\(place) yet."
+    }
 
     static func beenAWhile(_ c: Chapter, at now: Date) -> String {
-        c.daysSince(at: now, .current) < 1 ? "\(c.name), once more" : "\(howLongAgo(c, at: now)) since \(c.name)"
+        c.isUnknown ? "You don't know \(c.name) yet" : c.daysSince(at: now, .current) < 1 ? "\(c.name), once more" : "\(howLongAgo(c, at: now)) since \(c.name)"
     }
 
     /// The same where the chapter's name is already there to read.
     static func howLongAgo(_ c: Chapter, at now: Date) -> String {
+        if c.isUnknown { return "You don't know this yet" }
         let n = c.daysSince(at: now, .current)
         return n < 1 ? "Fresh from today" : "It's been \(n == 1 ? "a day" : "\(n) days")"
     }
@@ -71,6 +77,7 @@ enum Voice {
         case .easy: "Easy last time, so \(c.minutes) min is plenty."
         case .medium: "\(c.minutes) min should do it."
         case .hard: "It was hard last time, so it gets \(c.minutes) min."
+        case .unknown: "It comes before everything else, and gets \(c.minutes) min."
         }
     }
 

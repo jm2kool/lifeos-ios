@@ -62,7 +62,7 @@ If something came from Google Calendar, change it there as well, or the next cop
 | Table | What it holds | You'll mostly set |
 |---|---|---|
 | `subjects` | Subjects and their colours | `name`, `color` (`#RRGGBB`) |
-| `chapters` | Chapters per subject | `subject_id`, `number`, `title`. The app fills in the rest when they say how hard it is: `effort` (`easy`, `medium`, `hard`), `revised_at`, `gap_days`, `revise_minutes` and `done_at`. A chapter is never finished: `done_at` is only when they first rated it, so don't set it or read it as completed |
+| `chapters` | Chapters per subject | `subject_id`, `number`, `title`. The app fills in the rest when they say how hard it is: `effort` (`easy`, `medium`, `hard`, `dont_know`), `revised_at`, `gap_days`, `revise_minutes` and `done_at`. A chapter is never finished: `done_at` is only when they first rated it, so don't set it or read it as completed |
 | `tests` | Tests; each is a wreck on the chart | `title`, `subject_id`, `held_at`, `chapter_ids`, `done_at`, `minutes` (how long the paper is), `score`, `out_of`. Leave `debriefed_at` to the app: empty means it still asks how the test went |
 | `blocks` | Study blocks | `subject_id`, `chapter_ids` (the one chapter it's for; `chapter_id` follows), `test_id`, `title` (optional), `start_at`, `end_at`, `status` (`planned`, `done`, `let_go`) |
 | `block_moves` | Every move of a block, by whom, and whether it counted. Read only | |
@@ -181,7 +181,7 @@ delete from fathom.calendar_events where external_id = '<google event id>';
 ## Going over it again
 
 No chapter is ever finished: they all come back round until the test. **E**, **M** and **H** next to a chapter say how hard it is, at any
-time, and colour it green, amber or red. The first time starts the time to the next revision. Changing the answer later changes that
+time, and colour it green, amber or red. **?** (violet) says you don't know it. The first time starts the time to the next revision. Changing the answer later changes that
 time, but doesn't count as going over it. Harder comes back sooner and gets longer.
 
 Going over it is what counts: completing one of today's blocks (Plan → Today) or a dive on it, for every chapter the block has. After a
@@ -192,12 +192,16 @@ dive on a single chapter it asks how hard it was: slide the water up, and the de
 | Easy | in 7 days | two steps further along | 15 min |
 | Medium | in 4 days | one step further | 25 min |
 | Hard | in 2 days | one step back | 40 min |
+| Don't know | today, and every day | the same | 45 min |
+
+A chapter you don't know (`dont_know`) comes before everything else and never counts as done: ticked on Today it shows a question mark and is left out
+of the count, on the reef it stays a bud, and the widget leaves it out of `chapters_done`. Any other answer starts its steps from the beginning.
 
 The steps are 2, 4, 7, 12, 20, 35 and 60 days (`Core/Revision.swift`). What's due shows on the first screen and under
 Chapters, and there's one notification a day at most, at a free time after 16:00, for three days. A chapter Claude has
 planned is left to its block.
 
-Plan → Chapters shows one subject or **All** of them, and **Hard**, **Medium** and **Easy** leave only the chapters that are that hard. Plan → Today is
+Plan → Chapters shows one subject or **All** of them, and **Don't know**, **Hard**, **Medium** and **Easy** leave only the chapters that are that hard. Plan → Today is
 the to-do list (below). A later day's block can't be completed ahead, only dived on. **Plan** there sends Claude the ones on show that have no time yet, with how hard each was, when
 it's due and how long it needs (`Revision.request`, `plan_revision` in `requests`).
 

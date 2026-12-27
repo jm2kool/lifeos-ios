@@ -7,6 +7,8 @@ extension Store {
     var leftovers: [Todo.Item] { Todo.leftovers(blocks, now: now, calendar: .current, live: isLive) }
 
     func name(_ i: Todo.Item) -> String { chapter(i.chapter)?.name ?? title(i.block) }
+    /// Ticked, and not one you still don't know: that doesn't count until you do.
+    func isDone(_ i: Todo.Item) -> Bool { i.done && chapter(i.chapter)?.isUnknown != true }
     /// Claude has been asked for a new time for it and hasn't answered yet.
     func isAsked(_ i: Todo.Item) -> Bool { waiting.contains { $0.itemIds.contains(i.block.id) } }
 

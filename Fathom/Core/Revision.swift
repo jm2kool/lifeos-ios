@@ -1,7 +1,8 @@
 import Foundation
 
-/// How hard a chapter was: how deep the water felt.
-enum Effort: String, Codable, Sendable, CaseIterable { case easy, medium, hard }
+/// How hard a chapter was: how deep the water felt. One you don't know yet is past hard: it comes before everything else, every
+/// day, and doesn't count as done until you say something else.
+enum Effort: String, Codable, Sendable, CaseIterable { case easy, medium, hard, unknown = "dont_know" }
 
 /// Going back over chapters, for as long as there are tests. Saying how hard one is starts it off. The gap grows each time it goes well and shrinks when it was hard, and the
 /// harder it was, the longer the next one gets. `fathom.revisions` in the database reads the same columns.
@@ -16,28 +17,32 @@ enum Revision {
     static let bringUpDays = 3
 
     static func gap(after last: Int?, _ e: Effort) -> Int {
+        // Still wanted today.
+        if e == .unknown { return 0 }
         let at = last.flatMap { l in gaps.lastIndex { $0 <= l } } ?? 0
         return gaps[max(0, min(gaps.count - 1, at + step(e)))]
     }
 
     /// The same gap if the answer had been a different one.
     static func gap(_ gap: Int, from old: Effort, to new: Effort) -> Int {
+        // Knowing it at last starts it from the beginning.
+        if old == .unknown || new == .unknown { return self.gap(after: nil, new) }
         let at = gaps.lastIndex { $0 <= gap } ?? 0
         return gaps[max(0, min(gaps.count - 1, at + step(new) - step(old)))]
     }
 
-    private static func step(_ e: Effort) -> Int { switch e { case .easy: 2; case .medium: 1; case .hard: -1 } }
+    private static func step(_ e: Effort) -> Int { switch e { case .easy: 2; case .medium: 1; case .hard, .unknown: -1 } }
 
-    static func minutes(_ e: Effort) -> Int { switch e { case .easy: 15; case .medium: 25; case .hard: 40 } }
+    static func minutes(_ e: Effort) -> Int { switch e { case .easy: 15; case .medium: 25; case .hard: 40; case .unknown: 45 } }
 
-    /// What it's time to go back over: the hardest first, then whatever has waited longest. A chapter that already has
+    /// What it's time to go back over: what you don't know, then the hardest, then whatever has waited longest. A chapter that already has
     /// a block isn't here, because the plan is looking after it.
     static func due(_ chapters: [Chapter], blocks: [Block], tests: [Exam] = [], now: Date, calendar: Calendar) -> [Chapter] {
         let planned = planned(blocks, at: now)
         return chapters
             .compactMap { c in c.due(calendar, tests: tests, at: now).map { (c, $0) } }
             .filter { $0.1 <= now && !planned.contains($0.0.id) }
-            .sorted { a, b in (a.0.minutes, b.1, a.0.id.uuidString) > (b.0.minutes, a.1, b.0.id.uuidString) }
+            .sorted { a, b in (a.0.isUnknown ? 1 : 0, a.0.minutes, b.1, a.0.id.uuidString) > (b.0.isUnknown ? 1 : 0, b.0.minutes, a.1, b.0.id.uuidString) }
             .map(\.0)
     }
 
@@ -45,13 +50,13 @@ enum Revision {
         Set(blocks.filter { $0.deletedAt == nil && $0.status == .planned && !Strays.swamOff($0, at: now) }.flatMap(\.chapters))
     }
 
-    /// Everything rated that has no block yet, due or not: the soonest first, and the harder one first on the same day.
+    /// Everything rated that has no block yet, due or not: what you don't know, then the soonest, and the harder one first on the same day.
     static func toPlan(_ chapters: [Chapter], blocks: [Block], tests: [Exam] = [], now: Date, calendar: Calendar) -> [Chapter] {
         let planned = planned(blocks, at: now)
         return chapters
             .compactMap { c in c.due(calendar, tests: tests, at: now).map { (c, $0) } }
             .filter { !planned.contains($0.0.id) }
-            .sorted { a, b in (a.1, b.0.minutes, a.0.id.uuidString) < (b.1, a.0.minutes, b.0.id.uuidString) }
+            .sorted { a, b in (a.0.isUnknown ? 0 : 1, a.1, b.0.minutes, a.0.id.uuidString) < (b.0.isUnknown ? 0 : 1, b.1, a.0.minutes, b.0.id.uuidString) }
             .map(\.0)
     }
 
@@ -64,7 +69,7 @@ enum Revision {
         f.dateFormat = "EEE d MMM"
         let list = chapters.map { c in
             let day = c.due(calendar, tests: tests, at: now).map { ($0 < calendar.startOfDay(for: now) ? "was due " : "due ") + f.string(from: $0) }
-            return "- " + c.name + (subject(c.subjectId).map { " (\($0))" } ?? "") + ": " + [(c.felt ?? .medium).rawValue, day, "\(c.minutes) min"].compactMap { $0 }.joined(separator: ", ")
+            return "- " + c.name + (subject(c.subjectId).map { " (\($0))" } ?? "") + ": " + [c.isUnknown ? "don't know it yet, most important" : (c.felt ?? .medium).rawValue, day, "\(c.minutes) min"].compactMap { $0 }.joined(separator: ", ")
         }
         return (["Please plan when I go over \(chapters.count == 1 ? "this" : "these") again."] + list + (note.isEmpty ? [] : [note])).joined(separator: "\n")
     }
@@ -80,7 +85,8 @@ enum Revision {
         return (0..<7).compactMap { i in
             guard let day = cal.date(byAdding: .day, value: i, to: today) else { return nil }
             let up = due(chapters, blocks: blocks, tests: tests, now: max(now, day), calendar: cal).filter { c in
-                c.due(cal, tests: tests, at: max(now, day)).flatMap { cal.dateComponents([.day], from: $0, to: day).day }.map { $0 < bringUpDays } ?? false
+                // One you don't know never goes quiet.
+                c.isUnknown || c.due(cal, tests: tests, at: max(now, day)).flatMap { cal.dateComponents([.day], from: $0, to: day).day }.map { $0 < bringUpDays } ?? false
             }
             guard let first = up.first else { return nil }
             let free = schedule.free(on: day, length: Double(first.minutes * 60), busy: busy, from: schedule.time(bringUpFrom, on: day))
@@ -92,6 +98,8 @@ enum Revision {
 extension Chapter {
     /// One started off somewhere that didn't ask how hard it was counts as medium.
     var felt: Effort? { doneAt == nil ? nil : effort ?? .medium }
+    /// Started, but you don't know it, so it isn't done.
+    var isUnknown: Bool { felt == .unknown }
     var gap: Int { gapDays ?? Revision.gap(after: nil, .medium) }
     var minutes: Int { reviseMinutes ?? Revision.minutes(effort ?? .medium) }
     var lastOver: Date? { doneAt == nil ? nil : revisedAt ?? doneAt }
@@ -143,7 +151,7 @@ extension Chapter {
     /// Gone over once more. The time to the next one starts here.
     func goneOver(_ e: Effort, at now: Date) -> Chapter {
         var c = self
-        c.gapDays = Revision.gap(after: doneAt == nil ? nil : gap, e)
+        c.gapDays = Revision.gap(after: doneAt == nil || isUnknown ? nil : gap, e)
         c.reviseMinutes = Revision.minutes(e)
         c.effort = e
         c.doneAt = doneAt ?? now
