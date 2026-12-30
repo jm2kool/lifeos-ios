@@ -18,6 +18,19 @@ final class CoreTests: XCTestCase {
     }
     func sea(_ b: [Block], _ s: [Session], now: Date) -> Sea { Sea.build(blocks: b, sessions: s, now: now, calendar: cal) }
 
+    func testADiveAlreadyPutAwayIsLandedAsItWas() {
+        var b = block(10, pushes: 2)
+        var d = Dive(block: b, title: "x", startedAt: at(10), plannedMinutes: 45, strayPushes: 2)
+        d.surface(at: at(10, 45))
+        var saved = d.session(outcome: nil, block: b)
+        saved.score = 61
+        saved.outOf = 80
+        b.pushCount = 0
+        b.pushedAt = nil
+        XCTAssertEqual(d.landed(saved: saved, block: b), saved)
+        XCTAssertEqual(d.landed(saved: nil, block: b), d.session(outcome: nil, block: b))
+    }
+
     // MARK: the balance
 
     func testFocusTimeIsWhatTakesYouDown() {

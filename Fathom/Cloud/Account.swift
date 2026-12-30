@@ -79,7 +79,10 @@ final class Account {
         if refreshing == nil {
             refreshing = Task {
                 defer { refreshing = nil }
-                switch await token("refresh_token", ["refresh_token": p.refresh]) {
+                let answer = await token("refresh_token", ["refresh_token": p.refresh])
+                // Signed out, or signed in again, while this was on its way: it's about a sign-in that's gone.
+                guard pass?.refresh == p.refresh else { return false }
+                switch answer {
                 case .success(let new): keep(new); return true
                 case .failure(let e):
                     if [400, 401, 403].contains(e.status) { keep(nil); problem = "Please sign in again." }

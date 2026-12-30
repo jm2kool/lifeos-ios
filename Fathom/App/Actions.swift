@@ -11,6 +11,7 @@ struct StartDive: AppIntent {
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
         let ship = Ship.shared
         if let d = ship.captain.dive, d.isUnderway { return .result(dialog: "You're already down, on \(d.title).") }
+        if let d = ship.captain.dive, d.phase == .arrived { return .result(dialog: "You've just come up from \(d.title). Finish up on screen first.") }
         ship.store.refresh()
         ship.dive(minutes: minutes)
         return .result(dialog: "Going down.")

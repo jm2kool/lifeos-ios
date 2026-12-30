@@ -165,6 +165,10 @@ struct Dive: Codable, Equatable, Sendable {
         runningSince = nil
     }
 
+    /// What to land with. One that's been put away already, before the app was shut, stays as it is: it may have a score by
+    /// now, and working it out again would use the block as it is now, not as it was.
+    func landed(saved: Session?, block: Block?) -> Session { saved ?? session(outcome: answer, block: block) }
+
     func session(outcome: Session.Outcome?, block: Block?) -> Session {
         let seconds = Int(banked.rounded())
         var s = Session(id: id, blockId: blockId, subjectId: subjectId, chapterId: chapterId, title: title, startedAt: startedAt,

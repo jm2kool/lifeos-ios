@@ -27,13 +27,15 @@ struct BlockSheet: View {
             }
             .padding(.horizontal, 22).padding(.top, 30).padding(.bottom, 20)
         }
-        .safeAreaInset(edge: .bottom) { SheetButton(title: isNew ? "Add it" : "Save") { save() }.disabled(clash != nil) }
+        .safeAreaInset(edge: .bottom) { SheetButton(title: isNew ? "Add it" : "Save") { save() }.disabled(clash != nil && retimed) }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .scrollDismissesKeyboard(.interactively)
     }
 
     private var stage: Int { Strays.stage(of: block, at: store.now) }
+    /// Whether saving would put it somewhere new. One that's in a meal already can still be renamed.
+    private var retimed: Bool { isNew || store.block(block.id).map { $0.startAt != block.startAt || $0.duration != block.duration } ?? true }
     private var placeholder: String { store.names(block) ?? store.subject(block.subjectId)?.name ?? "What is it?" }
 
     private func chapters(_ s: UUID) -> some View {

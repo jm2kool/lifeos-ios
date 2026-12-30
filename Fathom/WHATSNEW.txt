@@ -1,2 +1,3 @@
-The buttons at the top work while a message is showing, on iOS 27 too.
-New in build 62: gear helps your dives, and gets better the more you dive in it.
+Closing Fathom just after a dive no longer wipes a past paper's score.
+Signing out stays signed out.
+A block that already runs into a meal can be renamed and saved.

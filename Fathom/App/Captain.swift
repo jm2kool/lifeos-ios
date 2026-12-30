@@ -128,12 +128,16 @@ final class Captain {
     private func land() {
         guard let d = dive else { return }
         let block = store.block(d.blockId)
-        var s = d.session(outcome: d.answer, block: block)
+        // There's one already if the app was shut after landing.
+        let saved = store.book.sessions.first { $0.id == d.id }
+        var s = d.landed(saved: saved, block: block)
         let before = store.sea.worn
-        store.put(s)
+        if saved == nil { store.put(s) }
         let entry = store.sea.log.last { $0.id == s.id }
-        s.met = entry?.sighting?.name
-        store.put(s)
+        if saved == nil {
+            s.met = entry?.sighting?.name
+            store.put(s)
+        }
         // What the fall added isn't a bonus for the block.
         let fall = s.plannedMinutes == 0 ? Rules.fall(seconds: s.focusedSeconds) : 0, bonus = s.bonusM - fall - (s.gear?.m ?? 0)
         landing = Landing(session: s, from: entry?.seaFrom ?? 0, to: entry?.seaTo ?? 0, dollars: (entry.map { Purse.earned($0.to) - Purse.earned($0.from) } ?? 0) + (s.gear?.dollars ?? 0), met: entry?.sighting, firstTime: entry?.firstSighting ?? false,
