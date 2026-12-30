@@ -349,6 +349,12 @@ It should feel like something you decide to do, and be worth it all the way down
 - **Year in the deep** (`Core/Year.swift`): from the logbook, after three dives.
 - **Mystery chests**: some chests hold a choice of two, decided by the chest's number. When they come stays the same.
 
+## Updates
+
+Each time it's opened, the app reads the notes of the `fathom-latest` release (`Core/Update.swift`). If the build number there is higher than its own, a card says so, with a
+link to copy (`Screens/UpdateCard.swift`), but never on a dive. **Before every push that builds, write what's new in `WHATSNEW.txt`**, a short plain line for each thing, four at most: that's
+what the card says. Keep "build <number>" in the first line of the notes the workflow writes.
+
 ## Links
 
 `fathom://now`, `fathom://dive`, `fathom://dive?block=<id>&minutes=<n>` (both optional, 0 minutes is no limit), `fathom://dive?chapter=<id>` (goes over a rated chapter again), `fathom://plan`, `fathom://log`.

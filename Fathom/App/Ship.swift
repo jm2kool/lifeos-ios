@@ -31,6 +31,8 @@ final class Ship {
     /// The dock's side buttons: there, and back again.
     func toggle(_ p: Place) { place = place == p ? .now : p }
     var showsSettings = false
+    /// A newer Fathom to download, until it's waved away. It's back the next time the app is opened.
+    var update: Update?
     /// Something's being scrolled over the sea, so it waits.
     var still = false
     /// The sheet for asking Claude something: about a clash, for a plan to go over chapters again, or anything else.
@@ -494,6 +496,8 @@ final class Ship {
     // MARK: Coming and going
 
     func opened() {
+        // Pulling down the notifications and letting go isn't opening it.
+        if !open { lookForUpdate() }
         open = true
         // Back after a while, it opens in the sea you need next.
         if let away = closedAt, Date().timeIntervalSince(away) > 15 * 60, captain.dive == nil { visited = nil }

@@ -32,6 +32,8 @@ struct RootView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { if !inside && !ship.writing { Dock().padding(.horizontal, 16).padding(.bottom, 6) } }
         .overlay(alignment: .top) { ToastView() }
+        // Never on a dive, nor over a landing.
+        .overlay(alignment: .top) { if let u = ship.update, captain.dive == nil, !ship.aboard { UpdateCard(update: u) } }
         .animation(calm ? .easeInOut(duration: 0.25) : .smooth(duration: 0.55), value: ship.place)
         .animation(.smooth(duration: 0.6), value: captain.dive?.phase)
         .animation(.smooth(duration: 0.35), value: inside)

@@ -1,0 +1,1 @@
+Fathom now tells you when there's a new version, with a link to copy.

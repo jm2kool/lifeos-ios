@@ -58,4 +58,4 @@ jobs:
         run: |
           gh release delete fathom-latest --yes --cleanup-tag 2>/dev/null || true
           gh release create fathom-latest Fathom.ipa --title "Fathom (latest build)" \
-            --notes "Unsigned build ${{ github.run_number }} of ${GITHUB_SHA::7}. Install it in LiveContainer or sideload it." --latest=false
+            --notes "$(printf 'Unsigned build %s of %s. Install it in LiveContainer or sideload it.\n\n' "${{ github.run_number }}" "${GITHUB_SHA::7}"; cat WHATSNEW.txt)" --latest=false

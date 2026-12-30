@@ -99,6 +99,24 @@ final class LoopTests: XCTestCase {
         XCTAssertFalse(app.switches["wakesClaude"].firstMatch.isEnabled, "nothing to switch on until it's been tried")
     }
 
+    /// A newer one is said on opening, with a link to copy, and stays away on a dive.
+    func testAnUpdate() {
+        let app = launch(["FATHOM_UPDATE": "1"])
+        let copy = app.buttons["update-copy"]
+        XCTAssertTrue(copy.waitForExistence(timeout: 20))
+        allowAlerts()
+        sleep(1); snap("200-update")
+        copy.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Copied'")).firstMatch.waitForExistence(timeout: 4)); snap("201-copied")
+        app.buttons["update-close"].tap()
+        XCTAssertTrue(copy.waitForNonExistence(timeout: 4))
+        XCUIDevice.shared.press(.home); sleep(2); app.activate()
+        XCTAssertTrue(copy.waitForExistence(timeout: 10), "it's back the next time")
+        dive(app)
+        XCTAssertTrue(app.buttons["surface"].waitForExistence(timeout: 5))
+        XCTAssertFalse(copy.exists, "not on a dive")
+    }
+
     /// The most there can be on the first screen: five strays, pets, saved air and a test tomorrow. The count's all there, the crowd isn't.
     func testACrowdedSea() {
         let app = launch(["FATHOM_CROWD": "1", "FATHOM_EVE": "1", "FATHOM_AIR": "8"])
