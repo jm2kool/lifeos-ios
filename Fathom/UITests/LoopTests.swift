@@ -139,6 +139,15 @@ final class LoopTests: XCTestCase {
         }
         XCTAssertFalse(app.buttons["Undo"].exists, "and nothing was moved")
         snap("38-scrolled")
+        // Held first, the same finger moves the block, every time.
+        for i in 0..<3 {
+            app.buttons["Today"].tap(); sleep(1)
+            app.buttons["Days"].tap(); sleep(1)
+            let from = block.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+            from.press(forDuration: 0.6, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 175)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 4), "time \(i + 1): a held block moves")
+            app.buttons["Undo"].tap(); sleep(1)
+        }
     }
 
     /// A packed day: nothing on top of anything else, close enough to read, and a clash that can be sent to Claude.
