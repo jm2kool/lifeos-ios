@@ -291,7 +291,7 @@ fit. `Widget/preview/art.sh` redraws the pictures in `Widget/art` from the app's
 ## The first screen
 
 - What it's about is centred at the top. Above the dock there's one quiet thing at most (`Below` in `NowScreen.swift`). Keep it that way.
-- **Not a lot at once** (the owner asked for this). Three strays at most round the sub, with the real number on the sea's button; one to three pets, fewer when there are
+- **Not a lot at once** (the owner asked for this). Two strays at most round the sub, with the real number on the sea's button; one to three pets, fewer when there are
   strays; the scene dimmed. At the top left only the depth, the zone and the time to the next reward. What strays hold up is only said by VoiceOver.
 - **Dive** asks how deep (`LengthScreen`). The water over the sub is the dive: slide it up for longer, over the top for no limit.
   Lengths and levels are in `Core/Length.swift`, the surface is `Art/Swell.swift`. The water that asks how hard a chapter was is `Art/Tide.swift`; up is

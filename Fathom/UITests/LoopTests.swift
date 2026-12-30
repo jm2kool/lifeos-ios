@@ -122,15 +122,20 @@ final class LoopTests: XCTestCase {
         let block = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Quadratics' AND label CONTAINS 'put off'")).firstMatch
         XCTAssertTrue(block.waitForExistence(timeout: 5))
         for i in 0..<3 {
-            // Late in the day there may be nothing left below, so it's tried both ways. Short and held at the end, so the block stays in sight.
+            // One pull can glide the block out of sight, so each time starts from a fresh look at the day.
+            app.buttons["Today"].tap(); sleep(1)
+            app.buttons["Days"].tap(); sleep(1)
+            XCTAssertTrue(block.waitForExistence(timeout: 5))
+            // Late in the day there may be nothing left below. Then it's tried the other way.
             var moved = false
-            for way in [-60.0, 60] {
+            for way in [-60.0, 60] where !moved {
                 let was = block.frame.minY, from = block.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
                 from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: way)), withVelocity: .default, thenHoldForDuration: 0.2)
                 sleep(1)
-                if abs(block.frame.minY - was) > 20 { moved = true }
+                moved = !block.exists || abs(block.frame.minY - was) > 20
             }
             XCTAssertTrue(moved, "time \(i + 1): the day scrolls from on top of a block")
+            XCTAssertTrue(app.buttons["Days"].isSelected, "and nothing else was touched")
         }
         XCTAssertFalse(app.buttons["Undo"].exists, "and nothing was moved")
         snap("38-scrolled")

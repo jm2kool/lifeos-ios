@@ -419,14 +419,14 @@ final class Ship {
         let shaken = captain.dive.map { $0.isUnderway && $0.focused(at: captain.now) >= Double(Rules.shakesThemOff) } ?? false
         var guests = shaken ? [] : sea.strays(in: subject).map { World.Guest(id: $0.id, look: look($0.block, $0.stage), holding: $0.holding) }
         if let l = captain.landing, let id = l.stray, let b = l.block { guests = [World.Guest(id: id, look: look(b, l.session.strayPushes), holding: false)] }
-        // Three at most, or there's no water left to look at. The rest still count, and the number's on the sea's button.
-        if guests.count > 3 {
-            let lined = guests.dropFirst(3).first { $0.id == store.chosen }
-            guests = Array(guests.prefix(lined == nil ? 3 : 2)) + (lined.map { [$0] } ?? [])
+        // Two at most, one each side, or there's no water left to look at. The rest still count, and the number's on the sea's button.
+        if guests.count > 2 {
+            let lined = guests.dropFirst(2).first { $0.id == store.chosen }
+            guests = Array(guests.prefix(lined == nil ? 2 : 1)) + (lined.map { [$0] } ?? [])
         }
         world.invite(guests)
         // Everyone who stayed has grown into a hat.
-        world.keep(sea.pets.prefix(max(1, min(3, 4 - guests.count))).map { World.Guest(id: $0.id, look: StrayLook(id: $0.id, stage: 3, color: store.colorHex($0.subjectId))) })
+        world.keep(sea.pets.prefix(max(1, 3 - guests.count)).map { World.Guest(id: $0.id, look: StrayLook(id: $0.id, stage: 3, color: store.colorHex($0.subjectId))) })
         if let l = captain.landing {
             if l.stray != nil { world.befriend(l.stray!) }
         } else {
