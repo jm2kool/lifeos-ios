@@ -101,7 +101,7 @@ final class World {
     private var scene: Realm?, sceneK = 0.0, tone = RGBA("#7FD6FF"), toned = 0.0, sunk = 0.0, begun = false
     /// Studying makes the scene quieter. Halfway from 0 to 1 it has faded right out, and that's when it changes.
     private var hush = 0.0
-    /// There's a list to read on top of it, so the scene is hardly there.
+    /// With a list to read on top of it the scene is hardly there, and on the first screen it stays behind the sub and the strays.
     private var covered: Bool { mode == .planning || mode == .reading }
     private var clear = 1.0
     private var studying: Bool { [.diving, .paused, .adrift, .arrived, .resting].contains(mode) }
@@ -269,7 +269,7 @@ final class World {
         let goal = hue.map { RGBA($0) }
         func become() { scene = realm; toned = goal == nil ? 0 : 1; if let g = goal { tone = g } }
         hush = begun ? max(0, min(1, hush + (studying ? dt : -dt) * 1.4)) : studying ? 1 : 0
-        clear += ((covered ? 0.1 : 1) - clear) * (begun ? min(1, dt * 4) : 1)
+        clear += ((covered ? 0.1 : mode == .drifting ? 0.55 : 1) - clear) * (begun ? min(1, dt * 4) : 1)
         guard begun else { begun = true; sceneK = realm == nil ? 0 : 1; return become() }
         guard let v = voyage else {
             if scene != realm { sceneK = max(0, sceneK - dt * 1.8); if sceneK == 0 { scene = realm } } else { sceneK += ((realm == nil ? 0 : 1) - sceneK) * min(1, dt * 1.6) }

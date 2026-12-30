@@ -27,7 +27,7 @@ struct AirLeft: View {
         if store.air > 0 {
             Button { Feel.tick(); ship.showsAir = true } label: {
                 HStack(spacing: 5) {
-                    Text("\(Words.minutes(store.air)) of air").font(.caption.weight(.medium)).foregroundStyle(Color.lamp)
+                    Text(Words.minutes(store.air)).font(.caption.weight(.medium)).foregroundStyle(Color.lamp)
                     TankView(minutes: store.air, height: 26)
                 }
                 // Small to look at, easy to hit.

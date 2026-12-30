@@ -291,6 +291,8 @@ fit. `Widget/preview/art.sh` redraws the pictures in `Widget/art` from the app's
 ## The first screen
 
 - What it's about is centred at the top. Above the dock there's one quiet thing at most (`Below` in `NowScreen.swift`). Keep it that way.
+- **Not a lot at once** (the owner asked for this). Three strays at most round the sub, with the real number on the sea's button; one to three pets, fewer when there are
+  strays; the scene dimmed. At the top left only the depth, the zone and the time to the next reward. What strays hold up is only said by VoiceOver.
 - **Dive** asks how deep (`LengthScreen`). The water over the sub is the dive: slide it up for longer, over the top for no limit.
   Lengths and levels are in `Core/Length.swift`, the surface is `Art/Swell.swift`. The water that asks how hard a chapter was is `Art/Tide.swift`; up is
   deeper in both.
@@ -304,7 +306,7 @@ fit. `Widget/preview/art.sh` redraws the pictures in `Widget/art` from the app's
 - When not diving, the sea can be played with (`SeaTouch`): drag or throw the sub, point the lamp with a finger, touch whoever swims past, tip the phone.
   Pulling the sub down to the dock also asks how deep. Playing never starts a dive by itself.
 - The water follows the clock (`Core/Daylight.swift`): dawn, day, dusk, moonlight, and plankton that glows late at night wherever something moves.
-- The three newest strays you won over trail behind the sub in their hats (`World.keep`). Touch one and it turns a somersault.
+- Up to three of the newest strays you won over trail behind the sub in their hats (`World.keep`). Touch one and it turns a somersault.
 - Settings → Ocean sound, off to begin with. `Core/Drone.swift` makes it up live and `App/Hum.swift` plays it, darker and quieter the deeper you are.
 
 ## A sea for every subject
@@ -312,7 +314,7 @@ fit. `Widget/preview/art.sh` redraws the pictures in `Widget/art` from the app's
 - Each subject has a sea with its own scene, animals and things to find (`Core/Realm.swift`). Which one it gets is worked out from its name, and the light in it is
   the subject's colour. A dive with no subject is in open water. Nothing is stored: `Sea.build` adds up each one's depth from the dives, old ones included.
 - A dive only takes you down in its own sea, and strays only hold you up in theirs. Sand dollars, furniture, landmarks in the logbook and the year go by the total.
-- The first screen opens in the sea you need next (`Store.nextSea`), with the total and a row of all of them (`SeaStrip`). A tap there or a quick swipe across the
+- The first screen opens in the sea you need next (`Store.nextSea`), with a row of all of them (`SeaStrip`). A tap there or a quick swipe across the
   water sails to another (`Ship.sail`, `World.sail`): up, across and down. It goes back to the one you need after a dive or a quarter of an hour away.
 - Scenes are `Art/SeaArt+*.swift`. Each has to be told apart without its colour, and none may be a lot to look at (the owner asked for that): one faint
   background, one landmark at an edge (`mark`, four a sea, taking turns as you sink) and one small thing across from it. `World` dims what's behind the words, and it's

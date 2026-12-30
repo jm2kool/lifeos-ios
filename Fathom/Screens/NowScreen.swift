@@ -18,12 +18,15 @@ struct NowScreen: View {
                         if eve == nil { NextReward(quiet: true) }
                     }
                     Spacer()
-                    VStack(alignment: .trailing, spacing: 14) {
-                        Button { ship.showsSettings = true } label: {
-                            Image(systemName: "slider.horizontal.3").font(.system(size: 16, weight: .medium)).foregroundStyle(Color.haze).frame(width: 44, height: 44).contentShape(Circle())
+                    VStack(alignment: .trailing, spacing: 8) {
+                        HStack(spacing: 10) {
+                            if eve == nil, let found { EveBack(eve: found) { withAnimation(.smooth) { hidden = "" } } }
+                            Button { ship.showsSettings = true } label: {
+                                Image(systemName: "slider.horizontal.3").font(.system(size: 16, weight: .medium)).foregroundStyle(Color.haze).frame(width: 44, height: 44).contentShape(Circle())
+                            }
+                            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Circle())
+                            .accessibilityLabel("Settings")
                         }
-                        .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Circle())
-                        .accessibilityLabel("Settings")
                         AirLeft()
                     }
                 }
@@ -40,7 +43,6 @@ struct NowScreen: View {
                     VStack(spacing: 14) {
                         Briefing().allowsHitTesting(false).opacity(ship.sailing ? 0 : 1)
                         Notices()
-                        if let found { EveBack(eve: found) { withAnimation(.smooth) { hidden = "" } } }
                     }
                     .padding(.top, 10)
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { ship.world.words = $0 }
@@ -58,7 +60,7 @@ struct NowScreen: View {
     }
 }
 
-/// How deep you are in this sea, what's holding you up, and how far you've been in all of them.
+/// How deep you are in this sea. The sea's name is on its button, and the total is in the logbook. VoiceOver says all of it.
 struct Gauge: View {
     @Environment(Ship.self) private var ship
     @Environment(Store.self) private var store
@@ -72,9 +74,7 @@ struct Gauge: View {
                 Text("m").font(.dial(17)).foregroundStyle(Color.haze)
             }
             .animation(.smooth(duration: 0.9), value: depth)
-            Text(name).label().lineLimit(1).minimumScaleFactor(0.8)
-            if store.seas.count > 1 { Text("\(total.formatted()) m in all your seas").font(.caption).foregroundStyle(Color.haze).padding(.top, 1).accessibilityIdentifier("total-depth") }
-            if lift > 0 { Text("held up \(lift) m").font(.caption).foregroundStyle(Color.deep).padding(.top, 1) }
+            Text(Zone.at(depth).name).label().lineLimit(1)
         }
         .shadow(color: .black.opacity(0.5), radius: 8)
         .accessibilityElement(children: .combine)

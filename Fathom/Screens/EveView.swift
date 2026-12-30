@@ -192,10 +192,10 @@ struct EveBack: View {
 
     var body: some View {
         Button { Feel.tick(); back() } label: {
-            Label(eve.phase == .morning ? "Just today's test" : "Just tomorrow's test", systemImage: "moon").font(.subheadline.weight(.medium)).foregroundStyle(Color.foam)
-                .padding(.horizontal, 16).frame(minHeight: 44).contentShape(Capsule())
+            Image(systemName: "moon").font(.system(size: 16, weight: .medium)).foregroundStyle(Color.lamp).frame(width: 44, height: 44).contentShape(Circle())
         }
-        .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule())
+        .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Circle())
+        .accessibilityLabel(eve.phase == .morning ? "Just today's test" : "Just tomorrow's test")
         .accessibilityIdentifier("eve-back")
     }
 }

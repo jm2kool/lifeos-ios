@@ -9,12 +9,11 @@ struct DaysView: View {
 
     @State private var drag: Drag?
     @State private var pinch: Pinch?
-    @State private var chips: [Date: CGRect] = [:]
+    @State private var chips = DayStrip.Places()
     @State private var position = ScrollPosition()
     @State private var view = Viewport()
     /// Your own zoom, in points an hour. 0 lets each day choose.
     @AppStorage("dayScale") private var zoom = 0.0
-    @GestureState private var lifting = false
     @GestureState private var pinching = false
     private static let head: CGFloat = 14, foot: CGFloat = 46, left: CGFloat = 58
 
@@ -33,17 +32,17 @@ struct DaysView: View {
     private struct Pinch { var from: Double; var scale: Double; var hour: Double; var at: CGFloat }
 
     /// Where the scroll view is. Not observed, or the whole day would redraw for every frame of a scroll.
-    private final class Viewport { var y: CGFloat = 0; var room: CGFloat = 0; var frame = CGRect.zero }
+    private final class Viewport { var y: CGFloat = 0; var room: CGFloat = 0; var frame = CGRect.zero; var dropped = Date.distantPast }
 
     var body: some View {
         VStack(spacing: 8) {
-            DayStrip(day: $day, chips: $chips, over: drag == nil ? nil : day)
+            DayStrip(day: $day, chips: chips, over: drag == nil ? nil : day)
             Notices(day: day).padding(.horizontal, 16)
             ScrollView {
                 timeline.padding(.top, Self.head).padding(.bottom, Self.foot)
             }
             .scrollPosition($position)
-            .scrollDisabled(drag != nil || pinch != nil)
+            .scrollDisabled(drag != nil || pinching)
             .scrollIndicators(.hidden)
             .onScrollGeometryChange(for: [CGFloat].self) { [$0.contentOffset.y, $0.containerSize.height - $0.contentInsets.bottom] } action: { _, g in
                 let first = view.room == 0
@@ -51,6 +50,8 @@ struct DaysView: View {
                 view.room = g[1]
                 if first { jump() }
             }
+            // The sea holds still while the day moves over it, so scrolling has the phone to itself.
+            .onScrollPhaseChange { _, p in if ship.still != p.isScrolling { ship.still = p.isScrolling } }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("days")) } action: { view.frame = $0 }
             .simultaneousGesture(magnify)
             .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.025), .init(color: .black, location: 0.93), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
@@ -58,9 +59,8 @@ struct DaysView: View {
         }
         .coordinateSpace(.named("days"))
         .onAppear { jump() }
+        .onDisappear { ship.still = false }
         .onChange(of: day) { if drag == nil { jump() } }
-        // If the system takes the touch away part way, things go back where they were.
-        .onChange(of: lifting) { _, on in if !on, drag != nil { withAnimation(.snappy) { drag = nil } } }
         .onChange(of: pinching) { _, on in if !on { settle() } }
         .task(id: drag?.pull) {
             while let d = drag, d.pull != 0, !Task.isCancelled {
@@ -144,7 +144,7 @@ struct DaysView: View {
             BlockTile(block: b, tall: tall(b.span, scale), growing: nil)
                 .opacity(drag?.block.id != b.id ? 1 : Calendar.current.isDate(b.startAt, inSameDayAs: day) ? 0.22 : 0.001)
                 .onTapGesture { look(b.span, p, scale) { open(b) } }
-                .gesture(lift(b), isEnabled: b.status == .planned)
+                .gesture(lift(b))
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction(named: "Put off an hour") { nudge(b, 3600) }
@@ -214,6 +214,8 @@ struct DaysView: View {
 
     /// Opens something, or moves in on it first when it's too small to read.
     private func look(_ s: Span, _ p: Plan, _ scale: CGFloat, _ act: () -> Void) {
+        // Letting go of one that was held isn't a tap on it.
+        guard drag == nil, Date().timeIntervalSince(view.dropped) > 0.3 else { return }
         Feel.tick()
         guard tall(s, scale) < 20 else { return act() }
         let closer = min(DayLayout.scales.upperBound, 46 / (s.length / 3600))
@@ -257,33 +259,31 @@ struct DaysView: View {
 
     // MARK: Dragging
 
-    private func lift(_ b: Block) -> some Gesture {
-        LongPressGesture(minimumDuration: 0.22)
-            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named("days")))
-            .updating($lifting) { _, on, _ in on = true }
-            .onChanged { v in
-                guard pinch == nil, case .second(true, let g) = v else { return }
-                if drag == nil {
-                    drag = Drag(block: b, start: b.startAt, from: view.y)
-                    Feel.tug()
-                }
-                guard let g else { return }
-                drag?.finger = g.location
-                drag?.moved = g.translation
-                let f = view.frame, y = g.location.y
-                let pull = f.height < 200 || abs(g.translation.height) < 24 ? 0 : y > f.maxY - 56 ? 1 : y > f.minY && y < f.minY + 44 ? -1 : 0
-                if drag?.pull != pull { drag?.pull = pull }
-                follow()
+    private func lift(_ b: Block) -> Lift {
+        Lift(on: b.status == .planned, space: "days") {
+            guard pinch == nil, drag == nil else { return }
+            drag = Drag(block: b, start: b.startAt, from: view.y)
+            Feel.tug()
+        } moved: { finger, by in
+            guard pinch == nil, drag?.block.id == b.id else { return }
+            drag?.finger = finger
+            drag?.moved = by
+            let f = view.frame, y = finger.y
+            let pull = f.height < 200 || abs(by.height) < 24 ? 0 : y > f.maxY - 56 ? 1 : y > f.minY && y < f.minY + 44 ? -1 : 0
+            if drag?.pull != pull { drag?.pull = pull }
+            follow()
+        } dropped: { done in
+            view.dropped = Date()
+            guard let d = drag, d.block.id == b.id else { return }
+            // If the system took the touch away part way, things go back where they were.
+            guard done else { return withAnimation(.snappy) { drag = nil } }
+            let later = d.start.timeIntervalSince(d.block.startAt) >= 60
+            withAnimation(.snappy) {
+                store.move(d.block, to: d.start)
+                drag = nil
             }
-            .onEnded { _ in
-                guard let d = drag else { return }
-                let later = d.start.timeIntervalSince(d.block.startAt) >= 60
-                withAnimation(.snappy) {
-                    store.move(d.block, to: d.start)
-                    drag = nil
-                }
-                if later { Feel.plunge(1) } else { Feel.tap() }
-            }
+            if later { Feel.plunge(1) } else { Feel.tap() }
+        }
     }
 
     /// Puts the block in your hand where your finger is, or as near as the day allows.
@@ -292,7 +292,7 @@ struct DaysView: View {
         let b = d.block, cal = Calendar.current
         // Picking one up and putting it straight back changes nothing.
         guard d.start != b.startAt || hypot(d.moved.width, d.moved.height) > 8 else { return }
-        if let over = chips.first(where: { $0.value.contains(d.finger) })?.key, !cal.isDate(over, inSameDayAs: day) {
+        if let over = chips.at.first(where: { $0.value.contains(d.finger) })?.key, !cal.isDate(over, inSameDayAs: day) {
             withAnimation(.snappy) { day = over }
             Feel.tick()
         }

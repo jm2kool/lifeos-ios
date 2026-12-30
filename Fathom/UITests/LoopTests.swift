@@ -99,6 +99,29 @@ final class LoopTests: XCTestCase {
         XCTAssertFalse(app.switches["wakesClaude"].firstMatch.isEnabled, "nothing to switch on until it's been tried")
     }
 
+    /// A finger that lands on a block and moves is scrolling, however often. Only a held one picks it up.
+    func testScrollingOverBlocks() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["Plan"].waitForExistence(timeout: 20))
+        allowAlerts()
+        app.buttons["Plan"].tap(); sleep(2)
+        let block = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Quadratics' AND label CONTAINS 'put off'")).firstMatch
+        XCTAssertTrue(block.waitForExistence(timeout: 5))
+        for i in 0..<3 {
+            // Late in the day there may be nothing left below, so it's tried both ways.
+            var moved = false
+            for way in [-90.0, 90] {
+                let was = block.frame.minY, from = block.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: way)), withVelocity: .default, thenHoldForDuration: 0)
+                sleep(1)
+                if abs(block.frame.minY - was) > 20 { moved = true }
+            }
+            XCTAssertTrue(moved, "time \(i + 1): the day scrolls from on top of a block")
+        }
+        XCTAssertFalse(app.buttons["Undo"].exists, "and nothing was moved")
+        snap("38-scrolled")
+    }
+
     /// A packed day: nothing on top of anything else, close enough to read, and a clash that can be sent to Claude.
     func testABusyDay() {
         let app = launch(["FATHOM_BUSY": "1"])

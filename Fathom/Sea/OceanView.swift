@@ -6,7 +6,7 @@ struct OceanView: View {
     var paused: Bool
     /// Whether tipping the phone does anything right now.
     var tips = false
-    /// Studying. Nothing moves fast then, and an hour at half the rate is kinder to the battery.
+    /// Studying, or behind a list. Nothing moves fast then, and half the rate is kinder to the battery and to scrolling.
     var slow = false
     /// The way into the sub, if someone's in it.
     var hatch = Hatch()

@@ -4,7 +4,9 @@ import SwiftUI
 struct DayStrip: View {
     @Environment(Store.self) private var store
     @Binding var day: Date
-    @Binding var chips: [Date: CGRect]
+    /// Where each day is, to drop a block on. Not observed, or the whole day would redraw for every frame of a scroll along here.
+    final class Places { var at: [Date: CGRect] = [:] }
+    let chips: Places
     var over: Date?
 
     private var days: [Date] {
@@ -48,7 +50,7 @@ struct DayStrip: View {
         .buttonStyle(.plain)
         .background { if on { Color.clear.glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18)) } }
         .overlay { if over != nil { RoundedRectangle(cornerRadius: 18).strokeBorder(Color.white.opacity(0.12), style: .init(lineWidth: 1, dash: [3, 3])) } }
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("days")) } action: { chips[d] = $0 }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("days")) } action: { chips.at[d] = $0 }
         .accessibilityLabel("\(Words.day(d)), \(blocks.count) blocks\(test ? ", a test" : "")\(clash ? ", a meal clash" : "")")
         .accessibilityAddTraits(on ? .isSelected : [])
     }

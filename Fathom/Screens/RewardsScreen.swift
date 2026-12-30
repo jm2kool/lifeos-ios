@@ -66,7 +66,7 @@ struct NextReward: View {
             if quiet {
                 HStack(spacing: 4) {
                     ChestView(size: next.size, width: 24).padding(.leading, -4)
-                    Text(n == 0 ? "\(when) to a reward" : some).font(.caption.weight(.medium)).foregroundStyle(n == 0 ? Color.haze : .lamp)
+                    Text(n == 0 ? when : some).font(.caption.weight(.medium)).foregroundStyle(n == 0 ? Color.haze : .lamp)
                 }
                 // Small to look at, easy to hit.
                 .frame(height: 44, alignment: .top).padding(.trailing, 20).contentShape(Rectangle())
