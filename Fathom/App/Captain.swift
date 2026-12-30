@@ -28,6 +28,8 @@ final class Captain {
         /// What followed you home from a dive with no limit.
         var light: Light?
         var block: Block?
+        /// Gear that went up a level on the way.
+        var grew: [Ware] = []
         /// The chests it reached.
         var prizes: [Prize] = []
     }
@@ -63,7 +65,11 @@ final class Captain {
     func start(_ block: Block? = nil, subject: UUID? = nil, chapter: Chapter? = nil, part: Bool = false, minutes: Int? = nil, carryingOn: Bool = false, paper: Exam? = nil) {
         guard dive == nil || dive?.phase == .resting else { return }
         if dive != nil { endBreak() }
-        let date = Date()
+        var date = Date()
+#if DEBUG
+        // For the checks: as if this dive began so many minutes ago.
+        if let m = Double(ProcessInfo.processInfo.environment["FATHOM_AGO"] ?? "") { date -= m * 60 }
+#endif
         let title = paper.map { "Past paper: \($0.title)" } ?? (part ? chapter?.name : nil) ?? block.map(store.title) ?? chapter?.name ?? store.subject(subject)?.name ?? "Open water"
         let stage = carryingOn || part ? 0 : block.map { Strays.stage(of: $0, at: date) } ?? 0
         landing = nil
@@ -77,6 +83,7 @@ final class Captain {
         if part { d.part = true }
         if carryingOn { d.carriesOn = true }
         d.testId = paper?.id
+        d.kit = store.kit
         change(d)
         if d.free, !carryingOn { Feel.letGo() } else { Feel.dive() }
         run()
@@ -122,14 +129,16 @@ final class Captain {
         guard let d = dive else { return }
         let block = store.block(d.blockId)
         var s = d.session(outcome: d.answer, block: block)
+        let before = store.sea.worn
         store.put(s)
         let entry = store.sea.log.last { $0.id == s.id }
         s.met = entry?.sighting?.name
         store.put(s)
         // What the fall added isn't a bonus for the block.
-        let fall = s.plannedMinutes == 0 ? Rules.fall(seconds: s.focusedSeconds) : 0, bonus = s.bonusM - fall
-        landing = Landing(session: s, from: entry?.seaFrom ?? 0, to: entry?.seaTo ?? 0, dollars: entry.map { Purse.earned($0.to) - Purse.earned($0.from) } ?? 0, met: entry?.sighting, firstTime: entry?.firstSighting ?? false,
-                          stray: s.strayPushes > 0 ? s.blockId : nil, plunge: s.strayPushes > 0 ? bonus : 0, onTheBell: s.strayPushes == 0 && bonus > 0, fall: fall, light: Light(s), block: block, prizes: store.award(for: s))
+        let fall = s.plannedMinutes == 0 ? Rules.fall(seconds: s.focusedSeconds) : 0, bonus = s.bonusM - fall - (s.gear?.m ?? 0)
+        landing = Landing(session: s, from: entry?.seaFrom ?? 0, to: entry?.seaTo ?? 0, dollars: (entry.map { Purse.earned($0.to) - Purse.earned($0.from) } ?? 0) + (s.gear?.dollars ?? 0), met: entry?.sighting, firstTime: entry?.firstSighting ?? false,
+                          stray: s.strayPushes > 0 ? s.blockId : nil, plunge: s.strayPushes > 0 ? bonus : 0, onTheBell: s.strayPushes == 0 && bonus > 0, fall: fall, light: Light(s), block: block,
+                          grew: (s.gear?.worn ?? []).compactMap(Ware.named).filter { Gear.perk($0.slot) != nil && Gear.level(seconds: before[$0.key] ?? 0) < store.level($0) }, prizes: store.award(for: s))
         if s.strayPushes > 0, bonus > 0 { Feel.plunge(s.strayPushes) } else { Feel.arrive() }
         diveAlerts()
     }

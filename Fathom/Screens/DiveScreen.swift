@@ -129,7 +129,7 @@ struct DiveScreen: View {
         switch d.phase {
         case .paused: "Clock's stopped. Take your time."
         case .adrift: "Drifting. Tap play to go back down."
-        default: note ?? (d.free ? Words.earned(Int(d.focused(at: captain.now))) : nil)
+        default: note ?? (d.free ? Words.earned(d, Int(d.focused(at: captain.now))) : nil)
         }
     }
 

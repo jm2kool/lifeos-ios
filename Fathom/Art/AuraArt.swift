@@ -33,6 +33,7 @@ enum AuraArt {
         case "blossom": blossom(b, t, front)
         case "aurora": aurora(b, t, front)
         case "galaxy": galaxy(b, t, front)
+        case "whirlpool": whirlpool(b, t, front)
         default: break
         }
     }
@@ -221,6 +222,29 @@ enum AuraArt {
         }
     }
 
+    /// Water going round and round, wide at the top and narrow at the foot.
+    private static func whirlpool(_ b: Brush, _ t: Double, _ front: Bool) {
+        if !front { b.light(Pt(0, 0.1), 2.1, RGBA("#3FC6E8", 0.3)) }
+        for i in 0..<7 {
+            let f = Double(i), q = f / 6, rx = 1.95 - 1.15 * q, ry = rx * 0.2, y = -1.15 + 2.5 * q, spin = t * (1.1 + 0.9 * q) + f * 0.9
+            // It goes thin across your window.
+            let clear = front ? 1 - 0.7 * max(0, 1 - abs(y + ry) / 0.6) : 0.75
+            let n = b.at(Pt(0.06 * sin(t * 0.9 + f * 0.7), y), strength: clear)
+            for j in 0..<2 {
+                let a = spin + Double(j) * .pi, long = 2.2
+                let p = (0...8).map { m -> Pt in let s = a + long * Double(m) / 8; return Pt(cos(s) * rx, sin(s) * ry) }
+                // Only the part of it on this side, fading out at both ends.
+                for m in 0..<8 where (p[m].y + p[m + 1].y > 0) == front {
+                    let k = sin(.pi * (Double(m) + 0.5) / 8)
+                    n.stroke(CabinRooms.lines([(p[m], p[m + 1])]), RGBA("#7FE3F5", 0.5 * k), 0.1 * k + 0.02, glow: true)
+                    n.stroke(CabinRooms.lines([(p[m], p[m + 1])]), RGBA("#F0FDFF", 0.85 * k), 0.026, glow: true)
+                }
+                let drop = p[8] + Pt(0, -0.07)
+                if (drop.y > 0) == front { n.fill(.circle(drop, 0.032), RGBA("#FFFFFF", 0.85)) }
+            }
+        }
+    }
+
     // MARK: Behind it
 
     private static let hearts = ["#FF7F9F", "#FFB0C4", "#FF6A86"].map { RGBA($0) }, dust = ["#FFE9A8", "#FFFFFF", "#9FD8FF"].map { RGBA($0) }
@@ -249,6 +273,17 @@ enum AuraArt {
                 b.fill(.ellipse(Pt(-0.2, 0.62), 0.36, 0.27), c)
                 b.stroke(.smooth([Pt(0.12, 0.58), Pt(0.12, -0.9), Pt(0.42, -0.5), Pt(0.52, -0.08)]), c, 0.13)
             }
+        case "goldtrail":
+            // A coin, turning over.
+            let w = max(0.14, abs(cos(t * 2.6 + hue * 21))), c = RGBA("#F2B93B").alpha(k)
+            b.light(.zero, 1.5, RGBA("#FFC94F", 0.3 * k))
+            b.fill(.ellipse(Pt(0.1, 0), 0.8 * w, 0.8), c.darker(0.45)); b.fill(.ellipse(.zero, 0.8 * w, 0.8), .linear([Stop(c.lighter(0.55), 0), Stop(c, 0.55), Stop(c.darker(0.3), 1)], from: Pt(-0.4, -0.8), to: Pt(0.4, 0.8)))
+            b.stroke(.ellipse(.zero, 0.58 * w, 0.58), c.darker(0.3), 0.08)
+        case "comet":
+            let c = RGBA(["#BFF4FF", "#FFFFFF", "#9FB8FF"][i])
+            b.light(.zero, 1.7, c.alpha(0.55 * k))
+            b.fill(.smooth([Pt(-0.3, 0.12), Pt(-0.1, -0.9), Pt(0, -1.9), Pt(0.1, -0.9), Pt(0.3, 0.12), Pt(0, 0.36)], closed: true), .linear([Stop(c.alpha(0), 0), Stop(c.alpha(0.9 * k), 1)], from: Pt(0, -1.9), to: Pt(0, 0.2)), glow: true)
+            b.fill(SubDecor.star(Pt(0, 0.08), 0.5 + 0.08 * sin(t * 5 + hue * 30), 0.22), c.lighter(0.5).alpha(k), glow: true)
         default:
             // A small fish, facing right.
             let c = scales[i], wag = 0.24 * sin(t * 9 + hue * 30)

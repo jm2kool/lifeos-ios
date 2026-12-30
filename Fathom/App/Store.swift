@@ -166,7 +166,7 @@ final class Store {
         now = date
         let own = Dictionary(uniqueKeysWithValues: subjects.enumerated().map { ($1.id, Realm.of($1.name, place: $0)) })
         if own != realms { realms = own }
-        sea = Sea.build(blocks: book.blocks, sessions: book.sessions, now: date, calendar: .current, realms: own)
+        sea = Sea.build(blocks: book.blocks, sessions: book.sessions, now: date, calendar: .current, realms: own, look: Look(saved: settings.look))
         focus = Now.find(blocks: book.blocks, strays: sea.strays, schedule: schedule, now: date)
         let found = Clash.find(inTheWay, schedule: schedule, now: date)
         if found != clashes { clashes = found }

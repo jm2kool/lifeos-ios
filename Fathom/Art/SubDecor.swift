@@ -57,6 +57,7 @@ enum SubDecor {
         case "roselamp": RGBA("#FF94B4")
         case "aqualamp": RGBA("#74E8EE")
         case "violetlamp": RGBA("#BC98FF")
+        case "abysslamp": RGBA("#7DFFB4").mix(RGBA("#5FE8FF"), 0.5 + 0.5 * sin(t * 0.6))
         case "rainbowlamp": hue(t * 0.05)
         default: .lamp
         }

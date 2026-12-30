@@ -23,7 +23,7 @@ enum Voice {
 
     /// How long you've been down, on the round numbers.
     static func mark(_ d: Dive, _ minutes: Int) -> String {
-        d.free ? "\(Rules.breakMinutes(seconds: minutes * 60)) min break earned so far." : "\(Words.minutes(d.plannedSeconds / 60 - minutes)) to go."
+        d.free ? "\(d.earned(minutes * 60)) min break earned so far." : "\(Words.minutes(d.plannedSeconds / 60 - minutes)) to go."
     }
 
     static func open(minutesToday: Int, hour: Int) -> String {

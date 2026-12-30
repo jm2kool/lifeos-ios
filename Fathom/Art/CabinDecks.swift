@@ -174,6 +174,7 @@ struct Gadget: Identifiable, Equatable, Sendable {
             "It waves back. There's nobody in it.", "Knock knock. Very hollow.", "Something inside has made a nest, and would like some quiet."]),
         .init(key: "pool", name: "The moon pool", deck: 2, at: Pt(2330, 700), touch: Pt(2330, 690), reach: 84, move: .peer, long: 6, says: [
             "Splash! A seal, wondering if you've any fish.", "Splash! A turtle. It's older than the sub.", "Splash! Just a wave, showing off.", "Splash! A penguin. It's very lost, and very well dressed."]),
+        .init(key: "gearboard", name: "The gear board", deck: 2, at: Pt(2296, 640), touch: Pt(2296, 470), reach: 52, opens: .wardrobe, says: ["Everything on it makes a dive go better."]),
         .init(key: "crane", name: "The crane", deck: 2, at: Pt(2490, 656), touch: Pt(2490, 470), reach: 56, long: 6, says: [
             "Up comes a boot. That's one of a pair.", "Up comes a teapot. Still warm. Don't ask.", "Up comes the other boot. Different size.", "Up comes a sign: no fishing."]),
 

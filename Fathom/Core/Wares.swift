@@ -1,7 +1,7 @@
 import Foundation
 
-/// Something to wear, to put on the sub, to swim along with it, or to stand in it. All of it is only for looks: nothing here
-/// ever changes how a dive counts. Most is sold in Pinch's shop for sand dollars, and the rest turns up in the sea.
+/// Something to wear, to put on the sub, to swim along with it, or to stand in it. Hats, what's on your back, toppers, trails, lamps and
+/// auras help a dive along too, see `Gear`; the rest is only for looks. Most is sold in Pinch's shop for sand dollars, and the rest turns up in the sea.
 struct Ware: Identifiable, Equatable, Sendable {
     /// Only one thing at a time goes in each slot, apart from `room`: all of that is simply there once it's yours.
     enum Slot: String, Codable, CaseIterable, Sendable { case hat, face, outfit, back, paint, topper, trim, aura, trail, lamp, room }
@@ -18,7 +18,10 @@ struct Ware: Identifiable, Equatable, Sendable {
     /// Only drifts by in this subject's sea. `from` is then how deep that one sea has to be.
     var sea: Realm?
     var id: String { key }
+    /// Rare gear: only on a dive of at least this many minutes, and never sold.
+    var long: Int?
     var isFound: Bool { price == 0 }
+    var isRare: Bool { long != nil }
 
     static func named(_ key: String?) -> Ware? { key.flatMap { byKey[$0] } }
     private static let byKey = Dictionary(uniqueKeysWithValues: all.map { ($0.key, $0) })
@@ -100,6 +103,12 @@ struct Ware: Identifiable, Equatable, Sendable {
         .init(key: "trampoline", name: "A trampoline", line: "Mind the pipes.", slot: .room, price: 75),
         .init(key: "disco", name: "A disco ball", line: "Every fish is a dance floor.", slot: .room, price: 90),
         .init(key: "arcade", name: "An arcade machine", line: "The high score belongs to a crab.", slot: .room, price: 140),
+        // Rare
+        .init(key: "abysslamp", name: "Lamp from the deep", line: "Nobody lit it. It's been waiting.", slot: .lamp, from: 200, long: 30),
+        .init(key: "goldtrail", name: "Spilled treasure", line: "Somewhere there's a chest with a hole in it.", slot: .trail, from: 500, long: 30),
+        .init(key: "trident", name: "A golden trident", line: "The owner hasn't asked for it back. Yet.", slot: .topper, from: 1_000, long: 45),
+        .init(key: "whirlpool", name: "A tame whirlpool", line: "House-trained. Mostly.", slot: .aura, from: 1_800, long: 45),
+        .init(key: "comet", name: "Comet tail", line: "Passed by once in seventy-six years. You were down here.", slot: .trail, from: 3_000, long: 60),
         // Only in one subject's sea
         .init(key: "quillcap", name: "Cap with a quill", line: "For writing things down before you forget them.", slot: .hat, from: 100, sea: .stories),
         .init(key: "bookstop", name: "An open book", line: "Turns its own pages. No spoilers.", slot: .topper, from: 450, sea: .stories),
@@ -177,7 +186,8 @@ enum Purse {
         var seen: Set<String> = []
         return rows.filter { $0.deletedAt == nil }.sorted { ($0.at, $0.id.uuidString) < ($1.at, $1.id.uuidString) }.filter { seen.insert($0.key).inserted }
     }
-    static func left(_ metres: Int, _ rows: [Purchase]) -> Int { max(0, earned(metres) - bought(rows).reduce(0) { $0 + $1.price }) }
+    /// `extra` is what gear brought in on top.
+    static func left(_ metres: Int, _ rows: [Purchase], extra: Int = 0) -> Int { max(0, earned(metres) + extra - bought(rows).reduce(0) { $0 + $1.price }) }
 }
 
 /// Costumes that drift past. Any dive of fifteen minutes might bring one up, and which one is decided by the dive's id, so every phone agrees.
@@ -185,13 +195,13 @@ enum Drift {
     static let chance = 0.45
     static func find(on dive: Session, reached: Int, had: Set<String>) -> Ware? {
         guard dive.focusedSeconds >= Rules.sightingNeeds else { return nil }
-        let left = Ware.all.filter { $0.isFound && $0.sea == nil && $0.from <= reached && !had.contains($0.key) }.sorted { ($0.from, $0.key) < ($1.from, $1.key) }
+        let left = Ware.all.filter { $0.isFound && !$0.isRare && $0.sea == nil && $0.from <= reached && !had.contains($0.key) }.sorted { ($0.from, $0.key) < ($1.from, $1.key) }
         guard !left.isEmpty else { return nil }
         var s = Seed(dive.id)
         // Its own luck, apart from who turns up on the same dive.
         for _ in 0..<7 { _ = s.unit() }
         // The first long dive always brings something, so you know it can.
-        guard had.isEmpty || s.unit() < chance else { return nil }
+        guard had.isEmpty || s.unit() < chance * (1 + Double(dive.gear?.luck ?? 0) / 100) else { return nil }
         return s.pick(left)
     }
 
@@ -202,6 +212,17 @@ enum Drift {
         guard let w = home.first(where: { $0.from <= depth && !had.contains($0.key) }) else { return nil }
         var s = Seed(dive.id)
         for _ in 0..<11 { _ = s.unit() }
-        return w == home.first || s.unit() < 0.6 ? w : nil
+        return w == home.first || s.unit() < 0.6 * (1 + Double(dive.gear?.luck ?? 0) / 100) ? w : nil
+    }
+
+    /// Rare gear, on long dives: the longer and deeper, the better. Only since gear began, so nothing found before then changes.
+    /// The first dive that could bring some always does.
+    static func rare(on dive: Session, reached: Int, had: Set<String>) -> Ware? {
+        guard let g = dive.gear else { return nil }
+        let all = Ware.all.filter(\.isRare), left = all.filter { $0.from <= reached && ($0.long ?? 0) * 60 <= dive.focusedSeconds && !had.contains($0.key) }
+        guard let best = left.max(by: { ($0.from, $0.key) < ($1.from, $1.key) }) else { return nil }
+        var s = Seed(dive.id)
+        for _ in 0..<17 { _ = s.unit() }
+        return !all.contains { had.contains($0.key) } || s.unit() < 0.18 * (1 + Double(g.luck) / 100) ? best : nil
     }
 }

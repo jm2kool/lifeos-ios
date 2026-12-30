@@ -2,7 +2,10 @@ import Foundation
 
 /// Sand dollars, what they've bought, and what's on.
 extension Store {
-    var sandDollars: Int { Purse.left(sea.reached, book.purchases) }
+    var sandDollars: Int { Purse.left(sea.reached, book.purchases, extra: sea.extraDollars) }
+    /// What everything that's on adds up to.
+    var kit: Gear.Kit { Gear.Kit(look, time: sea.worn) }
+    func level(_ w: Ware) -> Int { Gear.level(seconds: sea.worn[w.key] ?? 0) }
 
     /// Everything that's yours, bought or drifted in, by key.
     var owned: Set<String> { Set(Purse.bought(book.purchases).map(\.key)).union(sea.washedUp.map(\.key)) }

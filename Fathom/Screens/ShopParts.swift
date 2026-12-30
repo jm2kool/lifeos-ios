@@ -31,9 +31,46 @@ extension Ware.Slot {
     }
 }
 
+extension Gear.Perk {
+    /// Next to the name of the slot.
+    var name: String {
+        switch self {
+        case .sink: "Sink faster"
+        case .coins: "More sand dollars"
+        case .air: "Longer breaks"
+        case .calm: "Strays pull less"
+        case .luck: "More finds"
+        case .deep: "Long dives go deeper"
+        }
+    }
+}
+
+extension Gear.Kit {
+    /// Everything it adds up to, shortest first. Empty with nothing useful on.
+    var parts: [String] {
+        [sink > 0 ? "+\(sink)% metres" : nil, deep > 0 ? "+\(deep)% after 30 min" : nil, coins > 0 ? "+\(coins)% sand dollars" : nil,
+         air > 0 ? "+\(air) min breaks" : nil, calm > 0 ? "strays −\(calm)%" : nil, luck > 0 ? "finds +\(luck)%" : nil].compactMap { $0 }
+    }
+}
+
 extension Ware {
+    /// What it does for a dive, if anything.
+    func perk(level: Int = 1) -> String? {
+        guard let p = Gear.perk(slot) else { return nil }
+        let n = Gear.power(self, level: level)
+        return switch p {
+        case .sink: "+\(n)% metres on every dive"
+        case .coins: "+\(n)% sand dollars"
+        case .air: "+\(n) min on breaks, from 15 min dives"
+        case .calm: "Strays pull \(min(Gear.calmest, n))% less"
+        case .luck: "Finds turn up \(n)% more often"
+        case .deep: "+\(n)% metres after the first 30 min"
+        }
+    }
+
     /// Where to look for something that isn't sold, when you've sunk this far.
     @MainActor func hint(_ store: Store) -> String {
+        if let long { return from <= store.sea.reached ? "Rare. Any dive of \(long) minutes or more might bring it in." : "Rare. Below \(from.formatted()) m, on dives of \(long) minutes or more." }
         if let sea {
             guard let s = store.subjects.first(where: { store.realm($0.id) == sea }) else { return "Only drifts by in the \(sea.name)." }
             return from <= store.sea.reached(in: s.id) ? "Out there now, in the \(sea.name). Any 15 minutes of \(s.name) might bring it in." : "Only in the \(sea.name): \(s.name), below \(from.formatted()) m."
@@ -167,6 +204,8 @@ struct WareCell: View {
     var ware: Ware
     var mark: Mark
     var picked: Bool
+    /// For gear that's yours.
+    var level: Int?
     var tap: () -> Void
 
     var body: some View {
@@ -191,17 +230,17 @@ struct WareCell: View {
     @ViewBuilder private var foot: some View {
         switch mark {
         case .price(let short): HStack(spacing: 4) { SandDollar(size: 13); Text("\(ware.price)").monospacedDigit() }.foregroundStyle(short ? Color.haze : .foam)
-        case .yours: Text("Yours").foregroundStyle(Color.haze)
-        case .on: Label("On", systemImage: "checkmark").labelStyle(.titleAndIcon).foregroundStyle(Color.lamp)
-        case .lost: Text("Find it").foregroundStyle(Color.deep)
+        case .yours: Text(level.map { "Level \($0)" } ?? "Yours").foregroundStyle(Color.haze)
+        case .on: Label(level.map { "Level \($0)" } ?? "On", systemImage: "checkmark").labelStyle(.titleAndIcon).foregroundStyle(Color.lamp)
+        case .lost: Text(ware.isRare ? "Rare" : "Find it").foregroundStyle(ware.isRare ? Color.lamp.opacity(0.8) : .deep)
         }
     }
 
     private var value: String {
         switch mark {
         case .price: "\(ware.price) sand dollars"
-        case .yours: "Yours"
-        case .on: "On"
+        case .yours: "Yours" + (level.map { ", level \($0)" } ?? "")
+        case .on: "On" + (level.map { ", level \($0)" } ?? "")
         case .lost: "Can't be bought"
         }
     }

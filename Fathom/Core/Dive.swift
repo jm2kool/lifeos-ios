@@ -34,6 +34,8 @@ struct Dive: Codable, Equatable, Sendable {
     var testId: UUID?
     /// Only one of the chapters in its block.
     var part: Bool?
+    /// What you had on when you went down.
+    var kit: Gear.Kit?
 
     init(id: UUID = UUID(), block: Block? = nil, title: String, subjectId: UUID? = nil, chapterId: UUID? = nil, startedAt: Date,
          plannedMinutes: Int, strayPushes: Int = 0, fromDepth: Int = 0) {
@@ -69,7 +71,9 @@ struct Dive: Codable, Equatable, Sendable {
 
     func remaining(at now: Date) -> TimeInterval { limit - focused(at: now) }
     /// What it has earned so far.
-    func breakMinutes(at now: Date) -> Int { fromTank ?? Rules.breakMinutes(seconds: Int(focused(at: now).rounded())) }
+    func breakMinutes(at now: Date) -> Int { fromTank ?? earned(Int(focused(at: now).rounded())) }
+    /// The break for so many seconds down, with what's in the tank on your back.
+    func earned(_ seconds: Int) -> Int { Rules.breakMinutes(seconds: seconds) + (kit?.minutes(seconds: seconds) ?? 0) }
     /// Whether there's a question about the block or chapter before the one about the break.
     var asksIfDone: Bool { phase == .arrived && answer == nil && (blockId != nil || chapterId != nil) }
     /// What's left of the break, to the nearest minute.
@@ -90,7 +94,7 @@ struct Dive: Codable, Equatable, Sendable {
     func endsAt(from now: Date) -> Date { now.addingTimeInterval(remaining(at: now)) }
     func depth(at now: Date) -> Int {
         let s = Int(focused(at: now))
-        return fromDepth + Rules.metres(seconds: s) + (free ? Rules.fall(seconds: s) : 0)
+        return fromDepth + Rules.metres(seconds: s) + (free ? Rules.fall(seconds: s) : 0) + (kit?.metres(seconds: s) ?? 0)
     }
 
     mutating func pause(at now: Date) {
@@ -169,6 +173,7 @@ struct Dive: Codable, Equatable, Sendable {
         s.testId = testId
         s.bonusM = carriesOn == true ? 0 : Rules.bonus(block: part == true && (block?.pushCount ?? 0) > 0 ? nil : block, startedAt: startedAt, focusedSeconds: seconds)
         if free { s.bonusM += Rules.fall(seconds: seconds) }
+        if let h = kit?.haul(seconds: seconds) { s.gear = h; s.bonusM += h.m }
         return s
     }
 }

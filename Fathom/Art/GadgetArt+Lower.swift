@@ -19,11 +19,31 @@ extension GadgetArt {
         case "suit": suit(b, t, age, k, turn)
         case "pool": moonPool(b, t, age, on > 0 ? turn : nil)
         case "crane": crane(b, t, age, on > 0 ? turn : nil)
+        case "gearboard": gearboard(b, t)
         case "popcorn": popcorn(b, t, age, k)
         case "trampoline": trampoline(b, age, on > 0, calm: s.calm)
         case "disco": disco(b, t, age, k, cable: s.bought.contains(key) ? 124 : 30)
         default: break
         }
+    }
+
+    /// A board on the wall with a hook for each kind of gear, and a bench under it.
+    private static func gearboard(_ b: Brush, _ t: Double) {
+        let wood = RGBA("#8A5A3A")
+        b.light(Pt(0, -190), 130, RGBA("#FFC070", 0.3))
+        b.fill(R.box(-50, -258, 106, 132, 6), RGBA.black.alpha(0.28))
+        b.fill(R.box(-54, -264, 108, 132, 6), R.down(R.brass.darker(0.12), -264, 132)); b.fill(R.box(-49, -259, 98, 122, 4), R.down(RGBA("#2F5A60"), -259, 122))
+        b.fill(R.rivets((0..<28).map { Pt(-40 + Double($0 % 7) * 13.4, -248 + Double($0 / 7) * 33) }, 1.2), RGBA.black.alpha(0.3))
+        for (k, x, y, s) in [("tophat", -27.0, -226.0, 17.0), ("airtank", 24, -226, 18), ("rainbowlamp", -27, -168, 17), ("stardust", 24, -168, 17)] {
+            b.stroke(R.lines([(Pt(x, y - s - 4), Pt(x, y - s + 2))]), R.brass, 3); WareArt.draw(b.at(Pt(x, y), scale: s), k, t)
+        }
+        // The bench, with a drawer and a few tools.
+        R.shadow(b, Pt(0, 20), 62, 7)
+        for x in [-48.0, 40] { b.fill(R.box(x, -84, 9, 104, 2), R.across(wood.darker(0.2), x, 9)) }
+        b.fill(R.box(-46, -84, 92, 26, 2), R.down(wood.darker(0.1), -84, 26)); b.stroke(R.box(-22, -79, 44, 16, 2), RGBA.black.alpha(0.35), 1.4); b.fill(.circle(Pt(0, -71), 2.6), R.brass)
+        b.fill(R.box(-58, -94, 116, 11, 3), R.down(wood.lighter(0.12), -94, 11))
+        b.stroke(R.lines([(Pt(-42, -98), Pt(-18, -98))]), RGBA("#B9C8CF"), 4); b.stroke(.arc(Pt(-46, -98), 5, 0.7, 2 * .pi - 0.7), RGBA("#B9C8CF"), 3.4)
+        b.fill(R.box(14, -108, 26, 14, 2), RGBA("#C9503F")); b.stroke(.arc(Pt(27, -108), 7, .pi, 2 * .pi), RGBA("#8E3022"), 2.4)
     }
 
     // MARK: The engine

@@ -58,6 +58,34 @@ final class LoopTests: XCTestCase {
         sleep(2); snap("06-now-after")
     }
 
+    /// A long dive with gear on: it says what each piece did, and the wardrobe and the shop say what they do.
+    func testTheGear() {
+        let app = launch(["FATHOM_RICH": "1", "FATHOM_AGO": "44.5"])
+        XCTAssertTrue(app.buttons["dive"].waitForExistence(timeout: 20))
+        allowAlerts()
+        dive(app)
+        allowAlerts()
+        XCTAssertTrue(app.buttons["finished"].waitForExistence(timeout: 90), "it arrives by itself")
+        let did = app.staticTexts["gear-did"]
+        XCTAssertTrue(did.waitForExistence(timeout: 10), "landing says what the gear did")
+        XCTAssertTrue(did.label.contains(" m from "), did.label)
+        XCTAssertTrue(did.label.contains("sand dollar"), did.label)
+        XCTAssertTrue(did.label.contains("+3 min from"), did.label)
+        sleep(4); snap("16-gear-landed")
+        app.terminate()
+        let closet = launch(["FATHOM_RICH": "1", "FATHOM_OPEN": "wardrobe"])
+        let kit = closet.descendants(matching: .any)["kit"].firstMatch
+        XCTAssertTrue(kit.waitForExistence(timeout: 20))
+        XCTAssertTrue(kit.label.contains("sand dollars"), kit.label)
+        sleep(2); snap("16b-gear-wardrobe")
+        closet.terminate()
+        let shop = launch(["FATHOM_RICH": "1", "FATHOM_OPEN": "shop"])
+        XCTAssertTrue(shop.staticTexts["perk"].waitForExistence(timeout: 20))
+        shop.descendants(matching: .any)["ware-tophat"].firstMatch.tap()
+        sleep(1); snap("16c-gear-shop")
+        XCTAssertTrue(shop.staticTexts["perk"].label.contains("%"), shop.staticTexts["perk"].label)
+    }
+
     /// Up to the plan, add a block in two taps, look at tests, chapters and the logbook.
     func testPlanAndLogbook() {
         let app = launch()

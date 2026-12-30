@@ -60,11 +60,15 @@ struct ShopScreen: View {
     private var words: some View {
         VStack(spacing: 3) {
             Text(picked.map { lost($0) ? "Not found yet" : $0.name } ?? "Have a look round").font(.story(20, .medium)).foregroundStyle(Color.foam).lineLimit(1).minimumScaleFactor(0.7)
+            Text(perk ?? " ").font(.subheadline.weight(.semibold)).foregroundStyle(Color.lamp).lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier("perk")
             Text(line).font(.subheadline).foregroundStyle(Color.haze).lineLimit(2, reservesSpace: true).minimumScaleFactor(0.8)
         }
         .multilineTextAlignment(.center).frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine).accessibilityIdentifier("shop-words")
     }
+
+    /// What it would do for you, at the level you've got it to.
+    private var perk: String? { picked.flatMap { w in lost(w) && !w.isRare ? nil : w.perk(level: store.level(w)) } }
 
     private var line: String {
         if let thanks { return thanks }
@@ -78,9 +82,9 @@ struct ShopScreen: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), alignment: .leading, spacing: 8) {
                 ForEach(slots, id: \.self) { s in
                     Section {
-                        ForEach(Ware.all.filter { $0.slot == s }) { w in WareCell(ware: w, mark: mark(w), picked: picked == w) { pick(w) } }
+                        ForEach(Ware.all.filter { $0.slot == s }) { w in WareCell(ware: w, mark: mark(w), picked: picked == w, level: store.owned.contains(w.key) && Gear.perk(w.slot) != nil ? store.level(w) : nil) { pick(w) } }
                     } header: {
-                        if slots.count > 1 { Text(s.name).label().padding(.top, 6).accessibilityAddTraits(.isHeader) }
+                        if slots.count > 1 { Text([s.name, Gear.perk(s)?.name].compactMap { $0 }.joined(separator: " · ")).label().padding(.top, 6).accessibilityAddTraits(.isHeader) }
                     }
                 }
             }
@@ -127,7 +131,7 @@ struct ShopScreen: View {
                         .accessibilityLabel("Buy \(w.name) for \(w.price) sand dollars").accessibilityIdentifier("buy")
                 }
             }
-        } else { quiet("Everything here is only for looks") }
+        } else { quiet("Gear gets better the more you dive in it") }
     }
 
     private func quiet(_ text: String) -> some View {

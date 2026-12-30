@@ -6,7 +6,7 @@ extension SubDecor {
     static let seaMiddles: [String: (Pt, Double)] = [
         "bookstop": (Pt(0.76, -1.27), 0.56), "megaphone": (Pt(0.92, -1.3), 0.66), "diya": (Pt(0.68, -1.1), 0.5), "abacus": (Pt(0.76, -1.3), 0.6),
         "orrery": (Pt(0.81, -1.18), 0.62), "flask": (Pt(0.68, -1.24), 0.56), "helix": (Pt(0.66, -1.4), 0.72), "globe": (Pt(0.72, -1.2), 0.56),
-        "column": (Pt(-0.68, -1.3), 0.62), "dish": (Pt(0.76, -1.26), 0.62),
+        "column": (Pt(-0.68, -1.3), 0.62), "dish": (Pt(0.76, -1.26), 0.62), "trident": (Pt(0.68, -1.42), 0.76),
     ]
 
     /// All of them stand behind the hull, clear of the ring.
@@ -22,8 +22,22 @@ extension SubDecor {
         case "globe": globe(b.at(Pt(0.66, -0.76), scale: 0.5, angle: 0.14), t)
         case "column": column(b.at(Pt(-0.6, -0.78), scale: 0.5, angle: -0.16), t)
         case "dish": dish(b.at(Pt(0.64, -0.77), scale: 0.5, angle: 0.12), t)
+        case "trident": trident(b.at(Pt(0.58, -0.8), scale: 0.5, angle: 0.16), t)
         default: break
         }
+    }
+
+    /// Rare: only on long dives. Gold, and humming a little.
+    private static func trident(_ b: Brush, _ t: Double) {
+        let gold = RGBA("#F0B83A"), k = 0.75 + 0.25 * sin(t * 1.7)
+        b.light(Pt(0, -1.75), 1.1, RGBA("#7FF0FF", 0.42 * k))
+        foot(b, gold, 0.36)
+        b.fill(.box(-0.06, -1.5, 0.12, 1.5, 0.03), side(gold, -0.06, 0.12))
+        for y in [-0.45, -0.75, -1.3] { b.fill(.box(-0.1, y, 0.2, 0.08, 0.03), side(gold.lighter(0.2), -0.1, 0.2)) }
+        for (c, w) in [(gold.darker(0.5), 0.17), (gold, 0.12), (gold.lighter(0.6), 0.035)] { b.stroke(.smooth([Pt(-0.44, -2.02), Pt(-0.42, -1.66), Pt(-0.24, -1.42), Pt(0, -1.36), Pt(0.24, -1.42), Pt(0.42, -1.66), Pt(0.44, -2.02)]), c, w) }
+        b.fill(.box(-0.06, -2.1, 0.12, 0.75, 0.02), side(gold, -0.06, 0.12))
+        for (x, y) in [(-0.44, -2.0), (0.0, -2.08), (0.44, -2.0)] { b.fill(.polygon([Pt(x - 0.15, y + 0.06), Pt(x, y - 0.32), Pt(x + 0.15, y + 0.06), Pt(x, y)]), side(gold.lighter(0.12), x - 0.15, 0.3)) }
+        b.fill(.circle(Pt(0, -1.36), 0.13), .radial([Stop(.white, 0), Stop(RGBA("#59E0F5"), 0.6), Stop(RGBA("#1C7E9A"), 1)], center: Pt(-0.04, -1.4), radius: 0.15))
     }
 
     private static let brass = RGBA("#E0AC4C"), steel = RGBA("#7F93AB")

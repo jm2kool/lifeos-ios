@@ -10,9 +10,12 @@ struct Stray: Identifiable, Equatable, Sendable {
     /// Still pulling: it grabbed hold after your last proper dive.
     var holding: Bool
 
+    /// How much of its pull is left with what's on top of the sub, from 1 down.
+    var pull = 1.0
+
     var id: UUID { block.id }
     var name: String { Strays.name(for: block.id) }
-    var lift: Int { holding ? Rules.lift(pushes: stage) : 0 }
+    var lift: Int { holding ? Int((Double(Rules.lift(pushes: stage)) * pull).rounded()) : 0 }
 }
 
 enum Strays {

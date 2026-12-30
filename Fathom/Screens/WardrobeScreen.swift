@@ -19,6 +19,7 @@ struct WardrobeScreen: View {
                     ShutButton()
                 }
                 TryOn(aisle: aisle, look: store.look, joy: joy).frame(height: min(320, max(170, g.size.height * 0.38)))
+                kit
                 AislePicker(aisles: [.costume, .sub, .dive], picked: $aisle)
                 rails
             }
@@ -31,6 +32,18 @@ struct WardrobeScreen: View {
         // Two sheets can't be up at once.
         .onDisappear { if leaving { toShop() } }
         .accessibilityElement(children: .contain).accessibilityIdentifier("wardrobe")
+    }
+
+    /// What it all does together.
+    private var kit: some View {
+        let k = store.kit, set = Gear.set(Set(k.worn))
+        return VStack(spacing: 3) {
+            Text(k.parts.isEmpty ? "Nothing on that helps a dive yet" : k.parts.joined(separator: " · ")).font(.subheadline.weight(.semibold)).foregroundStyle(k.parts.isEmpty ? Color.haze : .lamp)
+                .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
+            if let set { Text("\(set.name) set: +\(Gear.matched)% metres and sand dollars").font(.footnote).foregroundStyle(Color.foam) }
+        }
+        .multilineTextAlignment(.center).frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine).accessibilityIdentifier("kit")
     }
 
     /// What you own that can be put on.
@@ -52,13 +65,13 @@ struct WardrobeScreen: View {
             VStack(alignment: .leading, spacing: 16) {
                 ForEach(slots, id: \.self) { s in
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(s.name).label().accessibilityAddTraits(.isHeader)
+                        Text([s.name, Gear.perk(s)?.name].compactMap { $0 }.joined(separator: " · ")).label().accessibilityAddTraits(.isHeader)
                         ScrollView(.horizontal) {
                             HStack(spacing: 8) {
                                 nothing(s)
                                 ForEach(mine.filter { $0.slot == s }) { w in
                                     let on = store.look.has(w.key)
-                                    WareCell(ware: w, mark: on ? .on : .yours, picked: on) { tap(w, on) }.frame(width: 82)
+                                    WareCell(ware: w, mark: on ? .on : .yours, picked: on, level: Gear.perk(s) == nil ? nil : store.level(w)) { tap(w, on) }.frame(width: 82)
                                 }
                             }
                         }

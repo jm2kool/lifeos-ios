@@ -66,7 +66,7 @@ If something came from Google Calendar, change it there as well, or the next cop
 | `tests` | Tests; each is a wreck on the chart | `title`, `subject_id`, `held_at`, `chapter_ids`, `done_at`, `minutes` (how long the paper is), `score`, `out_of`. Leave `debriefed_at` to the app: empty means it still asks how the test went |
 | `blocks` | Study blocks | `subject_id`, `chapter_ids` (the one chapter it's for; `chapter_id` follows), `test_id`, `title` (optional), `start_at`, `end_at`, `status` (`planned`, `done`, `let_go`) |
 | `block_moves` | Every move of a block, by whom, and whether it counted. Read only | |
-| `sessions` | What was really focused on, written by the app. `planned_minutes` 0 means a dive with no limit. `test_id` means a past paper for that test, with `score` and `out_of` once it's marked. Read only | |
+| `sessions` | What was really focused on, written by the app. `planned_minutes` 0 means a dive with no limit. `test_id` means a past paper for that test, with `score` and `out_of` once it's marked. `gear` is what they had on and what it added; its metres are in `bonus_m` already. Read only | |
 | `calendar_events` | Your copy of Google Calendar, apart from study. Grey in the app, and can't be started | `external_id`, `title`, `start_at`, `end_at`, `all_day` |
 | `requests` | What they asked you for in the app. `wish` is `move_meal`, `move_study`, `decide` or `plan_revision`; `item_ids` are the blocks or events it's about, or the chapters for `plan_revision` | Use `answer()` |
 | `settings` | One row: timezone, meals (`meals` every day, `meal_days` for single days; use `set_meal()`), day range, `focus_minutes` (length of a new block), `dive_minutes` (the length they last chose), `pack` (what goes in the bag for a test; null is the usual list), `look` (what they're wearing and what's on the sub, slot to key; read only) | |
@@ -267,8 +267,18 @@ thing for each slot; things for the decks are simply there. The list is `Core/Wa
 Some costumes aren't sold. They drift in (`Drift`): a dive of fifteen minutes or more has a 45% chance of bringing one up, from those that live no
 deeper than you've been, and the first such dive always does. The ones that belong to a subject's sea have rules of their own, below. The dive's id decides, so every phone agrees and nothing is stored. Landing says so.
 
-It's all only for looks. Nothing changes how a dive counts, when chests come or what's in them. Keep it that way, and don't take a key off the list or
-rename one: people own them.
+Don't take a key off the list or rename one: people own them.
+
+### Gear
+
+Six kinds of thing help a dive along (`Core/Gear.swift`): trails sink you faster, hats bring more sand dollars, what's on your back makes breaks longer (dives
+of 15 minutes or more), toppers make strays pull less, lamps bring more finds, and auras add metres after the first half hour. Faces, outfits, paint and trims are only for looks, though
+they count towards a set: any three from one set add 5% metres and sand dollars. Each piece goes from level 1 to 5 with the time you've focused in it (1, 3, 6 and 10 hours), and is twice as good at the top.
+
+- What's on when a dive starts goes down with it (`Dive.kit`), and what it did is kept on the session (`gear`; its metres are in `bonus_m` too). So changing hats never changes an old dive, and dives from before gear have none.
+- Only focused time is boosted, never a bonus or free fall, and all of it together stops at 50% more metres and 50% more sand dollars.
+- Rare gear (`Ware.long`) can't be bought. It only comes up on dives of 30 to 60 minutes, deep enough, and the first dive that could bring some always does (`Drift.rare`).
+- Chests still come every two hours of focus, whatever's on. Gear never changes when they come or what's in them. Keep it that way.
 
 ## Notifications and the screen
 
@@ -339,7 +349,7 @@ It should feel like something you decide to do, and be worth it all the way down
 
 ## The rest of the sea
 
-- **Aboard**: tap the sub when nothing's going on. Furniture turns up by depth, treasures have to be found, keepsakes come from wrecks (`Core/Things.swift`, `Art/ThingArt.swift`). None of those can be bought. What the shop sells is only for looks.
+- **Aboard**: tap the sub when nothing's going on. Furniture turns up by depth, treasures have to be found, keepsakes come from wrecks (`Core/Things.swift`, `Art/ThingArt.swift`). None of those can be bought. What the shop sells for you and the sub is in `Core/Gear.swift` if it does something. Under each deck's floor you see into the hold (`Art/CabinHold.swift`), and on the lowest one out to sea.
 - **Notes**: swipe up mid-dive to park a thought; it waits on landing. A bottle left on landing floats up on the next dive on that subject (`Screens/Notes.swift`).
 - **Landmarks** (`Core/Landmarks.swift`) are said as you pass them. Only facts that are certain, and "about" where they're rounded.
 - **Wrecks** (`Core/Wreck.swift`): every test that's over can be explored once for a keepsake, whatever the score. After the last test there's a party, once.

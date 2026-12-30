@@ -24,7 +24,7 @@ struct LandingScreen: View {
                 .padding(.top, 8)
                 HStack(spacing: 12) {
                     Text("+\(Rules.metres(seconds: l.session.focusedSeconds)) m for \(Words.minutes(max(1, l.session.minutes)))")
-                    if l.plunge > 0 { Text("+\(l.plunge) m plunge").foregroundStyle(Color.lamp) } else if l.onTheBell { Text("+\(l.session.bonusM - l.fall) m on the bell").foregroundStyle(Color.lamp) }
+                    if l.plunge > 0 { Text("+\(l.plunge) m plunge").foregroundStyle(Color.lamp) } else if l.onTheBell { Text("+\(l.session.bonusM - l.fall - (l.session.gear?.m ?? 0)) m on the bell").foregroundStyle(Color.lamp) }
                     if l.fall > 0 { Text("+\(l.fall) m free fall").foregroundStyle(Color(hex: Glow.colors[0])) }
                     if dollars > 0 {
                         HStack(spacing: 4) { SandDollar(size: 15); Text("+\(dollars)") }.foregroundStyle(Color.foam)
@@ -32,6 +32,7 @@ struct LandingScreen: View {
                     }
                 }
                 .font(.footnote.weight(.medium)).foregroundStyle(Color.haze).lineLimit(1).minimumScaleFactor(0.75).opacity(step > 0 ? 1 : 0)
+                GearDid(haul: l.session.gear, grew: l.grew).padding(.top, 7).opacity(step > 0 ? 1 : 0)
                 Spacer()
                 // Seen, once you've answered. Then it's about the break.
                 if !answered { VStack(spacing: 7) {
@@ -53,7 +54,7 @@ struct LandingScreen: View {
                 if asks {
                     Text(l.session.title).label(.deep).padding(.top, 20).opacity(step > 1 ? 1 : 0)
                 } else {
-                    BreakOffer(minutes: Rules.breakMinutes(seconds: l.session.focusedSeconds)).padding(.top, 26).opacity(step > 0 ? 1 : 0)
+                    BreakOffer(minutes: Rules.breakMinutes(seconds: l.session.focusedSeconds) + (l.session.gear?.air ?? 0)).padding(.top, 26).opacity(step > 0 ? 1 : 0)
                     HowHard().padding(.top, 14)
                     if l.session.testId != nil, let s = store.book.sessions.first(where: { $0.id == l.session.id }) {
                         Button { Feel.tick(); marking = s } label: {
@@ -87,6 +88,31 @@ struct LandingScreen: View {
     }
 }
 
+/// What your gear did, on a line of its own, and anything that got better at it.
+private struct GearDid: View {
+    var haul: Gear.Haul?
+    var grew: [Ware]
+
+    var body: some View {
+        VStack(spacing: 4) {
+            if !did.isEmpty { Text(did.joined(separator: "  ·  ")).foregroundStyle(Color.lamp).accessibilityIdentifier("gear-did") }
+            if let w = grew.first { Text(grew.count == 1 ? "\(w.name) went up a level" : "\(grew.count) pieces of gear went up a level").foregroundStyle(Color.foam) }
+        }
+        .font(.footnote.weight(.medium)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
+    }
+
+    private var did: [String] {
+        guard let h = haul else { return [] }
+        func by(_ p: [Gear.Perk], _ what: String) -> String {
+            let n = h.names(p)
+            return n.count == 1 ? "\(what) from \(n[0])" : "\(what) from your gear"
+        }
+        return [h.m > 0 ? by([.sink, .deep], "+\(h.m) m") : nil,
+                h.dollars > 0 ? by([.coins], "+\(h.dollars) sand dollar\(h.dollars == 1 ? "" : "s")") : nil,
+                h.air > 0 ? by([.air], "+\(h.air) min") : nil].compactMap { $0 }
+    }
+}
+
 /// Something to wear came in on this dive.
 private struct DriftedIn: View {
     @Environment(Store.self) private var store
@@ -97,8 +123,9 @@ private struct DriftedIn: View {
         HStack(spacing: 12) {
             WareIcon(ware: ware, size: 44)
             VStack(alignment: .leading, spacing: 3) {
-                Text("Something drifted in").label(.lamp)
+                Text(ware.isRare ? "Rare find" : "Something drifted in").label(.lamp)
                 Text(ware.name).font(.story(17, .medium)).foregroundStyle(Color.foam)
+                if let p = ware.perk() { Text(p).font(.footnote).foregroundStyle(Color.haze) }
             }
             .lineLimit(1).minimumScaleFactor(0.7).accessibilityElement(children: .combine)
             Spacer(minLength: 0)

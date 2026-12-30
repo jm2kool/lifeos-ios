@@ -64,10 +64,10 @@ enum Words {
     }
 
     /// On a free dive: the break so far, and what staying a bit longer would make it.
-    static func earned(_ seconds: Int) -> String {
-        let now = "\(Rules.breakMinutes(seconds: seconds)) min break earned."
+    static func earned(_ d: Dive, _ seconds: Int) -> String {
+        let now = "\(d.earned(seconds)) min break earned."
         guard let n = Rules.nextBreak(seconds: seconds) else { return now + " That's as long as they get." }
-        return now + " \(n.rest) from \(minutes(n.from))."
+        return now + " \(d.earned(n.from * 60)) from \(minutes(n.from))."
     }
 
     static func pushes(_ n: Int) -> String { n == 0 ? "" : n == 1 ? "put off once" : n == 2 ? "put off twice" : "put off \(n) times" }

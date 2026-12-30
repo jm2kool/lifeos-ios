@@ -15,6 +15,10 @@ struct Sea: Equatable, Sendable {
     var met: [Species] = []
     /// Costumes that drifted by on a dive and came home with you, in the order they turned up.
     var washedUp: [Ware] = []
+    /// Sand dollars that gear brought in, on top of the ones for metres.
+    var extraDollars = 0
+    /// Seconds focused in each thing you've worn since gear began. See `Gear.level`.
+    var worn: [String: Int] = [:]
     var minutesToday = 0
     var minutesThisWeek = 0
     /// How far down you've been in each subject's own sea, and in open water, which has no subject.
@@ -58,7 +62,7 @@ struct Sea: Equatable, Sendable {
         var id: UUID { session.id }
     }
 
-    static func build(blocks: [Block], sessions: [Session], now: Date, calendar: Calendar, realms: [UUID: Realm] = [:], opened: Date = Realm.opened) -> Sea {
+    static func build(blocks: [Block], sessions: [Session], now: Date, calendar: Calendar, realms: [UUID: Realm] = [:], opened: Date = Realm.opened, look: Look? = nil) -> Sea {
         let dives = sessions.filter { $0.deletedAt == nil }.sorted { ($0.startedAt, $0.id.uuidString) < ($1.startedAt, $1.id.uuidString) }
         var sea = Sea()
         var seen: Set<String> = []
@@ -76,7 +80,7 @@ struct Sea: Equatable, Sendable {
                 e.sighting = s
                 e.firstSighting = seen.insert(s.name).inserted
             }
-            if let w = ours ?? Drift.find(on: d, reached: sea.reached, had: Set(sea.washedUp.map(\.key))) {
+            if let w = Drift.rare(on: d, reached: sea.reached, had: Set(sea.washedUp.map(\.key))) ?? ours ?? Drift.find(on: d, reached: sea.reached, had: Set(sea.washedUp.map(\.key))) {
                 e.washedUp = w
                 sea.washedUp.append(w)
             }
@@ -86,10 +90,18 @@ struct Sea: Equatable, Sendable {
                 sea.pets.removeAll { $0.id == id }
                 sea.pets.insert(Pet(id: id, stage: max(1, min(3, d.strayPushes)), subjectId: d.subjectId, title: d.title, since: d.endedAt), at: 0)
             }
+            if let g = d.gear {
+                sea.extraDollars += g.dollars
+                for k in g.worn { sea.worn[k, default: 0] += d.focusedSeconds }
+            }
             sea.log.append(e)
         }
         let last = dives.last { $0.focusedSeconds >= Rules.shakesThemOff }?.endedAt
         sea.strays = Strays.around(blocks: blocks, lastDive: last, now: now)
+        if let look {
+            let calm = Gear.Kit(look.only(Set(Ware.all.filter { !$0.isFound }.map(\.key)).union(sea.washedUp.map(\.key))), time: sea.worn).calm
+            for i in sea.strays.indices { sea.strays[i].pull = 1 - Double(calm) / 100 }
+        }
         sea.lift = min(Rules.maxLift, sea.reached, sea.strays.reduce(0) { $0 + $1.lift })
         let day = calendar.startOfDay(for: now)
         let week = calendar.date(byAdding: .day, value: -6, to: day) ?? day

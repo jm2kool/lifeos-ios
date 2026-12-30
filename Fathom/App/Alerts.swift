@@ -144,7 +144,7 @@ enum Alerts {
 
     private static func there(_ d: Dive) -> String {
         let s = d.free ? Rules.freeLimit : d.plannedSeconds
-        return "\(Words.minutes(s / 60)) on \(d.title), \(Rules.metres(seconds: s)) m deeper. That's a \(Rules.breakMinutes(seconds: s)) min break, now or saved for later."
+        return "\(Words.minutes(s / 60)) on \(d.title), \(Rules.metres(seconds: s) + (d.kit?.metres(seconds: s) ?? 0)) m deeper. That's a \(d.earned(s)) min break, now or saved for later."
     }
 
     private static func after(_ next: String?) -> String { next.map { "Next is \($0). Water's lovely." } ?? "Nothing else planned today. Go be a person." }

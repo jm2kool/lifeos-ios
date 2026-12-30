@@ -126,6 +126,8 @@ struct Session: SyncRow {
     var driftSeconds = 0
     /// Metres on top of the time itself: starting on the bell, or finally doing a block you'd put off.
     var bonusM = 0
+    /// What the gear you had on did. Its metres are in `bonusM` already. Nil for dives from before gear did anything.
+    var gear: Gear.Haul?
     /// How many times the block had been put off when the dive began.
     var strayPushes = 0
     var outcome: Outcome?

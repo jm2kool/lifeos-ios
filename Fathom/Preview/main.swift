@@ -492,7 +492,7 @@ func sheet(_ name: String) -> (Double, Double, [Recorder]) {
         return (Double(min(5, all.count)) * 405 - 12, all.count > 5 ? 1716 : 852, [r])
     // Everything in the shop, by aisle: `wares-costume`, `wares-sub`, `wares-dive`, `wares-room`.
     case let n where n.hasPrefix("wares-"):
-        let list = Ware.all.filter { $0.slot.aisle.rawValue == n.dropFirst(6) }
+        let list = Ware.all.filter { n == "wares-rare" ? $0.isRare : $0.slot.aisle.rawValue == n.dropFirst(6) }
         for (i, w) in list.enumerated() {
             let at = Pt(90 + Double(i % 6) * 180, 90 + Double(i / 6) * 180)
             b.fill(.box(at.x - 84, at.y - 84, 168, 168, 20), RGBA("#10283A"))
