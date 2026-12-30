@@ -90,6 +90,12 @@ final class GearTests: XCTestCase {
         XCTAssertEqual(sea([dive(1, 60, nil), dive(2, 30)]).washedUp.last?.key, "abysslamp", "the first dive that could, does")
     }
 
+    func testALampBringsAnimalsSooner() {
+        XCTAssertNil(sea([dive(1, 12)]).log.last?.sighting)
+        XCTAssertNotNil(sea([dive(1, 12, Look(["roselamp"]))]).log.last?.sighting)
+        XCTAssertNil(sea([dive(1, 8, Look(["rainbowlamp"]))]).log.last?.sighting)
+    }
+
     func testDollarsGoInThePurse() {
         let s = sea([dive(1, 45, Look(["tophat"]))])
         XCTAssertEqual(s.extraDollars, 3)

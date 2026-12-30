@@ -272,7 +272,7 @@ Don't take a key off the list or rename one: people own them.
 ### Gear
 
 Six kinds of thing help a dive along (`Core/Gear.swift`): trails sink you faster, hats bring more sand dollars, what's on your back makes breaks longer (dives
-of 15 minutes or more), toppers make strays pull less, lamps bring more finds, and auras add metres after the first half hour. Faces, outfits, paint and trims are only for looks, though
+of 15 minutes or more), toppers make strays pull less, lamps bring more finds and animals from 10 minutes (`Gear.lampNeeds`), and auras add metres after the first half hour. Faces, outfits, paint and trims are only for looks, though
 they count towards a set: any three from one set add 5% metres and sand dollars. Each piece goes from level 1 to 5 with the time you've focused in it (1, 3, 6 and 10 hours), and is twice as good at the top.
 
 - What's on when a dive starts goes down with it (`Dive.kit`), and what it did is kept on the session (`gear`; its metres are in `bonus_m` too). So changing hats never changes an old dive, and dives from before gear have none.

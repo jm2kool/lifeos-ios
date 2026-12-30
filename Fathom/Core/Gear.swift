@@ -110,6 +110,8 @@ enum Gear {
         func haul(seconds: Int) -> Haul { Haul(worn: worn, m: metres(seconds: seconds), dollars: dollars(seconds: seconds), air: minutes(seconds: seconds), luck: luck) }
     }
     static let long = 30 * 60
+    /// Animals come by on shorter dives with a lamp on.
+    static let lampNeeds = 10 * 60
 
     /// What the gear did on one dive, kept with it.
     struct Haul: Codable, Equatable, Sendable {

@@ -67,12 +67,12 @@ struct Species: Equatable, Sendable {
     static let every = all + natives
 
     /// Someone who only lives in this sea and hasn't been met. The first comes on your first good dive there, the next takes some luck.
-    static func native(of sea: Realm, at depth: Int, seed: Seed, seen: Set<String>) -> Species? {
+    static func native(of sea: Realm, at depth: Int, seed: Seed, seen: Set<String>, luck more: Int = 0) -> Species? {
         let home = natives.filter { $0.sea == sea }
         guard let s = home.first(where: { depth >= $0.from && !seen.contains($0.name) }) else { return nil }
         var luck = seed
         for _ in 0..<3 { _ = luck.unit() }
-        return s == home.first || luck.unit() < 0.6 ? s : nil
+        return s == home.first || luck.unit() < 0.6 * (1 + Double(more) / 100) ? s : nil
     }
 
     /// Someone who lives at this depth. New faces first.

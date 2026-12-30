@@ -39,7 +39,7 @@ extension Gear.Perk {
         case .coins: "More sand dollars"
         case .air: "Longer breaks"
         case .calm: "Strays pull less"
-        case .luck: "More finds"
+        case .luck: "More animals and finds"
         case .deep: "Long dives go deeper"
         }
     }
@@ -63,7 +63,7 @@ extension Ware {
         case .coins: "+\(n)% sand dollars"
         case .air: "+\(n) min on breaks, from 15 min dives"
         case .calm: "Strays pull \(min(Gear.calmest, n))% less"
-        case .luck: "Finds turn up \(n)% more often"
+        case .luck: "Finds \(n)% more often, animals from 10 min dives"
         case .deep: "+\(n)% metres after the first 30 min"
         }
     }

@@ -74,9 +74,9 @@ struct Sea: Equatable, Sendable {
             var e = Entry(session: d, from: from, to: sea.reached, seaFrom: deep, seaTo: there)
             // Whoever and whatever is only in this sea comes first.
             let realm = d.startedAt >= opened ? d.subjectId.flatMap { realms[$0] } : nil
-            let native = realm.flatMap { Species.native(of: $0, at: there, seed: Seed(d.id), seen: seen) }
+            let native = realm.flatMap { Species.native(of: $0, at: there, seed: Seed(d.id), seen: seen, luck: d.gear?.luck ?? 0) }
             let ours = realm.flatMap { Drift.find(on: d, in: $0, depth: there, had: Set(sea.washedUp.map(\.key))) }
-            if d.focusedSeconds >= Rules.sightingNeeds, let s = native ?? Species.sighting(at: sea.reached, seed: Seed(d.id), seen: seen) {
+            if d.focusedSeconds >= (d.gear?.luck ?? 0 > 0 ? Gear.lampNeeds : Rules.sightingNeeds), let s = native ?? Species.sighting(at: sea.reached, seed: Seed(d.id), seen: seen) {
                 e.sighting = s
                 e.firstSighting = seen.insert(s.name).inserted
             }
