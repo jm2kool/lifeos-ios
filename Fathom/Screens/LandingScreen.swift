@@ -95,10 +95,13 @@ private struct GearDid: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            if !did.isEmpty { Text(did.joined(separator: "  ·  ")).foregroundStyle(Color.lamp).accessibilityIdentifier("gear-did") }
+            if !did.isEmpty { Text(did.joined(separator: " · ")).foregroundStyle(Color.lamp).accessibilityIdentifier("gear-did") }
             if let w = grew.first { Text(grew.count == 1 ? "\(w.name) went up a level" : "\(grew.count) pieces of gear went up a level").foregroundStyle(Color.foam) }
         }
-        .font(.footnote.weight(.medium)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
+        .font(.footnote.weight(.medium)).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.8)
+        // Whoever came by can be right behind it.
+        .padding(.horizontal, 12).padding(.vertical, 6)
+        .background(did.isEmpty && grew.isEmpty ? Color.clear : Color.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private var did: [String] {
@@ -110,6 +113,8 @@ private struct GearDid: View {
         return [h.m > 0 ? by([.sink, .deep], "+\(h.m) m") : nil,
                 h.dollars > 0 ? by([.coins], "+\(h.dollars) sand dollar\(h.dollars == 1 ? "" : "s")") : nil,
                 h.air > 0 ? by([.air], "+\(h.air) min") : nil].compactMap { $0 }
+            // Each stays in one piece, and lines only break between them.
+            .map { $0.replacingOccurrences(of: " ", with: "\u{00A0}") }
     }
 }
 

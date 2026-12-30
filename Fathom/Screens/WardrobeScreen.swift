@@ -38,7 +38,7 @@ struct WardrobeScreen: View {
     private var kit: some View {
         let k = store.kit, set = Gear.set(Set(k.worn))
         return VStack(spacing: 3) {
-            Text(k.parts.isEmpty ? "Nothing on that helps a dive yet" : k.parts.joined(separator: " · ")).font(.subheadline.weight(.semibold)).foregroundStyle(k.parts.isEmpty ? Color.haze : .lamp)
+            Text(k.parts.isEmpty ? "Nothing on that helps a dive yet" : k.parts.map { $0.replacingOccurrences(of: " ", with: "\u{00A0}") }.joined(separator: " · ")).font(.subheadline.weight(.semibold)).foregroundStyle(k.parts.isEmpty ? Color.haze : .lamp)
                 .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
             if let set { Text("\(set.name) set: +\(Gear.matched)% metres and sand dollars").font(.footnote).foregroundStyle(Color.foam) }
         }
