@@ -53,10 +53,13 @@ jobs:
           xcrun simctl status_bar "$UDID" override --time 9:41 --batteryLevel 100 --batteryState charged
 
       - name: Play it
-        timeout-minutes: 34
+        timeout-minutes: 38
         env:
           ONLY: ${{ inputs.only }}
         run: |
+          # The first launch on a new simulator can take minutes, which used to fail whichever test went first.
+          xcrun simctl install "$UDID" dd/Build/Products/Debug-iphonesimulator/Fathom.app && SIMCTL_CHILD_FATHOM_DEMO=1 perl -e 'alarm shift; exec @ARGV' 150 xcrun simctl launch "$UDID" com.jm2kool.fathom && sleep 45
+          xcrun simctl terminate "$UDID" com.jm2kool.fathom || true
           (nohup xcrun simctl io "$UDID" recordVideo --codec h264 --force loop.mp4 >/dev/null 2>&1 & echo $! > rec.pid)
           set +e
           # Stopped after twenty-nine minutes, so there's always a log to read.
