@@ -52,7 +52,7 @@ enum CabinRooms {
     // MARK: Drawing
 
     /// Everything that's always there. `from` and `to` are the part you can see.
-    static func draw(_ b: Brush, from: Double, to: Double, _ t: Double) {
+    static func draw(_ b: Brush, from: Double, to: Double, _ t: Double, _ s: CabinDecks.Scene = .init()) {
         for (i, r) in rooms.enumerated() where r.x < to && r.x + r.w > from { room(b, i, r, t) }
         for x in [520.0, 1240, 1960] where x > from - 140 && x < to + 140 { bulkhead(b, x) }
         for p in ports where p.c.x + p.r + 30 > from && p.c.x - p.r - 30 < to { port(b, p) }
@@ -61,6 +61,7 @@ enum CabinRooms {
         if from < 1240, to > 520 { living(b, t) }
         if from < 1960, to > 1240 { gallery(b, t) }
         if to > 1960 { hold(b, t) }
+        CabinHold.draw(b, from: from, to: to, t, deck: CabinDecks.home, s)
         ends(b, from, to)
     }
 
@@ -120,12 +121,7 @@ enum CabinRooms {
         }
         b.stroke(lines(ends), RGBA.black.alpha(0.28), 1.5)
         b.fill(rivets(pegs, steel ? 2 : 1.4), steel ? RGBA("#8FA3AD", 0.4) : RGBA.black.alpha(0.3))
-        // The cut edge of the deck, and what's under it.
-        b.fill(box(r.x, 768, r.w, 84, 0), .linear([Stop(RGBA("#1A1512"), 0), Stop(RGBA("#0B0A0B"), 0.4), Stop(RGBA("#050506"), 1)], from: Pt(0, 768), to: Pt(0, high)))
-        for (y, w, c) in [(806.0, 15.0, RGBA("#5A3A26")), (832, 9, RGBA("#2C3B43"))] {
-            b.stroke(lines([(Pt(r.x, y), Pt(r.x + r.w, y))]), c.darker(0.5), w)
-            b.stroke(lines([(Pt(r.x, y - w * 0.25), Pt(r.x + r.w, y - w * 0.25))]), c.alpha(0.8), w * 0.26)
-        }
+        // The cut edge of the deck. What's under it is in `CabinHold`.
         b.fill(box(r.x, 764, r.w, 14, 0), down(steel ? RGBA("#5C6D76") : RGBA("#8E5C38"), 764, 14, light: 0.25, dark: 0.6))
         b.fill(rivets(stride(from: r.x + 20, to: r.x + r.w, by: 40).map { Pt($0, 771) }, 1.9), RGBA("#FFE2B0", 0.4))
     }

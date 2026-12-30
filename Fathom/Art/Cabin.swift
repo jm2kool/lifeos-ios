@@ -645,7 +645,7 @@ final class Cabin {
     private func home(_ b: Brush, _ from: Double, _ to: Double, _ seen: (Double, Double) -> Bool) {
         let here = deck == CabinDecks.home && climb == nil, s = scene()
         sea(b, from, to)
-        CabinRooms.draw(b, from: from, to: to, time)
+        CabinRooms.draw(b, from: from, to: to, time, s)
         if furniture.contains("rug"), seen(868, 200) { rug(b) }
         for (key, f) in Self.places where key != "rug" && key != "lights" && furniture.contains(key) && seen(f.at.x, f.scale * 1.4) { piece(b, key, f) }
         shelves(b, seen)
@@ -868,7 +868,7 @@ final class Cabin {
     private func gloom(_ b: Brush, _ from: Double, _ to: Double, _ here: Bool) {
         let c = RGBA("#05060A")
         b.fill(.box(from, 0, to - from, 200, 0), .linear([Stop(c.alpha(0.8), 0), Stop(c.alpha(0.25), 0.55), Stop(c.alpha(0), 1)], from: .zero, to: Pt(0, 200)))
-        b.fill(.box(from, 690, to - from, 162, 0), .linear([Stop(c.alpha(0), 0), Stop(c.alpha(0.55), 0.6), Stop(c.alpha(0.85), 1)], from: Pt(0, 690), to: Pt(0, 852)))
+        b.fill(.box(from, 740, to - from, 112, 0), .linear([Stop(c.alpha(0), 0), Stop(c.alpha(0.12), 0.5), Stop(c.alpha(0.4), 1)], from: Pt(0, 740), to: Pt(0, 852)))
         if here { b.light(Pt(at.x, at.y - 130), 230, RGBA("#FFB860", 0.13)) }
     }
 }

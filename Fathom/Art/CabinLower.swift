@@ -8,13 +8,14 @@ enum CabinLower {
         let e = CabinDecks.engines, a = CabinDecks.aquarium, p = CabinDecks.pool
         func sees(_ r: ClosedRange<Double>, _ more: Double = 0) -> Bool { r.lowerBound - more < to && r.upperBound + more > from }
         if sees(CabinDecks.glass.x, 30) { tank(b, from: from, to: to, t, s) }
-        if sees(e) { shell(b, e, [RGBA("#23181A"), RGBA("#6A4432"), RGBA("#33211D")], floor: RGBA("#4A4240")); engineRoom(b, t) }
-        if sees(a) { shell(b, a, [RGBA("#0F2230"), RGBA("#23495A"), RGBA("#14303F")], floor: RGBA("#3B5563"), hole: true); lounge(b, t, s) }
-        if sees(p) { shell(b, p, [RGBA("#0E1F2A"), RGBA("#27505C"), RGBA("#142E38")], floor: RGBA("#3A4F58")); poolRoom(b, t, s) }
+        if sees(e) { shell(b, e, [RGBA("#23181A"), RGBA("#6A4432"), RGBA("#33211D")], floor: RGBA("#6E4A36")); engineRoom(b, t) }
+        if sees(a) { shell(b, a, [RGBA("#0F2230"), RGBA("#23495A"), RGBA("#14303F")], floor: RGBA("#7A5038"), hole: true); lounge(b, t, s) }
+        if sees(p) { shell(b, p, [RGBA("#17303A"), RGBA("#37707A"), RGBA("#1F444D")], floor: RGBA("#7E563C")); poolRoom(b, t, s) }
         for x in [a.lowerBound, a.upperBound] where x > from - 140 && x < to + 140 { bulkhead(b, x) }
         for l in lamps where l.at.x > from - 200 && l.at.x < to + 200 { lamp(b, l.at, l.k, t) }
-        if sees(a) { rug(b); ripples(b, 1200...1860, t, calm: s.calm, RGBA("#8FE9FF", 0.2)) }
-        if sees(p) { ripples(b, 1920...2540, t * 0.8, calm: s.calm, RGBA("#7FDCFF", 0.16)) }
+        if sees(a) { rug(b); ripples(b, 1200...1860, t, calm: s.calm, RGBA("#8FE9FF", 0.05)); bulbs(b, [Pt(1206, 118), Pt(1420, 122), Pt(1640, 122), Pt(1854, 118)], drop: 26, t, calm: s.calm) }
+        if sees(p) { mat(b, Pt(2136, 714)); ripples(b, 2210...2540, t * 0.8, calm: s.calm, RGBA("#7FDCFF", 0.07)) }
+        CabinHold.draw(b, from: from, to: to, t, deck: CabinDecks.below, s)
         ends(b, from, to)
     }
 
@@ -41,7 +42,7 @@ enum CabinLower {
 
     // MARK: Walls and floors
 
-    static let lamps: [(at: Pt, k: Double)] = [(Pt(842, 196), 0.95), (Pt(1066, 186), 0.75), (Pt(2070, 196), 0.8), (Pt(2440, 210), 0.55)]
+    static let lamps: [(at: Pt, k: Double)] = [(Pt(842, 196), 0.95), (Pt(1066, 186), 0.75), (Pt(2070, 196), 0.95), (Pt(2440, 210), 0.8)]
 
     /// The glass, going round the other way, so it's cut out of the wall.
     private static var pane: Outline {
@@ -83,12 +84,6 @@ enum CabinLower {
         }
         b.stroke(R.lines(joints), RGBA.black.alpha(0.28), 1.5)
         b.fill(R.rivets(pegs, 2), RGBA("#8FA3AD", 0.4))
-        // The keel, under the last deck there is.
-        b.fill(R.box(x, 768, w, 84, 0), .linear([Stop(RGBA("#141A1F"), 0), Stop(RGBA("#080B0F"), 0.4), Stop(RGBA("#030406"), 1)], from: Pt(0, 768), to: Pt(0, 852)))
-        for (y, h, k) in [(806.0, 15.0, RGBA("#5A3A26")), (832, 9, RGBA("#2C3B43"))] {
-            b.stroke(R.lines([(Pt(x, y), Pt(x + w, y))]), k.darker(0.5), h)
-            b.stroke(R.lines([(Pt(x, y - h * 0.25), Pt(x + w, y - h * 0.25))]), k.alpha(0.8), h * 0.26)
-        }
         b.fill(R.box(x, 764, w, 14, 0), R.down(RGBA("#5C6D76"), 764, 14, light: 0.25, dark: 0.6))
         b.fill(R.rivets(stride(from: x + 20, to: x + w, by: 40).map { Pt($0, 771) }, 1.9), RGBA("#FFE2B0", 0.4))
         // ceiling

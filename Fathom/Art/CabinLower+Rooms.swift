@@ -56,10 +56,12 @@ extension CabinLower {
     static func poolRoom(_ b: Brush, _ t: Double, _ s: CabinDecks.Scene) {
         let blue = RGBA("#5FD8FF"), sway = s.calm ? 0.3 : 1
         b.light(Pt(2360, 560), 330, blue.alpha(0.3))
+        boards(b, CabinDecks.pool, RGBA("#8A5636"))
+        corner(b, t, calm: s.calm)
         // Ripples thrown up the wall.
         var waves: [Outline] = []
         for i in 0..<26 {
-            let f = Double(i), long = 20 + 26 * dice(f + 3), y = 200 + 420 * dice(f + 12), up = 9 * sin(t * 0.7 * sway + f * 1.7)
+            let f = Double(i), long = 20 + 26 * dice(f + 3), y = 190 + 270 * dice(f + 12), up = 9 * sin(t * 0.7 * sway + f * 1.7)
             let c = Pt(2190 + 300 * dice(f) + 10 * sin(t * 0.3 * sway + f), y)
             waves.append(.ribbon([c + Pt(-long, 4 * sin(f)), c + Pt(-long * 0.35, up), c + Pt(long * 0.35, up * 0.5), c + Pt(long, -5 * sin(f))], width: { 5 * sin(.pi * $0) + 0.2 }))
         }
@@ -89,12 +91,7 @@ extension CabinLower {
         b.stroke(.circle(r + Pt(2, 4), 25), RGBA.black.alpha(0.3), 14); b.stroke(.circle(r, 25), RGBA("#F3EBDC"), 14)
         for i in 0..<4 { let a = Double(i) * .pi / 2 + .pi / 4; b.stroke(.arc(r, 25, a - 0.3, a + 0.3), RGBA("#D9573F"), 14) }
         b.stroke(.arc(r, 30, .pi * 1.05, .pi * 1.6), RGBA.white.alpha(0.5), 2)
-        // Ropes: one hanging in loops from its peg.
-        let peg = Pt(2262, 392), rope = RGBA("#C9A66B")
-        var coils: [Outline] = []
-        for i in 0..<4 { let w = 12 + Double(i) * 3.5; coils.append(.smooth([peg, peg + Pt(-w, 34), peg + Pt(-w * 0.7, 82 + Double(i) * 6), peg + Pt(0, 96 + Double(i) * 6), peg + Pt(w * 0.7, 82 + Double(i) * 6), peg + Pt(w, 34), peg])) }
-        b.stroke(R.all(coils), rope.darker(0.5), 6); b.stroke(R.all(coils), rope, 3.6)
-        b.fill(R.box(peg.x - 4, peg.y - 9, 8, 14, 3), R.brass)
+        let rope = RGBA("#C9A66B")
         // Bunting made of old signal flags.
         let line = (0...8).map { i -> Pt in let q = Double(i) / 8; return Pt(2106 + q * 300, 142 + 100 * q * (1 - q) + sin(t * 0.8 + q * 5) * 1.5 * sway) }
         b.stroke(.smooth(line), rope.darker(0.3), 1.6)

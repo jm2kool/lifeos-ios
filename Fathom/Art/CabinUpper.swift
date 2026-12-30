@@ -15,6 +15,7 @@ enum CabinUpper {
         if seen(1260, 1820) { wall(b, 1260, 500, [RGBA("#15303A"), RGBA("#2C5F66"), RGBA("#1D424B")], cream, RGBA("#7C5140")); dressing(b, t, s) }
         for x in [760.0, 1260] where seen(x - 130, x + 130) { rib(b, x) }
         for l in lamps where seen(l.at.x - 200, l.at.x + 200) { lamp(b, l.at, l.k, t) }
+        CabinHold.draw(b, from: from, to: to, t, deck: CabinDecks.top, s)
         hull(b, from, to)
     }
 
@@ -66,9 +67,7 @@ enum CabinUpper {
             for k in stride(from: x + 50 + Double(n * 83 % 130), to: x + w, by: 210) { joins.append((Pt(k, y + 1), Pt(k, low - 1))) }
         }
         b.stroke(R.lines(joins), RGBA.black.alpha(0.28), 1.5)
-        // The cut edge of the deck, and what's under it.
-        b.fill(R.box(x, 768, w, 84, 0), .linear([Stop(RGBA("#1A1512"), 0), Stop(RGBA("#0B0A0B"), 0.4), Stop(RGBA("#050506"), 1)], from: Pt(0, 768), to: Pt(0, 852)))
-        pipe(b, x, w, 806, 13, RGBA("#2C3B43"), 0.6); pipe(b, x, w, 830, 9, RGBA("#5A3A26"), 0.6)
+        // The cut edge of the deck. What's under it is in `CabinHold`.
         b.fill(R.box(x, 764, w, 14, 0), R.down(RGBA("#8E5C38"), 764, 14, light: 0.25, dark: 0.6))
         b.fill(R.rivets(stride(from: x + 20, to: x + w, by: 40).map { Pt($0, 771) }, 1.9), RGBA("#FFE2B0", 0.4))
     }
