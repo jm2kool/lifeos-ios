@@ -99,6 +99,20 @@ final class LoopTests: XCTestCase {
         XCTAssertFalse(app.switches["wakesClaude"].firstMatch.isEnabled, "nothing to switch on until it's been tried")
     }
 
+    /// The most there can be on the first screen: five strays, pets, saved air and a test tomorrow. The count's all there, the crowd isn't.
+    func testACrowdedSea() {
+        let app = launch(["FATHOM_CROWD": "1", "FATHOM_EVE": "1", "FATHOM_AIR": "8"])
+        XCTAssertTrue(app.buttons["eve-everything"].waitForExistence(timeout: 20))
+        allowAlerts()
+        app.buttons["eve-everything"].tap()
+        XCTAssertTrue(app.buttons["eve-back"].waitForExistence(timeout: 5), "there's a way back")
+        app.buttons["sea-Physics"].tap()
+        sleep(5); snap("39-crowded")
+        XCTAssertTrue(app.buttons["sea-Physics"].label.contains("5 strays"), app.buttons["sea-Physics"].label)
+        app.buttons["eve-back"].tap()
+        XCTAssertTrue(app.buttons["eve-everything"].waitForExistence(timeout: 5))
+    }
+
     /// A finger that lands on a block and moves is scrolling, however often. Only a held one picks it up.
     func testScrollingOverBlocks() {
         let app = launch()
@@ -108,11 +122,11 @@ final class LoopTests: XCTestCase {
         let block = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Quadratics' AND label CONTAINS 'put off'")).firstMatch
         XCTAssertTrue(block.waitForExistence(timeout: 5))
         for i in 0..<3 {
-            // Late in the day there may be nothing left below, so it's tried both ways.
+            // Late in the day there may be nothing left below, so it's tried both ways. Short and held at the end, so the block stays in sight.
             var moved = false
-            for way in [-90.0, 90] {
+            for way in [-60.0, 60] {
                 let was = block.frame.minY, from = block.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
-                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: way)), withVelocity: .default, thenHoldForDuration: 0)
+                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: way)), withVelocity: .default, thenHoldForDuration: 0.2)
                 sleep(1)
                 if abs(block.frame.minY - was) > 20 { moved = true }
             }

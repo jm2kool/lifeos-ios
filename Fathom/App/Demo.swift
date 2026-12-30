@@ -80,6 +80,10 @@ enum Demo {
                 b.chapters[1] = b.chapters[1].unrated().goneOver(.hard, at: now)
                 b.chapters[6] = b.chapters[6].unrated().goneOver(.easy, at: now)
             }
+            if env["FATHOM_CROWD"] != nil {
+                // Five put off in one sea, and three won over.
+                b.blocks = (0..<5).map { i in block(UInt8(1 + i), 0, UInt8(i), now.addingTimeInterval(Double(i + 1) * 3600), pushes: 3) }
+            }
             if env["FATHOM_EVE"] != nil {
                 // A test at nine tomorrow, or today for the morning, with two hard chapters on it.
                 b.exams[0].heldAt = cal.date(bySettingHour: 9, minute: 0, second: 0, of: evening.addingTimeInterval(env["FATHOM_EVE"] == "morning" ? 0 : 86_400)) ?? evening
@@ -92,7 +96,7 @@ enum Demo {
                 let start = now.addingTimeInterval(Double(i - 14) * 43_000 - 20_000)
                 let mins = [45, 45, 25, 45, 12, 45, 45, 38, 45, 45, 20, 45, 45, 45][i]
                 return Session(id: id(UInt8(20 + i)), subjectId: id(UInt8(100 + i % 4)), title: titles[i % 4][0], startedAt: start, endedAt: start.addingTimeInterval(Double(mins * 60)),
-                               focusedSeconds: mins * 60, bonusM: i % 5 == 0 ? 60 : 0, strayPushes: i == 7 ? 2 : 0, outcome: .done)
+                               focusedSeconds: mins * 60, bonusM: i % 5 == 0 ? 60 : 0, strayPushes: i == 7 || (env["FATHOM_CROWD"] != nil && i > 11) ? 2 : 0, outcome: .done)
             }
             // Nine hours so far: four chests, two of them used.
             b.prizes = Rewards.won(by: b.sessions[13], sessions: b.sessions, prizes: [], rewards: []).map { p in
