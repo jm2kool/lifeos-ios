@@ -10,6 +10,9 @@ on:
       only:
         description: Tests to run, like testCompletingToday, with spaces between. Empty runs them all.
         default: ''
+      mac:
+        description: Which Macs to use. xcode-27 is sometimes free when these aren't.
+        default: macos-26
 
 permissions:
   contents: read
@@ -24,7 +27,7 @@ defaults:
 
 jobs:
   look:
-    runs-on: macos-26
+    runs-on: ${{ inputs.mac || 'macos-26' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
