@@ -90,14 +90,15 @@ struct ToastView: View {
     var body: some View {
         if let t = store.toast {
             HStack(spacing: 14) {
-                Text(t.text).font(.subheadline).foregroundStyle(Color.foam).fixedSize(horizontal: false, vertical: true)
+                Text(t.text).font(.subheadline).foregroundStyle(Color.foam).fixedSize(horizontal: false, vertical: true).allowsHitTesting(false)
                 if let undo = t.undo {
                     Button("Undo") { undo(); Feel.tap(); withAnimation(.snappy) { store.toast = nil } }
                         .font(.subheadline.weight(.semibold)).foregroundStyle(Color.lamp)
                 }
             }
             .padding(.horizontal, 18).padding(.vertical, 13)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24))
+            // It lies over the buttons at the top, so only Undo takes a tap. From iOS 27 glass takes them all if it's let.
+            .background { Color.clear.glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24)).allowsHitTesting(false) }
             .padding(.horizontal, 20).padding(.top, 6)
             .transition(.move(edge: .top).combined(with: .opacity))
             .task(id: t.id) {
