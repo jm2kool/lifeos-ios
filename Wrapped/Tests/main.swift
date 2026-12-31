@@ -21,6 +21,7 @@ let xml = """
  </Record>
  <Record type="HKQuantityTypeIdentifierHeartRate" sourceName="w" unit="count/min" startDate="2026-03-01 08:01:00 +0530" endDate="2026-03-01 08:01:00 +0530" value="160"/>
  <Record type="HKQuantityTypeIdentifierHeartRate" sourceName="w" unit="count/min" startDate="2026-03-01 12:01:00 +0530" endDate="2026-03-01 12:01:00 +0530" value="70"/>
+ <Record type="HKQuantityTypeIdentifierHeadphoneAudioExposure" sourceName="p" unit="dBASPL" startDate="2026-03-01 10:00:30 +0530" endDate="2026-03-01 11:30:30 +0530" value="71.2"/>
  <Record type="HKQuantityTypeIdentifierRestingHeartRate" sourceName="w" unit="count/min" startDate="2026-03-01 00:01:00 +0530" endDate="2026-03-01 12:01:00 +0530" value="58"/>
  <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="w" startDate="2025-12-31 23:00:00 +0530" endDate="2026-01-01 03:00:00 +0530" value="HKCategoryValueSleepAnalysisAsleepCore"/>
  <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="w" startDate="2026-01-01 03:00:00 +0530" endDate="2026-01-01 03:20:00 +0530" value="HKCategoryValueSleepAnalysisAwake"/>
@@ -43,6 +44,7 @@ func verify(_ r: Recap, _ how: String) {
     check(near(r.heart?.average, 120) && r.heart?.peak == 180 && r.heart?.resting == 58, "\(how): heart")
     check(near(r.sleep?.averageHours, 8) && r.sleep?.nights == 1, "\(how): sleep joins sources, skips awake")
     check(near(r.sleep?.bedtime, 1380) && near(r.sleep?.wake, 440), "\(how): bed and wake times")
+    check(near(r.headphoneHours, 1.5), "\(how): listening is how long, not how loud")
     check(r.workouts == [.init(name: "Strength", count: 1, minutes: 45.5)], "\(how): the same workout from two apps counts once")
 }
 

@@ -18,7 +18,7 @@ enum Demo {
         r.distanceKm = total * 0.00071
         let shape = [0.2, 0.1, 0, 0, 0.1, 0.6, 2.2, 5.5, 4.1, 3.6, 3.9, 4.2, 5.1, 4.6, 4.8, 6.0, 8.2, 11.4, 12.6, 9.1, 6.4, 4.2, 2.1, 1.0]
         r.hourlySteps = shape.map { $0 / 100 * total }
-        r.activeKcal = 161_300; r.flights = 2_847; r.exerciseMinutes = 14_210
+        r.activeKcal = 161_300; r.flights = 2_847; r.exerciseMinutes = 14_210; r.headphoneHours = 612
         r.sleep = .init(averageHours: 7.2, nights: 341, longest: .init(date: "2026-05-17", value: 11.4), bedtime: 1421, wake: 418)
         r.heart = .init(average: 78, resting: 61, peak: 194, peakDate: "2026-08-15")
         r.workouts = [.init(name: "Walking", count: 96, minutes: 3260), .init(name: "Football", count: 41, minutes: 2690),

@@ -26,4 +26,4 @@ A night belongs to the day it ends on. Heartbeats are average rate × days, so t
 
 `.github/workflows/wrapped.yml` runs `Tests/main.swift` on the reading code, publishes
 https://github.com/jm2kool/lifeos-ios/releases/download/wrapped-latest/Wrapped.ipa and photographs every page with
-made-up numbers (the `wrapped-screens` artifact). `WRAPPED_DEMO=1 WRAPPED_PAGE=heart` opens one page and holds it still.
+made-up numbers (the `wrapped-stills` and `wrapped-film` artifacts). `WRAPPED_DEMO=1 WRAPPED_PAGE=heart` opens one page and holds it still.

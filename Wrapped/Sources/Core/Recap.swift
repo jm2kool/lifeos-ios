@@ -19,6 +19,7 @@ struct Recap: Codable, Equatable {
     var activeKcal: Double?
     var flights: Double?
     var exerciseMinutes: Double?
+    var headphoneHours: Double?
 
     var sleep: Sleep?
     var heart: Heart?
@@ -81,7 +82,7 @@ struct Recap: Codable, Equatable {
         if let s = sleep, s.totalHours == nil, let a = s.averageHours, let n = s.nights { sleep?.totalHours = a * Double(n) }
         workouts = workouts.map { $0.filter { $0.count > 0 }.sorted { $0.minutes > $1.minutes } }
         if workouts?.isEmpty == true { workouts = nil }
-        for path in [\Recap.totalSteps, \.distanceKm, \.activeKcal, \.flights, \.exerciseMinutes] where (self[keyPath: path] ?? 1) <= 0 {
+        for path in [\Recap.totalSteps, \.distanceKm, \.activeKcal, \.flights, \.exerciseMinutes, \.headphoneHours] where (self[keyPath: path] ?? 1) <= 0 {
             self[keyPath: path] = nil
         }
     }
@@ -129,7 +130,7 @@ extension Recap {
         var recap = Recap()
         enum K: String, CodingKey {
             case year, daysCovered, totalSteps, distanceKm, dailySteps, monthlySteps, hourlySteps, bestDay, longestStreak
-            case activeKcal, flights, exerciseMinutes, sleep, heart, workouts
+            case activeKcal, flights, exerciseMinutes, headphoneHours, sleep, heart, workouts
         }
         init(from d: Decoder) throws {
             let c = try d.container(keyedBy: K.self)
@@ -141,6 +142,7 @@ extension Recap {
             recap.daysCovered = num(.daysCovered).map { Int($0) }
             recap.totalSteps = num(.totalSteps); recap.distanceKm = num(.distanceKm)
             recap.activeKcal = num(.activeKcal); recap.flights = num(.flights); recap.exerciseMinutes = num(.exerciseMinutes)
+            recap.headphoneHours = num(.headphoneHours)
             recap.dailySteps = list(.dailySteps); recap.monthlySteps = list(.monthlySteps); recap.hourlySteps = list(.hourlySteps)
             recap.bestDay = try? c.decodeIfPresent(DayValue.self, forKey: .bestDay)
             recap.longestStreak = try? c.decodeIfPresent(Streak.self, forKey: .longestStreak)
@@ -178,6 +180,7 @@ extension Recap {
       "activeKcal": 0,
       "flights": 0,
       "exerciseMinutes": 0,
+      "headphoneHours": 0,
       "sleep": {"averageHours": 0, "totalHours": 0, "nights": 0, "longest": {"date": "2026-01-01", "value": 0}, "bedtime": 0, "wake": 0},
       "heart": {"average": 0, "resting": 0, "peak": 0, "peakDate": "2026-01-01"},
       "workouts": [{"name": "Walking", "count": 0, "minutes": 0}]

@@ -30,16 +30,16 @@ struct FinalePage: View {
                     Button { player.go(-player.index, from: .bottom) } label: {
                         Image(systemName: "arrow.counterclockwise").font(.system(size: 18, weight: .bold)).frame(width: 54, height: 54)
                     }
-                    .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .circle).accessibilityLabel("Watch again")
+                    .buttonStyle(.plain).glassEffect(.regular.tint(.white.opacity(0.85)).interactive(), in: .circle).accessibilityLabel("Watch again")
                     Button(action: close) {
                         Image(systemName: "checkmark").font(.system(size: 18, weight: .bold)).frame(width: 54, height: 54)
                     }
-                    .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .circle).accessibilityLabel("Done")
+                    .buttonStyle(.plain).glassEffect(.regular.tint(.white.opacity(0.85)).interactive(), in: .circle).accessibilityLabel("Done")
                 }
             }
             .rise(2)
         }
-        .padding(.horizontal, 20).padding(.bottom, 12)
+        .padding(.horizontal, 20).padding(.top, 22).padding(.bottom, 12)
         .task {
             let r = ImageRenderer(content: Poster(recap: recap))
             r.scale = 3
@@ -59,7 +59,7 @@ struct Poster: View {
             MeshGradient(width: 3, height: 3, points: [[0, 0], [0.6, 0], [1, 0], [0, 0.4], [0.4, 0.55], [1, 0.45], [0, 1], [0.5, 1], [1, 1]], colors: Room.dawn.mesh)
             Text("26").font(.poster(430)).foregroundStyle(.white.opacity(0.14)).fixedSize().offset(x: 20, y: -80)
             ForEach(0..<6, id: \.self) { i in
-                let b: (Double, Double, Double) = [(300, 96, 120), (232, 40, 38), (328, 250, 54), (30, 596, 84), (318, 560, 130), (196, 128, 20)][i]
+                let b: (Double, Double, Double) = [(300, 96, 120), (232, 40, 38), (328, 250, 54), (30, 596, 84), (338, 604, 96), (196, 128, 20)][i]
                 PaintedBubble().frame(width: b.2, height: b.2).position(x: b.0, y: b.1)
             }
             VStack(alignment: .leading, spacing: 0) {

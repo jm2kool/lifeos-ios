@@ -86,6 +86,10 @@ jobs:
   # Opens the app with made-up numbers and photographs each screen
   look:
     runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [stills-a, stills-b, film]
     timeout-minutes: 40
     defaults:
       run:
@@ -115,13 +119,21 @@ jobs:
           mkdir -p out
           shot() { env SIMCTL_CHILD_WRAPPED_DEMO=1 SIMCTL_CHILD_WRAPPED_PAGE="$1" \
             xcrun simctl launch --terminate-running-process "$UDID" com.jm2kool.wrapped; sleep "${3:-6}"; xcrun simctl io "$UDID" screenshot "out/$2.png"; }
-          shot intro warm 20; rm out/warm.png
-          n=10; for p in intro steps spiral quiz months clock sleep heart workouts climb energy records finale; do shot $p $n-$p; n=$((n+1)); done
-          xcrun simctl launch --terminate-running-process "$UDID" com.jm2kool.wrapped; sleep 6; xcrun simctl io "$UDID" screenshot out/00-start.png
-          # once more as it really plays, with everything moving
-          SIMCTL_CHILD_WRAPPED_DEMO=1 SIMCTL_CHILD_WRAPPED_PLAY=1 xcrun simctl launch --terminate-running-process "$UDID" com.jm2kool.wrapped
-          xcrun simctl io "$UDID" recordVideo --codec h264 --force out/play.mp4 & REC=$!
-          sleep 80; kill -INT $REC; wait $REC || true
+          case "${{ matrix.part }}" in
+            stills-a) n=10; pages="intro steps spiral quiz months clock sleep" ;;
+            stills-b) n=20; pages="heart workouts climb energy sound records finale" ;;
+          esac
+          if [ -n "$pages" ]; then
+            shot intro warm 20; rm out/warm.png
+            for p in $pages; do shot $p $n-$p; n=$((n+1)); done
+            [ $n -lt 20 ] && { xcrun simctl launch --terminate-running-process "$UDID" com.jm2kool.wrapped; sleep 6; xcrun simctl io "$UDID" screenshot out/00-start.png; }
+          else
+            # as it really plays, with everything moving. The quiz waits for an answer, so the film ends there.
+            SIMCTL_CHILD_WRAPPED_DEMO=1 SIMCTL_CHILD_WRAPPED_PLAY=1 xcrun simctl launch --terminate-running-process "$UDID" com.jm2kool.wrapped
+            xcrun simctl io "$UDID" recordVideo --codec h264 --force out/play.mp4 & REC=$!
+            sleep 50; kill -INT $REC; wait $REC || true
+          fi
+          ls out
 
       - uses: actions/upload-artifact@v4
-        with: { name: wrapped-screens, path: Wrapped/out }
+        with: { name: 'wrapped-${{ matrix.part }}', path: Wrapped/out }

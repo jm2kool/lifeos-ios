@@ -72,6 +72,8 @@ enum Fmt {
         let d = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 6, day: 1, hour: h % 24))!
         return d.formatted(.dateTime.hour())
     }
-    static func month(_ m: Int) -> String { Calendar(identifier: .gregorian).standaloneMonthSymbols[m] }
-    static func monthLetter(_ m: Int) -> String { Calendar(identifier: .gregorian).veryShortStandaloneMonthSymbols[m] }
+    /// A bare Calendar has no language, and calls August "M08"
+    private static let spoken: Calendar = { var c = Calendar(identifier: .gregorian); c.locale = .autoupdatingCurrent; return c }()
+    static func month(_ m: Int) -> String { spoken.standaloneMonthSymbols[m] }
+    static func monthLetter(_ m: Int) -> String { spoken.veryShortStandaloneMonthSymbols[m] }
 }

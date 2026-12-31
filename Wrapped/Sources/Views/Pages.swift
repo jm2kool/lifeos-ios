@@ -19,6 +19,7 @@ struct PageView: View {
         case .workouts: WorkoutsPage(workouts: recap.workouts ?? [])
         case .climb: ClimbPage(flights: recap.flights ?? 0)
         case .energy: EnergyPage(kcal: recap.activeKcal ?? 0)
+        case .sound: SoundPage(hours: recap.headphoneHours ?? 0)
         case .records: RecordsPage(recap: recap)
         case .finale: FinalePage(recap: recap, player: player, close: close)
         }
@@ -44,21 +45,21 @@ struct IntroPage: View {
     var body: some View {
         ZStack {
             GeometryReader { g in
-                VStack(spacing: -g.size.height * 0.085) {
+                VStack(spacing: -g.size.height * 0.1) {
                     Text("20").rise(0)
                     Text("26").rise(1)
                 }
-                .font(.poster(g.size.height * 0.47))
-                .foregroundStyle(Color(0xFFF1DC))
+                .font(.poster(g.size.height * 0.43))
+                .foregroundStyle(Color(0x2A0430))
                 .fixedSize()
-                .frame(width: g.size.width, height: g.size.height * 0.82)
+                .frame(width: g.size.width, height: g.size.height * 0.76)
             }
             .allowsHitTesting(false)
             .accessibilityElement(children: .ignore).accessibilityLabel("2026")
             BubbleField(bubbles: [
                 Bubble(id: 0, radius: 92, home: .init(x: 0.74, y: 0.2)), Bubble(id: 1, radius: 58, home: .init(x: 0.2, y: 0.42)),
-                Bubble(id: 2, radius: 74, home: .init(x: 0.66, y: 0.6)), Bubble(id: 3, radius: 34, home: .init(x: 0.42, y: 0.12)),
-                Bubble(id: 4, radius: 26, home: .init(x: 0.9, y: 0.44)), Bubble(id: 5, radius: 40, home: .init(x: 0.16, y: 0.74)),
+                Bubble(id: 2, radius: 74, home: .init(x: 0.68, y: 0.55)), Bubble(id: 3, radius: 34, home: .init(x: 0.42, y: 0.12)),
+                Bubble(id: 4, radius: 26, home: .init(x: 0.9, y: 0.44)), Bubble(id: 5, radius: 40, home: .init(x: 0.17, y: 0.66)),
                 Bubble(id: 6, radius: 18, home: .init(x: 0.5, y: 0.36)),
             ], merge: 26) { _ in Color.clear }
             VStack {
@@ -86,7 +87,7 @@ struct StepsPage: View {
         VStack(alignment: .leading, spacing: 0) {
             Words(spacing: 0) {
                 Text("You took").font(.wide(24)).rise(0)
-                CountUp(to: recap.totalSteps ?? 0).font(.poster(150)).padding(.vertical, -10).rise(1)
+                CountUp(to: recap.totalSteps ?? 0).font(.poster(150)).padding(.top, -10).padding(.bottom, 4).rise(1)
                 Text("steps.").font(.wide(24)).rise(2)
             }
             .padding(.top, 24)
@@ -156,7 +157,8 @@ struct SpiralPage: View {
     static let hues: [Color] = [0x6A8BFF, 0x5CC8FF, 0x45F0D0, 0x6BF58A, 0xC6FF4A, 0xFFE93D, 0xFFB52E, 0xFF7A33, 0xFF4B5C, 0xFF4FA8, 0xE05CFF, 0x9C6BFF].map { Color($0) }
 
     var body: some View {
-        let top = max(1, days.max() ?? 1), best = days.firstIndex(of: top) ?? 0
+        // read here, because a Canvas doesn't redraw for state that only it looks at
+        let top = max(1, days.max() ?? 1), best = days.firstIndex(of: top) ?? 0, grown = grown, picked = picked
         VStack(spacing: 0) {
             Words {
                 Text("Every day, one dot.").font(.wide(28)).rise(0)
@@ -393,7 +395,7 @@ struct ClockPage: View {
             }
             .padding(.top, 20)
             GeometryReader { g in
-                let d = min(g.size.width - 36, g.size.height - 10), hub = d * 0.23
+                let d = min(g.size.width - 36, g.size.height - 10), hub = d * 0.18
                 ZStack {
                     ForEach(0..<24, id: \.self) { h in
                         let on = (0..<4).contains((h - m.from + 24) % 24)
@@ -454,14 +456,15 @@ struct SleepPage: View {
                                         style: .init(lineWidth: 14, lineCap: .round))
                                 .rotationEffect(.degrees(from * 360 - 90))
                         }
-                        Moon().frame(width: d * 0.72, height: d * 0.72).offset(x: d * 0.12, y: -d * 0.08)
+                        Moon().frame(width: d * 0.5, height: d * 0.5).offset(x: d * 0.19, y: -d * 0.23)
                         VStack(spacing: 0) {
                             Text(Fmt.hours(sleep.averageHours ?? 0)).font(.poster(d * 0.26)).lineLimit(1).minimumScaleFactor(0.5)
                             Text("a night").font(.wide(15))
                         }
                         .padding(.horizontal, 18)
+                        .offset(y: d * 0.09)
                         .frame(width: d * 0.78, height: d * 0.78)
-                        .glassEffect(.clear, in: .circle).overlay { Shine() }
+                        .glassEffect(.clear.tint(Color(0x1B1160).opacity(0.5)), in: .circle).overlay { Shine() }
                     }
                     .frame(width: d, height: d)
                     .frame(width: g.size.width, height: g.size.height)
@@ -644,19 +647,21 @@ struct ClimbPage: View {
         ZStack {
             GeometryReader { g in
                 let n = 16, step = CGSize(width: g.size.width / CGFloat(n - 2), height: g.size.height * 0.5 / CGFloat(n))
+                let x = 66 + (g.size.width - 140) * up
                 Stairs(n: n, step: step).fill(LinearGradient(colors: [Color(0x1B4BD8), Color(0x6A2FC9)], startPoint: .top, endPoint: .bottom))
                     .mask(alignment: .leading) { Rectangle().frame(width: g.size.width * min(1, up * 1.15 + 0.05)) }
                     .ignoresSafeArea()
                 Image(systemName: "figure.stairs").font(.system(size: 44, weight: .bold))
+                    .foregroundStyle(.white)
                     .frame(width: 118, height: 118)
-                    .glassEffect(.clear, in: .circle).overlay { Shine() }
-                    .position(x: 70 + (g.size.width - 145) * up, y: g.size.height - 70 - (g.size.height * 0.5 - 50) * up)
+                    .glassEffect(.clear.tint(Color(0x2E5BFF).opacity(0.55)), in: .circle).overlay { Shine() }
+                    .position(x: x, y: g.size.height - x / step.width * step.height - 66)
             }
             .allowsHitTesting(false)
             VStack {
                 Words {
                     Text("You climbed").font(.wide(20)).rise(0)
-                    CountUp(to: flights).font(.poster(140)).padding(.vertical, -10).rise(1)
+                    CountUp(to: flights).font(.poster(140)).padding(.top, -10).padding(.bottom, 4).rise(1)
                     Text("floors.").font(.wide(20)).rise(2)
                     Text("Stacked up, that's about \(Fmt.n(metres)) m, or \(h.name)\(h.times >= 1.1 ? " \(Fmt.one(h.times)) times" : "").").font(.headline).padding(.top, 6).rise(3)
                 }
@@ -691,7 +696,6 @@ private struct Stairs: Shape {
 struct EnergyPage: View {
     let kcal: Double
     @State private var fill = 0.0
-    @State private var lean = 0.0
     var body: some View {
         ZStack {
             Tank(fill: fill).ignoresSafeArea().allowsHitTesting(false)
@@ -737,6 +741,60 @@ private struct Tank: View, Animatable {
                     let r = 1.5 + (d * 0.41).truncatingRemainder(dividingBy: 1) * 5
                     let x = (d * 0.7548).truncatingRemainder(dividingBy: 1) * s.width + sin(t + d) * 6
                     g.fill(Path(ellipseIn: CGRect(x: x, y: s.height - f * (s.height - y - 24), width: r * 2, height: r * 2)), with: .color(.white.opacity(0.4 * (1 - f))))
+                }
+            }
+        }
+    }
+}
+
+// MARK: Headphones
+
+struct SoundPage: View {
+    let hours: Double
+    @State private var on = 0.0
+    var body: some View {
+        VStack(spacing: 0) {
+            Words {
+                Text("Headphones in for").font(.wide(20)).rise(0)
+                CountUp(to: hours) { "\(Fmt.n($0)) hours" }.font(.poster(120)).padding(.vertical, -8).rise(1)
+                Text(hours >= 48 ? "Played back to back, that's \(Fmt.one(hours / 24)) days without a break." : "The rest of the world could wait.").font(.headline).rise(2)
+            }
+            .padding(.top, 20)
+            GeometryReader { g in
+                let d = min(g.size.width - 24, g.size.height - 24)
+                ZStack {
+                    SoundRing(on: on, d: d)
+                    Image(systemName: "headphones").font(.system(size: d * 0.22, weight: .bold))
+                        .frame(width: d * 0.48, height: d * 0.48)
+                        .glassEffect(.clear, in: .circle).overlay { Shine() }
+                }
+            }
+            .allowsHitTesting(false).accessibilityHidden(true)
+            .padding(.bottom, 16)
+        }
+        .onAppear { if Shot.on { on = 1 } else { withAnimation(.spring(duration: 1.6, bounce: 0.3).delay(0.4)) { on = 1 } } }
+    }
+}
+
+private struct SoundRing: View, Animatable {
+    var on: Double
+    let d: CGFloat
+    nonisolated var animatableData: Double { get { on } set { on = newValue } }
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body: some View {
+        TimelineView(.animation(paused: still)) { c in
+            let t = still || Shot.on ? 3 : c.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 10_000)
+            Canvas { x, s in
+                let n = 96, mid = CGPoint(x: s.width / 2, y: s.height / 2), inner = d * 0.27
+                for i in 0..<n {
+                    let a = Double(i) / Double(n) * 2 * .pi
+                    // three slow waves added up look enough like music
+                    let v = abs(sin(a * 3 + t * 2.1) * 0.5 + sin(a * 7 - t * 3.3) * 0.3 + sin(a * 13 + t * 5.2) * 0.2)
+                    let long = d * (0.02 + 0.2 * v * on)
+                    var p = Path()
+                    p.move(to: CGPoint(x: mid.x + cos(a) * inner, y: mid.y + sin(a) * inner))
+                    p.addLine(to: CGPoint(x: mid.x + cos(a) * (inner + long), y: mid.y + sin(a) * (inner + long)))
+                    x.stroke(p, with: .color(Color(hue: 0.86 + 0.13 * sin(a), saturation: 0.35, brightness: 1)), style: .init(lineWidth: d * 0.011, lineCap: .round))
                 }
             }
         }

@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum Page: String, CaseIterable {
-    case intro, steps, spiral, quiz, months, clock, sleep, heart, workouts, climb, energy, records, finale
+    case intro, steps, spiral, quiz, months, clock, sleep, heart, workouts, climb, energy, sound, records, finale
 
     var room: Room {
         switch self {
@@ -16,6 +16,7 @@ enum Page: String, CaseIterable {
         case .workouts: .citrus
         case .climb: .sky
         case .energy: .volt
+        case .sound: .club
         case .records: .candy
         case .finale: .paper
         }
@@ -43,6 +44,7 @@ enum Page: String, CaseIterable {
             case .workouts: r.workouts != nil
             case .climb: (r.flights ?? 0) >= 25
             case .energy: r.activeKcal != nil
+            case .sound: (r.headphoneHours ?? 0) >= 5
             case .records: Records.rows(r).count >= 3
             }
         }
@@ -54,6 +56,8 @@ enum Page: String, CaseIterable {
     var index = 0
     var progress = 0.0
     var paused = false
+    /// The app is on screen. Kept here because a running task only ever sees the view's first copy of scenePhase.
+    var awake = true
     /// The page being left, and where the new one opens from
     var before: Page?
     var origin = UnitPoint.bottomTrailing
@@ -113,6 +117,7 @@ struct StoryView: View {
         }
         .background(.black)
         .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.7), trigger: player.index)
+        .onChange(of: phase, initial: true) { _, p in player.awake = p != .background }
         .task(id: player.index) { await run() }
         .accessibilityAction(named: "Next") { player.go(1) }
         .accessibilityAction(named: "Back") { player.go(-1, from: .leading) }
@@ -159,7 +164,7 @@ struct StoryView: View {
         let tick = 1.0 / 30
         while !Task.isCancelled, player.progress < 1 {
             try? await Task.sleep(for: .seconds(tick))
-            if !player.paused, phase == .active { player.progress += tick / total }
+            if !player.paused, player.awake { player.progress += tick / total }
         }
         if !Task.isCancelled { player.go(1, from: .bottomTrailing) }
     }

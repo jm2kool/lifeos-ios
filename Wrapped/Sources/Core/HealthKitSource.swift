@@ -25,8 +25,8 @@ enum HealthKitSource {
             (.kcal, q(.activeEnergyBurned), .kilocalorie()), (.flights, q(.flightsClimbed), .count()),
             (.exercise, q(.appleExerciseTime), .minute()),
         ]
-        let heart = q(.heartRate), resting = q(.restingHeartRate), sleep = HKCategoryType(.sleepAnalysis)
-        var types: Set<HKObjectType> = [heart, resting, sleep, HKObjectType.workoutType()]
+        let heart = q(.heartRate), resting = q(.restingHeartRate), sound = q(.headphoneAudioExposure), sleep = HKCategoryType(.sleepAnalysis)
+        var types: Set<HKObjectType> = [heart, resting, sound, sleep, HKObjectType.workoutType()]
         for s in sums { types.insert(s.1) }
         do { try await store.requestAuthorization(toShare: [], read: types) }
         catch {
@@ -64,6 +64,11 @@ enum HealthKitSource {
         }
         await hourly(resting, .discreteAverage) { s in
             if let v = s.averageQuantity()?.doubleValue(for: bpm) { b.addResting(minute: minute(s.startDate), bpm: v) }
+        }
+
+        if let s = try? await HKSampleQueryDescriptor(predicates: [.quantitySample(type: sound, predicate: within)],
+                                                      sortDescriptors: [SortDescriptor(\.startDate)]).result(for: store) {
+            for x in s { b.addListening(minute: minute(x.startDate), seconds: x.endDate.timeIntervalSince(x.startDate)) }
         }
 
         // from the evening before, so the night into 1 January is whole

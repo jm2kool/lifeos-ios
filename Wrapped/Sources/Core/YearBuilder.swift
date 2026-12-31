@@ -13,6 +13,7 @@ final class YearBuilder {
     private var hrSum: [Double], hrCount: [Double]
     private var peak = 0.0, peakMinute = 0
     private var resting: [Double] = []
+    private var listening = 0.0
     private var asleep: [(Int, Int)] = [], inBed: [(Int, Int)] = []
     private var workouts: [String: (count: Int, minutes: Double)] = [:]
     private var seenWorkouts: Set<String> = []
@@ -37,6 +38,9 @@ final class YearBuilder {
     }
     func addResting(minute: Int, bpm: Double) {
         if minute >= 0, minute / 60 < hours, (25...150).contains(bpm) { resting.append(bpm) }
+    }
+    func addListening(minute: Int, seconds: Double) {
+        if minute >= 0, minute / 60 < hours, seconds > 0, seconds < 86_400 { listening += seconds }
     }
     func addSleep(start: Int, end: Int, asleep isAsleep: Bool) {
         guard end > start, end - start < 24 * 60, end >= 0, start < hours * 60 else { return }
@@ -73,11 +77,17 @@ final class YearBuilder {
         r.flights = hourly(.flights)?.reduce(0, +).rounded()
         r.exerciseMinutes = hourly(.exercise)?.reduce(0, +).rounded()
 
-        // The average of hourly averages, so a workout's reading every few seconds doesn't swamp the quiet hours
+        r.headphoneHours = listening / 3600
+
+        // Average each hour of the day first, then those. Otherwise a workout's reading every few seconds swamps the quiet
+        // hours, and nights without the watch on push the whole figure up.
         let hrs = (0..<hours).filter { hrCount[$0] > 0 }
         if !hrs.isEmpty {
             covered.formUnion(hrs.map { $0 / 24 })
-            r.heart = .init(average: hrs.reduce(0) { $0 + hrSum[$1] / hrCount[$1] } / Double(hrs.count),
+            var clock = [(sum: Double, n: Double)](repeating: (0, 0), count: 24)
+            for h in hrs { clock[h % 24].sum += hrSum[h] / hrCount[h]; clock[h % 24].n += 1 }
+            let known = clock.filter { $0.n > 0 }
+            r.heart = .init(average: known.reduce(0) { $0 + $1.sum / $1.n } / Double(known.count),
                             peak: peak, peakDate: Clock.iso(day: peakMinute / 1440, year: year))
         }
         if !resting.isEmpty {

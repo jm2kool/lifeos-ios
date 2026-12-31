@@ -50,6 +50,7 @@ final class HealthXML {
     private static let kinds: [[UInt8]: Int] = [
         Array("StepCount".utf8): 0, Array("DistanceWalkingRunning".utf8): 1, Array("ActiveEnergyBurned".utf8): 2,
         Array("FlightsClimbed".utf8): 3, Array("AppleExerciseTime".utf8): 4, Array("HeartRate".utf8): 5, Array("RestingHeartRate".utf8): 6,
+        Array("HeadphoneAudioExposure".utf8): 7,
     ]
 
     private func line(_ l: UnsafeBufferPointer<UInt8>) {
@@ -67,6 +68,10 @@ final class HealthXML {
                 switch kind {
                 case 5: builder.addHeart(minute: m, bpm: v)
                 case 6: builder.addResting(minute: m, bpm: v)
+                case 7:
+                    // the value is loudness; how long it lasted is the listening
+                    guard let e = attr(s, "endDate"), let to = minute(e), let a = second(start), let b = second(e) else { return }
+                    builder.addListening(minute: m, seconds: Double((to - m) * 60 + b - a))
                 default:
                     var value = v
                     let unit = attr(s, "unit").map { String(decoding: $0, as: UTF8.self) } ?? ""
@@ -122,6 +127,10 @@ final class HealthXML {
     }
 
     private func number(_ b: UnsafeBufferPointer<UInt8>) -> Double? { Double(String(decoding: b, as: UTF8.self)) }
+
+    private func second(_ b: UnsafeBufferPointer<UInt8>) -> Int? {
+        b.count >= 19 ? Int(String(decoding: b[17..<19], as: UTF8.self)) : nil
+    }
 
     /// "2026-03-01 07:02:11 +0530", taken as the local time it says
     private func minute(_ b: UnsafeBufferPointer<UInt8>) -> Int? {
