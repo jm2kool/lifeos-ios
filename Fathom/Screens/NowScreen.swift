@@ -114,7 +114,7 @@ private struct Briefing: View {
         if case .meal = store.focus, ship.visited == nil, store.chosen == nil, store.again == nil {} else if ship.isVisiting { return visiting }
         if let id = store.chosen, let b = store.block(id) {
             let subject = store.color(b.subjectId)
-            if let s = store.sea.strays.first(where: { $0.id == id }) { return Lines(label: s.name, title: store.title(b), detail: "\(Voice.stray(s)) Do it and you drop \(s.lift + Rules.plunge(pushes: s.stage)) m.", color: subject) }
+            if let s = store.sea.strays.first(where: { $0.id == id }) { return Lines(label: s.name, title: store.title(b), detail: "\(Voice.stray(s)) \(s.owed > 0 ? Voice.worth(b, s.stage, owed: s.owed) : "Do it and you drop \(s.worth) m.")", color: subject) }
             return Lines(label: when(b), title: store.title(b), detail: context(b), color: subject)
         }
         if let c = store.chapter(store.again) {
@@ -125,7 +125,7 @@ private struct Briefing: View {
         case .meal(let m, _): return Lines(label: "\(m.name) · until \(Words.time(m.span.end))", title: "Eat something.", detail: "The sea keeps. Nothing's timed right now.", color: nil)
         case .loose(let b):
             let stage = Strays.stage(of: b, at: store.now)
-            return Lines(label: "Slipped by · still here", title: store.title(b), detail: "Do it now and you drop an extra \(Rules.lift(pushes: stage) + Rules.plunge(pushes: stage)) m.", color: store.color(b.subjectId))
+            return Lines(label: "Slipped by · still here", title: store.title(b), detail: Voice.worth(b, stage, owed: store.owed(b) ?? 0), color: store.color(b.subjectId))
         case .next(let b): return Lines(label: "Next · \(when(b))", title: store.title(b), detail: context(b) ?? "Start early if you like.", color: store.color(b.subjectId))
         case .open: return Lines(label: "Open water", title: Voice.open(minutesToday: store.sea.minutesToday, hour: Calendar.current.component(.hour, from: store.now)), detail: today, color: nil)
         }

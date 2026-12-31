@@ -61,8 +61,9 @@ struct BlockTile: View {
     @Environment(Store.self) private var store
     var block: Block
     var tall: CGFloat
-    /// While being dragged later: the push count it would get.
+    /// While being dragged later: the push count it would get, and what it would cost.
     var growing: Int?
+    var price: String?
     var at: Date?
 
     var body: some View {
@@ -77,7 +78,10 @@ struct BlockTile: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(store.title(block)).font(.system(size: 16, weight: .semibold)).foregroundStyle(done ? Color.haze : .foam).strikethrough(done, color: .haze).lineLimit(tall > 84 ? 2 : 1)
                     if tall >= 44 {
-                        Text(detail).font(.caption).foregroundStyle(growing == nil ? Color.haze : .lamp).lineLimit(tall > 84 ? 2 : 1).contentTransition(.numericText())
+                        Text(detail).font(.caption).foregroundStyle(growing == nil && price == nil ? Color.haze : .lamp).lineLimit(tall > 84 ? 2 : 1).contentTransition(.numericText())
+                    }
+                    if price == nil, tall >= 60, let left = store.allowance(block) {
+                        Text(left).font(.caption).foregroundStyle(store.left(block)?.moves == 0 ? Color.coral : .haze).lineLimit(1).minimumScaleFactor(0.8)
                     }
                 }
                 .stays(in: tall)
@@ -104,7 +108,7 @@ struct BlockTile: View {
     private var detail: String {
         let start = at ?? block.startAt
         let time = Words.span(Span(start: start, end: start.addingTimeInterval(block.duration)))
-        if let g = growing { return "\(time) · \(Words.ordinal(g)) push" }
+        if let price { return "\(time) · \(price)" }
         var bits = [time]
         if let s = store.subject(block.subjectId), s.name != store.title(block) { bits.append(s.name) }
         if let c = store.covers(block) { bits.append(c) }

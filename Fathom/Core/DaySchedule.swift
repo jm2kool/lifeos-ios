@@ -112,16 +112,23 @@ struct DaySchedule {
 extension Block {
     var span: Span { Span(start: startAt, end: endAt) }
 
-    /// Moves the block. Later counts as putting it off, and the block remembers; earlier never does.
+    /// Moves the block. A small nudge later is free while there are some left. Anything more counts as putting it off, and the block
+    /// remembers; past the limit it costs metres as well. Earlier never counts. `finished` is how many chapters are done today.
     @discardableResult
-    mutating func move(to start: Date, now: Date) -> Bool {
-        let length = duration
-        let later = start.timeIntervalSince(startAt) >= 60
+    mutating func move(to start: Date, finished: Int = 0, now: Date) -> Delay.Price {
+        let length = duration, price = Delay.price(self, to: start, finished: finished, now: now)
         startAt = start
         endAt = start.addingTimeInterval(length)
-        guard later else { return false }
-        pushCount += 1
-        pushedAt = now
-        return true
+        switch price {
+        case .nothing: break
+        case .nudge: nudges = (nudges ?? 0) + 1
+        case .move: moves = (moves ?? 0) + 1
+        case .over(let m): fineM = (fineM ?? 0) + m
+        }
+        if price.counts {
+            pushCount += 1
+            pushedAt = now
+        }
+        return price
     }
 }

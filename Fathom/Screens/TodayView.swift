@@ -81,6 +81,9 @@ struct TodayView: View {
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).accessibilityHint("Change it")
+                if let left = store.allowance(i.block) {
+                    Text(left).font(.caption).foregroundStyle(store.left(i.block)?.moves == 0 ? Color.coral : .haze).padding(.bottom, 2).accessibilityIdentifier("allowance")
+                }
                 if let c = store.chapter(i.chapter) {
                     EffortKeys(chapter: c).padding(.leading, -4)
                 } else {

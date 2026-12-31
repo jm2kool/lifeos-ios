@@ -154,8 +154,9 @@ struct DaysView: View {
     }
 
     private func inHand(_ d: Drag, _ p: Plan, _ scale: CGFloat, _ wide: CGFloat) -> some View {
-        let high = max(40, tall(d.block.span, scale)), later = d.start.timeIntervalSince(d.block.startAt) >= 60
-        return BlockTile(block: d.block, tall: high, growing: later ? d.block.pushCount + 1 : nil, at: d.start)
+        let high = max(40, tall(d.block.span, scale)), price = store.price(d.block, to: d.start)
+        return BlockTile(block: d.block, tall: high, growing: price.counts ? d.block.pushCount + 1 : nil,
+                         price: store.left(d.block).flatMap { Voice.price(price, $0) }, at: d.start)
             .frame(width: wide, height: high)
             .scaleEffect(1.035)
             .shadow(color: store.color(d.block.subjectId).opacity(0.5), radius: 24)
@@ -277,7 +278,7 @@ struct DaysView: View {
             guard let d = drag, d.block.id == b.id else { return }
             // If the system took the touch away part way, things go back where they were.
             guard done else { return withAnimation(.snappy) { drag = nil } }
-            let later = d.start.timeIntervalSince(d.block.startAt) >= 60
+            let later = store.price(d.block, to: d.start).counts
             withAnimation(.snappy) {
                 store.move(d.block, to: d.start)
                 drag = nil

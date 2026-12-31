@@ -37,6 +37,8 @@ struct Dive: Codable, Equatable, Sendable {
     var onTime: Bool?
     /// Begun owing air, so it sinks slower.
     var heavy: Bool?
+    /// Metres its block has to make up for being moved past the limit.
+    var owed: Int?
     /// Straight on from the dive before, so nothing extra for starting on time or for finally starting.
     var carriesOn: Bool?
     /// A past paper for this test.
@@ -96,6 +98,8 @@ struct Dive: Codable, Equatable, Sendable {
     }
     /// Metres it's slower by, for owing air.
     func drag(_ seconds: Int) -> Int { heavy == true ? Air.drag(seconds: seconds) : 0 }
+    /// And for moving its block too often.
+    func fine(_ seconds: Int) -> Int { Delay.slower(seconds, owed: owed ?? 0) }
     /// Whether it has been long enough to count as coming back.
     func cameBack(_ seconds: Int) -> Bool { onTime == true && seconds >= Rules.shakesThemOff }
 
@@ -114,7 +118,7 @@ struct Dive: Codable, Equatable, Sendable {
     func endsAt(from now: Date) -> Date { now.addingTimeInterval(remaining(at: now)) }
     func depth(at now: Date) -> Int {
         let s = Int(focused(at: now))
-        return fromDepth + Rules.metres(seconds: s) + (free ? Rules.fall(seconds: s) : 0) + (kit?.metres(seconds: s) ?? 0) - drag(s)
+        return fromDepth + Rules.metres(seconds: s) + (free ? Rules.fall(seconds: s) : 0) + (kit?.metres(seconds: s) ?? 0) - drag(s) - fine(s)
     }
 
     mutating func pause(at now: Date) {
@@ -201,7 +205,8 @@ struct Dive: Codable, Equatable, Sendable {
         s.bonusM = carriesOn == true ? 0 : Rules.bonus(block: part == true && (block?.pushCount ?? 0) > 0 ? nil : block, startedAt: startedAt, focusedSeconds: seconds)
         if free { s.bonusM += Rules.fall(seconds: seconds) }
         if let h = kit?.haul(seconds: seconds) { s.gear = h; s.bonusM += h.m }
-        s.bonusM += (cameBack(seconds) ? Air.backMetres : 0) - drag(seconds)
+        s.bonusM += (cameBack(seconds) ? Air.backMetres : 0) - drag(seconds) - fine(seconds)
+        if fine(seconds) > 0 { s.fineM = fine(seconds) }
         return s
     }
 }

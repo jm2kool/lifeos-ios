@@ -98,6 +98,7 @@ struct Sea: Equatable, Sendable {
         }
         let last = dives.last { $0.focusedSeconds >= Rules.shakesThemOff }?.endedAt
         sea.strays = Strays.around(blocks: blocks, lastDive: last, now: now)
+        for i in sea.strays.indices { sea.strays[i].owed = Delay.owed(sea.strays[i].block, dives) }
         if let look {
             let calm = Gear.Kit(look.only(Set(Ware.all.filter { !$0.isFound }.map(\.key)).union(sea.washedUp.map(\.key))), time: sea.worn).calm
             for i in sea.strays.indices { sea.strays[i].pull = 1 - Double(calm) / 100 }

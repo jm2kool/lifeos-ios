@@ -89,6 +89,10 @@ struct Block: SyncRow {
     var pushCount = 0
     /// When it was last put off.
     var pushedAt: Date?
+    /// Used up of what `Delay` allows, and the metres its moves past the limit cost. Missing in blocks saved before there was a limit.
+    var nudges: Int?
+    var moves: Int?
+    var fineM: Int?
     var doneAt: Date?
     var createdAt = Date()
     var deletedAt: Date?
@@ -128,6 +132,8 @@ struct Session: SyncRow {
     var bonusM = 0
     /// What the gear you had on did. Its metres are in `bonusM` already. Nil for dives from before gear did anything.
     var gear: Gear.Haul?
+    /// Metres taken off for moving the block past the limit. They're out of `bonusM` already.
+    var fineM: Int?
     /// How many times the block had been put off when the dive began.
     var strayPushes = 0
     var outcome: Outcome?

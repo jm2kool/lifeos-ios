@@ -16,6 +16,8 @@ final class Store {
     var again: UUID? { didSet { if again != nil { chosen = nil } } }
     /// Rated chapters it's time to go back over, and that the plan hasn't got.
     private(set) var due: [Chapter] = []
+    /// Chapters done today. Two of them earn another move at first, see `Delay`.
+    private(set) var finished = 0
     var toast: Toast?
     private(set) var clashes: [Clash] = []
     /// Clashes and answers you've already dealt with, by id.
@@ -130,13 +132,29 @@ final class Store {
     func move(_ block: Block, to start: Date) {
         guard abs(start.timeIntervalSince(block.startAt)) >= 60 else { return }
         var b = block
-        let pushed = b.move(to: start, now: Date())
+        let at = Date(), price = b.move(to: start, finished: finished, now: at)
         put(b)
-        let stage = Strays.stage(of: b, at: Date())
-        let text = pushed
-            ? "\(Strays.name(for: b.id)) \(["", "grabbed on", "grew fins", "got a hat"][stage]). It's worth \(Rules.lift(pushes: stage) + Rules.plunge(pushes: stage)) m when you do it."
-            : "Moved to \(Words.time(start))."
+        let stage = Strays.stage(of: b, at: at), left = Delay.left(b, finished: finished, now: at)
+        let grew = "\(Strays.name(for: b.id)) \(["", "grabbed on", "grew fins", "got a hat"][stage])."
+        let text = switch price {
+        case .nothing: "Moved to \(Words.time(start))."
+        case .nudge: "Nudged to \(Words.time(start)). \(left.nudges == 0 ? "That was the last free one." : "\(left.nudges) more free.")"
+        case .move: "\(grew) \(left.moves == 0 ? "That was its last move: the next one costs \(left.hit) m." : "\(left.moves) more move\(left.moves == 1 ? "" : "s") before it costs you.")"
+        case .over: "\(grew) That's past the limit, so \(Voice.slow(owed(b) ?? 0)).\(at < Delay.hardens ? " From 20 January it's \(Delay.full.hit) m a time." : "")"
+        }
         toast = Toast(text: text) { [weak self] in self?.put(block) }
+    }
+
+    /// What a block has left, once the rule has begun. Nothing for one that's done.
+    func left(_ b: Block) -> Delay.Left? { b.status == .planned && now >= Delay.begins ? Delay.left(b, finished: finished, now: now) : nil }
+    func price(_ b: Block, to start: Date) -> Delay.Price { Delay.price(b, to: start, finished: finished, now: now) }
+    /// Metres a block has to make up, if any.
+    func owed(_ b: Block?) -> Int? { b.map { Delay.owed($0, book.sessions) }.flatMap { $0 > 0 ? $0 : nil } }
+    /// A line on what's left and what the next move costs.
+    func allowance(_ b: Block) -> String? {
+        guard b.status == .planned else { return nil }
+        let day = Words.day(Delay.begins, now: now)
+        return left(b).map(Voice.left) ?? "Moves are free until \(day == "Today" ? "" : day + ", ")\(Words.time(Delay.begins))"
     }
 
     func absorb(_ change: (inout Book) -> Void) {
@@ -167,6 +185,7 @@ final class Store {
         let own = Dictionary(uniqueKeysWithValues: subjects.enumerated().map { ($1.id, Realm.of($1.name, place: $0)) })
         if own != realms { realms = own }
         sea = Sea.build(blocks: book.blocks, sessions: book.sessions, now: date, calendar: .current, realms: own, look: Look(saved: settings.look))
+        finished = Delay.finished(blocks: book.blocks, sessions: book.sessions, now: date, calendar: .current)
         focus = Now.find(blocks: book.blocks, strays: sea.strays, schedule: schedule, now: date)
         let found = Clash.find(inTheWay, schedule: schedule, now: date)
         if found != clashes { clashes = found }

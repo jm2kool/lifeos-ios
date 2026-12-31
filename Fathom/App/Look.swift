@@ -71,10 +71,4 @@ enum Words {
     }
 
     static func pushes(_ n: Int) -> String { n == 0 ? "" : n == 1 ? "put off once" : n == 2 ? "put off twice" : "put off \(n) times" }
-
-    static func ordinal(_ n: Int) -> String {
-        let f = NumberFormatter()
-        f.numberStyle = .ordinal
-        return f.string(from: n as NSNumber) ?? "\(n)"
-    }
 }

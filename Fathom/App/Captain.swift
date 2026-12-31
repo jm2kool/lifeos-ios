@@ -35,6 +35,8 @@ final class Captain {
         /// Metres for coming back from a break on time, and what owing air took off.
         var back = 0
         var drag = 0
+        /// And for moving its block past the limit.
+        var fine = 0
     }
 
     /// The time since your last break, while you're not back down.
@@ -135,6 +137,7 @@ final class Captain {
         d.lull = after
         if back == .onTime { d.onTime = true }
         if store.air < 0 { d.heavy = true }
+        d.owed = part ? nil : store.owed(block)
         change(d)
         hold(nil)
         if d.free, !carryingOn { Feel.letGo() } else { Feel.dive() }
@@ -153,6 +156,7 @@ final class Captain {
             $0.title = store.title(p)
             $0.part = part ? true : nil
             $0.strayPushes = part || $0.carriesOn == true ? 0 : block.map { Strays.stage(of: $0, at: was.startedAt) } ?? 0
+            $0.owed = part ? nil : store.owed(block)
             $0.fromDepth = store.sea.depth(in: p.subject)
         }
     }
@@ -194,14 +198,14 @@ final class Captain {
             s.met = entry?.sighting?.name
             store.put(s)
         }
-        let came = d.cameBack(s.focusedSeconds), back = came ? Air.backMetres : 0, drag = d.drag(s.focusedSeconds)
+        let came = d.cameBack(s.focusedSeconds), back = came ? Air.backMetres : 0, drag = d.drag(s.focusedSeconds), fine = s.fineM ?? 0
         if came { store.put(Breath(id: d.id.beside(2), minutes: Air.backMinutes, at: s.endedAt, kind: .back)) }
         wanted = nil
         // What the fall added isn't a bonus for the block.
-        let fall = s.plannedMinutes == 0 ? Rules.fall(seconds: s.focusedSeconds) : 0, bonus = s.bonusM - fall - (s.gear?.m ?? 0) - back + drag
+        let fall = s.plannedMinutes == 0 ? Rules.fall(seconds: s.focusedSeconds) : 0, bonus = s.bonusM - fall - (s.gear?.m ?? 0) - back + drag + fine
         landing = Landing(session: s, from: entry?.seaFrom ?? 0, to: entry?.seaTo ?? 0, dollars: (entry.map { Purse.earned($0.to) - Purse.earned($0.from) } ?? 0) + (s.gear?.dollars ?? 0), met: entry?.sighting, firstTime: entry?.firstSighting ?? false,
                           stray: s.strayPushes > 0 ? s.blockId : nil, plunge: s.strayPushes > 0 ? bonus : 0, onTheBell: s.strayPushes == 0 && bonus > 0, fall: fall, light: Light(s), block: block,
-                          grew: (s.gear?.worn ?? []).compactMap(Ware.named).filter { Gear.perk($0.slot) != nil && Gear.level(seconds: before[$0.key] ?? 0) < store.level($0) }, prizes: store.award(for: s), back: back, drag: drag)
+                          grew: (s.gear?.worn ?? []).compactMap(Ware.named).filter { Gear.perk($0.slot) != nil && Gear.level(seconds: before[$0.key] ?? 0) < store.level($0) }, prizes: store.award(for: s), back: back, drag: drag, fine: fine)
         if s.strayPushes > 0, bonus > 0 { Feel.plunge(s.strayPushes) } else { Feel.arrive() }
         diveAlerts()
     }

@@ -1,4 +1,4 @@
-Breaks can be any number of minutes, and say when you'd be back.
-Back within 2 minutes of a break: a minute of air, 20 m and a streak.
-Stay up and your tank leaks, even below empty. Then dives sink slower until it's paid back.
-Something came up? Say so and the leak is undone, twice a day.
+Putting a block off has a limit now: 3 nudges of up to 10 minutes, and 1 longer move.
+Finish 2 chapters in a day and every block gets a second move.
+Past that it still moves, but its dive sinks at half speed until 20 m are made up. From 20 January it's 60 m.
+Every block says what it has left, and its sheet has +5 and +10 min.

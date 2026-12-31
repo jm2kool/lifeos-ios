@@ -8,8 +8,41 @@ enum Voice {
         pick(["It's time. The sub's warm and the kettle's on.", "Hatch is open.", "Going down?", "The lamp's lit. Five minutes is enough to start.", "The water's very still. Good time to go."], b.id)
     }
 
-    static func strayTime(_ b: Block, _ stage: Int) -> String {
-        "\(Strays.name(for: b.id)) is hanging on the line. Do this one and you drop an extra \(Rules.lift(pushes: stage) + Rules.plunge(pushes: stage)) m."
+    static func strayTime(_ b: Block, _ stage: Int, owed: Int) -> String {
+        "\(Strays.name(for: b.id)) is hanging on the line. \(worth(b, stage, owed: owed))"
+    }
+
+    /// What doing a block you've put off comes to.
+    static func worth(_ b: Block, _ stage: Int, owed: Int) -> String {
+        if owed > 0 { return "It was moved past the limit, so \(slow(owed))." }
+        return "Do this one and you drop an extra \(Rules.lift(pushes: stage) + Rules.plunge(for: b, stage: stage)) m."
+    }
+
+    // MARK: Nudges and moves
+
+    static func slow(_ owed: Int) -> String { "its dive sinks at half speed until \(owed) m are made up, about \(Delay.minutes(owed)) min" }
+
+    /// What's left, and what the next move costs. Short enough for a line.
+    static func left(_ l: Delay.Left) -> String {
+        let have = l.nudges + l.moves == 0 ? "No moves left" : "\(l.nudges) nudge\(l.nudges == 1 ? "" : "s"), \(l.moves) move\(l.moves == 1 ? "" : "s") left"
+        return "\(have) · next move \(l.moves > 0 ? "grows its stray" : "−\(l.hit) m")"
+    }
+
+    /// The same with room to explain.
+    static func explains(_ l: Delay.Left, owed: Int) -> String {
+        let small = Int(Delay.small / 60)
+        let nudge = l.nudges > 0 ? "Up to \(small) min later is a nudge, and free. Longer is a move" : "The free nudges are used up, so any time later is a move"
+        return nudge + (l.moves > 0 ? ", and its stray grows." : " past the limit: \(slow(owed + l.hit)).")
+    }
+
+    /// What this move would do, before it's done.
+    static func price(_ p: Delay.Price, _ l: Delay.Left) -> String? {
+        switch p {
+        case .nothing: nil
+        case .nudge: "free nudge"
+        case .move: l.moves == 1 ? "its last move" : "uses a move"
+        case .over(let m): "past the limit, −\(m) m"
+        }
     }
 
     static func late(_ b: Block) -> String {

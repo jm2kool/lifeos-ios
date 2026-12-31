@@ -42,8 +42,12 @@ enum Rules {
     /// The drop when you finally do a block you'd put off, on top of the lift you get back.
     static func plunge(pushes: Int) -> Int { [0, 20, 40, 60][max(0, min(3, pushes))] }
 
+    static func plunge(for b: Block, stage: Int) -> Int { b.fineM ?? 0 > 0 ? 0 : plunge(pushes: stage) }
+
     static func bonus(block: Block?, startedAt: Date, focusedSeconds: Int) -> Int {
         guard let block, focusedSeconds >= shakesThemOff else { return 0 }
+        // Moved past the limit: nothing extra for finally getting round to it. See `Delay`.
+        if block.fineM ?? 0 > 0 { return 0 }
         let pushes = Strays.stage(of: block, at: startedAt)
         if pushes > 0 { return plunge(pushes: pushes) }
         return abs(startedAt.timeIntervalSince(block.startAt)) <= onTheBell ? onTheBellBonus : 0

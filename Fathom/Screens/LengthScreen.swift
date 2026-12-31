@@ -69,7 +69,7 @@ struct LengthScreen: View {
         if free { return "No line to hold you. You fall faster the longer you stay, and a light follows you home." }
         let m = ship.actual
         if m < ship.length, let meal = store.schedule.nextMeal(after: store.now) { return "\(meal.name) is at \(Words.time(meal.span.start)), so you'll be up after \(m) min." }
-        let kit = store.kit, down = Rules.metres(seconds: m * 60) + kit.metres(seconds: m * 60) - (store.air < 0 ? Air.drag(seconds: m * 60) : 0), here = ship.aim.subject, there = Zone.at(store.sea.reached(in: here) + down)
+        let kit = store.kit, down = Rules.metres(seconds: m * 60) + kit.metres(seconds: m * 60) - (store.air < 0 ? Air.drag(seconds: m * 60) : 0) - Delay.slower(m * 60, owed: store.isPart(ship.aim) ? 0 : store.owed(store.block(ship.aim.block)) ?? 0), here = ship.aim.subject, there = Zone.at(store.sea.reached(in: here) + down)
         let into = there == Zone.at(store.sea.depth(in: here)) ? "" : ", into \(there.name.replacingOccurrences(of: "The ", with: "the "))"
         return "\(down) m deeper\(into), then a \(Rules.breakMinutes(seconds: m * 60) + kit.minutes(seconds: m * 60)) min break."
     }

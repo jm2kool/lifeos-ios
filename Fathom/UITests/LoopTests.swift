@@ -227,6 +227,37 @@ final class LoopTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Waiting for Claude"].exists)
     }
 
+    /// Put a block off again and again: free nudges, then its move, then what it costs.
+    func testPuttingItOff() {
+        let app = launch(["FATHOM_BUSY": "1", "FATHOM_LIMITS": "1"])
+        XCTAssertTrue(app.buttons["Plan"].waitForExistence(timeout: 20))
+        allowAlerts()
+        app.buttons["Plan"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tomorrow'")).firstMatch.tap()
+        sleep(2)
+        let tile = app.buttons.matching(NSPredicate(format: "label CONTAINS 'left · next move'")).firstMatch
+        for _ in 0..<4 where !tile.isHittable { app.swipeUp(); sleep(1) }
+        snap("38-allowance")
+        let says = app.descendants(matching: .any)["allowance"].firstMatch
+        var said: [String] = []
+        for i in 0..<6 {
+            XCTAssertTrue(tile.waitForExistence(timeout: 5), "each block says what it has left")
+            tile.tap()
+            XCTAssertTrue(app.buttons["nudge-10"].waitForExistence(timeout: 5))
+            sleep(1); if i == 0 { snap("39-sheet") }
+            app.buttons["nudge-10"].tap(); sleep(1)
+            said.append(says.label)
+            if says.label.contains("Past the limit") { snap("39-past-the-limit") }
+            app.buttons["save"].tap(); sleep(1)
+            if said.last?.contains("Past the limit") == true { break }
+        }
+        snap("39-it-costs")
+        XCTAssertTrue(said.first?.contains("Free nudge") == true, "\(said)")
+        XCTAssertTrue(said.dropLast().last?.contains("Its last move") == true, "\(said)")
+        XCTAssertTrue(said.last?.contains("Past the limit") == true, "\(said)")
+        XCTAssertTrue(app.buttons["Undo"].exists, "and it can be taken back")
+    }
+
     /// Say how hard a chapter is with one tap, then go over one that's due and say it again with the water.
     func testGoingOverItAgain() {
         let app = launch(["FATHOM_AGAIN": "1"])

@@ -57,6 +57,12 @@ again, move the ones with an `external_id` in Google Calendar to match, then ans
 
 If something came from Google Calendar, change it there as well, or the next copy puts it back.
 
+**No procrastinating.** They asked for a limit on putting things off (below). When it's them who wants a block later, use `push_block`, never `move_block`:
+it counts exactly as it does in the app. When the plan changed for any other reason (a clash, a light day, a better slot you found), use `move_block`, which never
+counts. Before pushing one, look at `select * from fathom.push_limits where id = '<block id>';`. If `moves_left` is 0, tell them what it costs and let them choose. Offer 10 minutes
+while `nudges_left` isn't 0. Don't set `nudges`, `moves`, `fine_m` or `push_count` yourself, and don't get round the limit with `move_block` or by deleting a block and adding it
+again. If they want the rule itself changed, that's `Core/Delay.swift` and `fathom.push_rule`. `replan` counts as a move as well.
+
 ### Tables
 
 | Table | What it holds | You'll mostly set |
@@ -64,9 +70,9 @@ If something came from Google Calendar, change it there as well, or the next cop
 | `subjects` | Subjects and their colours | `name`, `color` (`#RRGGBB`) |
 | `chapters` | Chapters per subject | `subject_id`, `number`, `title`. The app fills in the rest when they say how hard it is: `effort` (`easy`, `medium`, `hard`, `dont_know`), `revised_at`, `gap_days`, `revise_minutes` and `done_at`. A chapter is never finished: `done_at` is only when they first rated it, so don't set it or read it as completed |
 | `tests` | Tests; each is a wreck on the chart | `title`, `subject_id`, `held_at`, `chapter_ids`, `done_at`, `minutes` (how long the paper is), `score`, `out_of`. Leave `debriefed_at` to the app: empty means it still asks how the test went |
-| `blocks` | Study blocks | `subject_id`, `chapter_ids` (the one chapter it's for; `chapter_id` follows), `test_id`, `title` (optional), `start_at`, `end_at`, `status` (`planned`, `done`, `let_go`) |
+| `blocks` | Study blocks. `nudges`, `moves` and `fine_m` are what's been used of the limit on putting it off, and what that cost: leave them alone | `subject_id`, `chapter_ids` (the one chapter it's for; `chapter_id` follows), `test_id`, `title` (optional), `start_at`, `end_at`, `status` (`planned`, `done`, `let_go`) |
 | `block_moves` | Every move of a block, by whom, and whether it counted. Read only | |
-| `sessions` | What was really focused on, written by the app. `planned_minutes` 0 means a dive with no limit. `test_id` means a past paper for that test, with `score` and `out_of` once it's marked. `gear` is what they had on and what it added; its metres are in `bonus_m` already. Read only | |
+| `sessions` | What was really focused on, written by the app. `planned_minutes` 0 means a dive with no limit. `test_id` means a past paper for that test, with `score` and `out_of` once it's marked. `gear` is what they had on and what it added; its metres are in `bonus_m` already. `fine_m` is what it lost for its block being moved past the limit, out of `bonus_m` already. Read only | |
 | `calendar_events` | Your copy of Google Calendar, apart from study. Grey in the app, and can't be started | `external_id`, `title`, `start_at`, `end_at`, `all_day` |
 | `requests` | What they asked you for in the app. `wish` is `move_meal`, `move_study`, `decide` or `plan_revision`; `item_ids` are the blocks or events it's about, or the chapters for `plan_revision` | Use `answer()` |
 | `settings` | One row: timezone, meals (`meals` every day, `meal_days` for single days; use `set_meal()`), day range, `focus_minutes` (length of a new block), `dive_minutes` (the length they last chose), `pack` (what goes in the bag for a test; null is the usual list), `look` (what they're wearing and what's on the sub, slot to key; read only) | |
@@ -79,7 +85,7 @@ If something came from Google Calendar, change it there as well, or the next cop
 | `widget_keys` | A hash of the widget's key. Leave it alone | |
 
 Views to read: `agenda` (the plan, in words and local time; `chapter` is every chapter, with commas, or null if nobody has said), `session_log` (how each session went), `progress` (one line),
-`inbox` (requests waiting for you), `clashes` (what runs into a meal), `leftovers` (chapters that weren't done and need a new time), `revisions` (rated chapters, how hard each is, and
+`push_limits` (nudges and moves each planned block has left, and what the next move costs), `inbox` (requests waiting for you), `clashes` (what runs into a meal), `leftovers` (chapters that weren't done and need a new time), `revisions` (rated chapters, how hard each is, and
 when to go over it again; state `over` has no test left to go over it for), `scores` (tests and past papers), `focus_times` (when dives go best).
 
 Deleting a row only marks it (`deleted_at`), so the phone hears about it. Set `deleted_at` back to null to undo. A planned
@@ -120,8 +126,9 @@ returning id;
 -- Move one because the plan changed. This never counts against them.
 select id, start_at from fathom.move_block('<block id>', '2027-01-04 16:00+05:30');
 
--- They asked to put it off. This counts, and the stray grows.
-select id, push_count from fathom.push_block('<block id>', '2027-01-05 10:00+05:30');
+-- They asked to put it off. What has it left, and what would it cost? Then do it: up to 10 minutes is a nudge, longer counts and the stray grows.
+select starts, title, nudges_left, moves_left, next_move_costs, metres_owed from fathom.push_limits where id = '<block id>';
+select id, nudges, moves, push_count, fine_m from fathom.push_block('<block id>', '2027-01-05 10:00+05:30');
 
 -- Tick off, let go for good, or remove
 update fathom.blocks set status = 'done' where id = '<block id>';
@@ -177,6 +184,26 @@ insert into fathom.rewards (title, size) values ('An hour at the climbing wall',
 -- One that was cancelled in Google Calendar
 delete from fathom.calendar_events where external_id = '<google event id>';
 ```
+
+## No procrastinating
+
+They asked for this: a little later is fine a few times, more than that should hurt, and it should start easier and get harsher. Each block (one chapter) has its own count.
+
+| | From 1 Jan 2027, 11:00 | From 20 Jan 2027 |
+|---|---|---|
+| **Nudge**: up to 10 min later | 3, free | 2, free |
+| **Move**: longer, or a small one with no nudges left | 1, or 2 on a day with 2 chapters finished already | 1 |
+| Past the limit | 20 m each | 60 m each |
+
+- Nothing moved before 1 January 2027, 11:00 (India) counts. Earlier never counts, and nor does `move_block`, a light day or another go at something after a dive.
+- A nudge doesn't feed the stray. A move does, as before.
+- Past the limit the move still works. Its metres are added to the block's `fine_m`: the stray pulls that much harder, the block's dives sink at half speed until
+  they're made up, and there's no plunge or on-time bonus for it. So it costs sand dollars too, but nothing they have already is ever taken. What a short dive doesn't
+  make up waits for the next one on that block (`sessions.fine_m` is what each paid).
+- Finished chapters are the ones ticked off or dived as done that day, each once.
+- Each planned block says what's left and what the next move costs: under Today, on the timeline when there's room, and in its sheet, which has **+5 min** and **+10 min** and
+  gives the price of a new time before it's saved. Undo gives the nudge or move back.
+- The numbers are at the top of `Core/Delay.swift` and in `fathom.push_rule`. Change both, and the tests in `DelayTests.swift` and `behaviour.sql`.
 
 ## Going over it again
 

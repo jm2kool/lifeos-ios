@@ -88,9 +88,10 @@ final class CoreTests: XCTestCase {
 
     func testMovingLaterIsRememberedAndEarlierIsNot() {
         var b = block(10)
-        XCTAssertTrue(b.move(to: at(16), now: at(9)))
-        XCTAssertFalse(b.move(to: at(15), now: at(9)))
-        XCTAssertTrue(b.move(to: at(10, day: 1), now: at(9)))
+        let now = Delay.begins
+        XCTAssertEqual(b.move(to: at(16), now: now), .move)
+        XCTAssertEqual(b.move(to: at(15), now: now), .nothing)
+        XCTAssertEqual(b.move(to: at(10, day: 1), now: now), .over(20))
         XCTAssertEqual(b.pushCount, 2)
         XCTAssertEqual(b.duration, 45 * 60)
     }
@@ -403,9 +404,9 @@ final class CoreTests: XCTestCase {
         let old = block(10)
         var mine = old
         mine.title = "Forces, again"
-        mine.move(to: at(16), now: at(9))
+        mine.move(to: at(16), now: Delay.begins)
         let changes = try SyncCodec.changes(from: old, to: mine)
-        XCTAssertEqual(Set(changes.keys), ["title", "start_at", "end_at", "push_count", "pushed_at"])
+        XCTAssertEqual(Set(changes.keys), ["title", "start_at", "end_at", "push_count", "pushed_at", "moves"])
 
         var theirs = old
         theirs.title = "Claude's title"

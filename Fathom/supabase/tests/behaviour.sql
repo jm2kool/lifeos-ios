@@ -39,8 +39,33 @@ select pg_temp.ok('touching a meal is fine', count(*) = 2) from fathom.blocks;
 select fathom.push_block('30000000-0000-0000-0000-000000000001', '2030-01-07 17:00+05:30') \g /dev/null
 select fathom.move_block('30000000-0000-0000-0000-000000000001', '2030-01-07 18:00+05:30') \g /dev/null
 select fathom.push_block('30000000-0000-0000-0000-000000000001', '2030-01-07 17:30+05:30') \g /dev/null
-select pg_temp.ok('only putting it off counts', push_count = 1 and pushed_at is not null and end_at - start_at = interval '45 min') from fathom.blocks where id = '30000000-0000-0000-0000-000000000001';
-select pg_temp.ok('every move is on record', array_agg(counted order by id) = '{t,f,f}') from fathom.block_moves;
+select pg_temp.ok('only putting it off counts', push_count = (now() >= '2027-01-01 11:00+05:30')::int and end_at - start_at = interval '45 min') from fathom.blocks where id = '30000000-0000-0000-0000-000000000001';
+select pg_temp.ok('every move is on record', array_agg(counted order by id) = array[now() >= '2027-01-01 11:00+05:30', false, false]) from fathom.block_moves;
+
+-- no procrastinating: the same steps as Tests/DelayTests.swift
+create function pg_temp.pushed(by int[], at timestamptz) returns int[] language plpgsql as $$
+declare b fathom.blocks; m int;
+begin
+  select * into b from fathom.blocks where id = '30000000-0000-0000-0000-000000000001';
+  b.push_count := 0; b.nudges := null; b.moves := 0; b.fine_m := 0;
+  foreach m in array by loop b := fathom.put_off(b, b.start_at + make_interval(mins => m), at); end loop;
+  return array[b.push_count, coalesce(b.nudges, 0), b.moves, b.fine_m];
+end $$;
+select pg_temp.ok('nothing counts before it begins', pg_temp.pushed('{120,5}', '2027-01-01 10:59+05:30') = '{0,0,0,0}');
+select pg_temp.ok('an easy start', pg_temp.pushed('{10,10,10,5,5,60}', '2027-01-19 23:59+05:30') = '{3,3,1,40}');
+select pg_temp.ok('then harder', pg_temp.pushed('{10,10,11,11}', '2027-01-20 00:00+05:30') = '{2,2,1,60}');
+select pg_temp.ok('earlier is nothing', pg_temp.pushed('{-60,11}', '2027-01-05 09:00+05:30') = '{1,0,1,0}');
+savepoint busy;
+insert into fathom.blocks (external_id, title, start_at, end_at, status, done_at) values ('x1', 'a', '2027-01-05 07:00+05:30', '2027-01-05 07:30+05:30', 'done', '2027-01-05 07:30+05:30'), ('x2', 'b', '2027-01-05 07:30+05:30', '2027-01-05 08:00+05:30', 'done', '2027-01-05 08:00+05:30');
+select pg_temp.ok('two chapters done earn another move', pg_temp.pushed('{60,60,60}', '2027-01-05 09:00+05:30') = '{3,0,2,20}');
+select pg_temp.ok('but not the day after', pg_temp.pushed('{60,60}', '2027-01-06 09:00+05:30') = '{2,0,1,20}');
+select pg_temp.ok('nor once it is harder', pg_temp.pushed('{60,60}', '2027-01-20 09:00+05:30') = '{2,0,1,60}');
+update fathom.blocks set fine_m = 60, moves = 9 where id = '30000000-0000-0000-0000-000000000001';
+insert into fathom.sessions (block_id, started_at, ended_at, focused_seconds, bonus_m, fine_m) values ('30000000-0000-0000-0000-000000000001', now(), now(), 900, -30, 30);
+select pg_temp.ok('what is left can be looked up', moves_left = 0 and metres_owed = 30) from fathom.push_limits where id = '30000000-0000-0000-0000-000000000001';
+rollback to busy;
+select fathom.move_block('30000000-0000-0000-0000-000000000001', '2030-01-07 18:30+05:30') \g /dev/null
+select pg_temp.ok('a change of plan never counts', moves <= 1 and fine_m = 0) from fathom.blocks where id = '30000000-0000-0000-0000-000000000001';
 
 -- the phone
 select (pg_temp.sync(:A, 0)->>'rev')::bigint as rev \gset
@@ -50,7 +75,7 @@ select pg_temp.sync(:A, :rev, '[{"table":"blocks","id":"30000000-0000-0000-0000-
   {"table":"blocks","id":"30000000-0000-0000-0000-000000000009","fields":{"title":"no times"}},
   {"table":"users","id":"30000000-0000-0000-0000-000000000009","fields":{"x":1}}]') as r \gset
 select pg_temp.ok('good changes land and bad ones come back', jsonb_array_length(:'r'::jsonb->'rejected') = 2 and jsonb_array_length(:'r'::jsonb->'rows'->'sessions') = 1);
-select pg_temp.ok('the other columns are untouched', title = 'Snell''s law' and push_count = 1 and user_id = :A and updated_by = 'app') from fathom.blocks where id = '30000000-0000-0000-0000-000000000001';
+select pg_temp.ok('the other columns are untouched', title = 'Snell''s law' and push_count = (now() >= '2027-01-01 11:00+05:30')::int and user_id = :A and updated_by = 'app') from fathom.blocks where id = '30000000-0000-0000-0000-000000000001';
 select pg_temp.ok('the session log reads well', focused_minutes = 45 and metres = 200 and subject is null) from fathom.session_log;
 select pg_temp.ok('progress adds up', metres_reached = 200 and planned_blocks = 2) from fathom.progress;
 
@@ -157,7 +182,7 @@ select pg_temp.fails('and never planned in the past', $$select fathom.replan('30
 select starts as slot from fathom.free_slots(current_date + 12, current_date + 12, 30) limit 1 \gset
 select pg_temp.ok('one gets a time of its own', fathom.replan('30000000-0000-0000-0000-000000000031', '20000000-0000-0000-0000-000000000022', :'slot', 30) like 'Current Electricity is planned for%');
 select pg_temp.fails('and nothing goes on top of it', format($$select fathom.replan('30000000-0000-0000-0000-000000000031', '20000000-0000-0000-0000-000000000021', %L)$$, :'slot'), 'overlaps Current Electricity');
-select pg_temp.ok('which counts as put off', push_count = 1 and cardinality(chapter_ids) = 1 and end_at - start_at = interval '30 minutes') from fathom.blocks where start_at = :'slot' and deleted_at is null;
+select pg_temp.ok('which counts as put off', push_count = (now() >= '2027-01-01 11:00+05:30')::int and cardinality(chapter_ids) = 1 and end_at - start_at = interval '30 minutes') from fathom.blocks where start_at = :'slot' and deleted_at is null;
 select pg_temp.ok('the others are still waiting', array_agg(chapter order by chapter) = array['Static Electricity', 'Work, Power and Energy']) from fathom.leftovers where block_id = '30000000-0000-0000-0000-000000000031';
 insert into fathom.blocks (subject_id, chapter_id, start_at, end_at, status) values ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000023', now() - interval '1 day', now() - interval '23 hours', 'done');
 select pg_temp.ok('until they are done some other way', array_agg(chapter) = array['Work, Power and Energy']) from fathom.leftovers where block_id = '30000000-0000-0000-0000-000000000031';

@@ -454,7 +454,7 @@ final class Ship {
         alertsSoon = Task {
             try? await Task.sleep(for: .milliseconds(400))
             guard !Task.isCancelled else { return }
-            Alerts.plan(store.blocks.map { ($0, store.title($0), store.revision($0) == nil ? nil : store.chapter($0.chapterId)) }, diving: captain.dive?.blockId, now: Date())
+            Alerts.plan(store.blocks.map { ($0, store.title($0), store.revision($0) == nil ? nil : store.chapter($0.chapterId), store.owed($0) ?? 0) }, diving: captain.dive?.blockId, now: Date())
             captain.leakAlert()
             Alerts.clashes(store.openClashes, now: Date())
             Alerts.again(Revision.reminders(store.rated, blocks: store.book.blocks, tests: store.book.exams, schedule: store.schedule, busy: store.busy(), now: Date()), diving: captain.dive?.isUnderway == true, now: Date())

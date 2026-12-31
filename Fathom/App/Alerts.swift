@@ -50,19 +50,19 @@ enum Alerts {
     static func clearDelivered() { center.removeAllDeliveredNotifications() }
 
     /// The next two days of blocks: one when it starts, and one light nudge ten minutes in.
-    static func plan(_ blocks: [(block: Block, title: String, again: Chapter?)], diving: UUID?, now: Date) {
+    static func plan(_ blocks: [(block: Block, title: String, again: Chapter?, owed: Int)], diving: UUID?, now: Date) {
         Task {
             let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix("block") }
             center.removePendingNotificationRequests(withIdentifiers: old)
             guard wanted else { return }
             let soon = blocks.filter { $0.block.status == .planned && $0.block.endAt > now && $0.block.startAt < now.addingTimeInterval(2 * 86_400) && $0.block.id != diving }
                 .sorted { $0.block.startAt < $1.block.startAt }.prefix(20)
-            for (b, title, again) in soon {
+            for (b, title, again, owed) in soon {
                 let stage = Strays.stage(of: b, at: b.startAt)
                 if let again, stage == 0 {
                     add("block-\(b.id)", Voice.beenAWhile(again, at: b.startAt), Voice.onceMore(again), at: b.startAt, now: now, block: b)
                 } else {
-                    add("block-\(b.id)", title, stage > 0 ? Voice.strayTime(b, stage) : Voice.time(b), at: b.startAt, now: now, block: b)
+                    add("block-\(b.id)", title, stage > 0 ? Voice.strayTime(b, stage, owed: owed) : Voice.time(b), at: b.startAt, now: now, block: b)
                 }
                 add("block-late-\(b.id)", title, Voice.late(b), at: b.startAt.addingTimeInterval(600), now: now, block: b)
             }
@@ -151,7 +151,7 @@ enum Alerts {
 
     private static func there(_ d: Dive) -> String {
         let s = d.free ? Rules.freeLimit : d.plannedSeconds
-        return "\(Words.minutes(s / 60)) on \(d.title), \(Rules.metres(seconds: s) + (d.kit?.metres(seconds: s) ?? 0) - d.drag(s)) m deeper. That's a \(d.earned(s)) min break, now or saved for later."
+        return "\(Words.minutes(s / 60)) on \(d.title), \(Rules.metres(seconds: s) + (d.kit?.metres(seconds: s) ?? 0) - d.drag(s) - d.fine(s)) m deeper. That's a \(d.earned(s)) min break, now or saved for later."
     }
 
     private static func after(_ next: String?, _ leaks: Date?) -> String {

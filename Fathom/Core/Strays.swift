@@ -12,10 +12,14 @@ struct Stray: Identifiable, Equatable, Sendable {
 
     /// How much of its pull is left with what's on top of the sub, from 1 down.
     var pull = 1.0
+    /// What it still has to make up for being moved past the limit. It's that much heavier, whatever's on top of the sub.
+    var owed = 0
 
     var id: UUID { block.id }
     var name: String { Strays.name(for: block.id) }
-    var lift: Int { holding ? Int((Double(Rules.lift(pushes: stage)) * pull).rounded()) : 0 }
+    var lift: Int { holding ? Int((Double(Rules.lift(pushes: stage)) * pull).rounded()) + owed : 0 }
+    /// The drop for doing it: the lift you get back, and the plunge if it was never moved past the limit.
+    var worth: Int { lift + Rules.plunge(for: block, stage: stage) }
 }
 
 enum Strays {

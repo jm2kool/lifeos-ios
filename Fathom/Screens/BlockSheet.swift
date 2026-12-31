@@ -17,7 +17,7 @@ struct BlockSheet: View {
                     if !isNew, stage > 0 { CreatureView(kind: .stray(ship.look(block, stage), joy: 0), size: 74).padding(.top, -18).padding(.trailing, -8) }
                 }
                 if !isNew, stage > 0, block.status == .planned {
-                    Text("\(Strays.name(for: block.id)) lives here. \(block.pushCount > 0 ? Words.pushes(block.pushCount).capitalizedFirst : "Slipped by"), worth \(Rules.lift(pushes: stage) + Rules.plunge(pushes: stage)) m when you do it.")
+                    Text("\(Strays.name(for: block.id)) lives here. \(block.pushCount > 0 ? Words.pushes(block.pushCount).capitalizedFirst : "Slipped by"). \(Voice.worth(block, stage, owed: store.owed(block) ?? 0))")
                         .font(.subheadline).foregroundStyle(Color.haze)
                 }
                 SubjectChips(chosen: $block.subjectId).onChange(of: block.subjectId) { block.chapters = [] }
@@ -73,6 +73,14 @@ struct BlockSheet: View {
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
+                    // Small ones first: the free times below are a quarter of an hour apart, and most are a real move.
+                    ForEach(nudges, id: \.self) { m in
+                        Button { if let from = saved?.startAt { withAnimation(.snappy) { set(from.addingTimeInterval(Double(m * 60))) }; Feel.tick() } } label: {
+                            Text("+\(m) min").font(.subheadline.weight(.medium)).foregroundStyle(block.startAt == saved?.startAt.addingTimeInterval(Double(m * 60)) ? Color.lamp : .foam)
+                                .padding(.horizontal, 14).frame(height: 38).key()
+                        }
+                        .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule()).accessibilityLabel("\(m) minutes later").accessibilityIdentifier("nudge-\(m)")
+                    }
                     ForEach(openings, id: \.self) { d in
                         Button { withAnimation(.snappy) { set(d) }; Feel.tick() } label: {
                             Text("\(Calendar.current.isDate(d, inSameDayAs: store.now) ? "" : Words.day(d) + " ")\(Words.time(d))").font(.subheadline.weight(.medium))
@@ -89,7 +97,30 @@ struct BlockSheet: View {
             if picksTime {
                 DatePicker("Starts", selection: Binding(get: { block.startAt }, set: { set($0) }), displayedComponents: [.date, .hourAndMinute]).datePickerStyle(.graphical).tint(.lamp)
             }
+            allowance
             if let clash { Label(clash, systemImage: "fork.knife").font(.footnote).foregroundStyle(Color.coral) }
+        }
+    }
+
+    /// The block as it was before this sheet touched it.
+    private var saved: Block? { isNew ? nil : store.block(block.id) }
+    /// Only while they'd still be ahead.
+    private var nudges: [Int] {
+        guard let b = saved, b.status == .planned else { return [] }
+        return [5, 10].filter { b.startAt.addingTimeInterval(Double($0 * 60)) > store.now }
+    }
+
+    /// How many nudges and moves it has left. Once a new time is picked, what that would cost.
+    @ViewBuilder private var allowance: some View {
+        if let b = saved, let line = store.allowance(b) {
+            let l = store.left(b), price = store.price(b, to: block.startAt), said = l.flatMap { Voice.price(price, $0) }
+            // Coral when it costs, or when the next one would.
+            let costs = said == nil || price.counts ? l?.moves == 0 : false
+            VStack(alignment: .leading, spacing: 3) {
+                Text(said.map { $0.capitalizedFirst + "." } ?? line).font(.footnote.weight(.semibold)).foregroundStyle(costs ? Color.coral : said == nil ? .foam : .lamp)
+                if let l, price != .nudge { Text(Voice.explains(l, owed: store.owed(b) ?? 0)).font(.footnote).foregroundStyle(Color.haze) }
+            }
+            .accessibilityElement(children: .combine).accessibilityIdentifier("allowance")
         }
     }
 

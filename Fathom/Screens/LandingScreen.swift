@@ -32,10 +32,11 @@ struct LandingScreen: View {
                     }
                 }
                 .font(.footnote.weight(.medium)).foregroundStyle(Color.haze).lineLimit(1).minimumScaleFactor(0.75).opacity(step > 0 ? 1 : 0)
-                if l.back > 0 || l.drag > 0 {
+                if l.back > 0 || l.drag > 0 || l.fine > 0 {
                     VStack(spacing: 3) {
                         if l.back > 0 { Text("Back on time\(store.streak > 1 ? ", \(store.streak) in a row" : "") · +\(l.back) m · +\(Air.backMinutes) min").foregroundStyle(Color.lamp).accessibilityIdentifier("on-time") }
                         if l.drag > 0 { Text("−\(l.drag) m, sinking slowly while you owed air").foregroundStyle(Color.coral).accessibilityIdentifier("drag") }
+                        if l.fine > 0 { Text("−\(l.fine) m, for moving it past the limit").foregroundStyle(Color.coral).accessibilityIdentifier("fine") }
                     }
                     .font(.footnote.weight(.medium)).lineLimit(1).minimumScaleFactor(0.75).padding(.top, 5).opacity(step > 0 ? 1 : 0)
                 }
