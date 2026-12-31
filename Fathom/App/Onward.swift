@@ -18,7 +18,7 @@ extension Ship {
         goOn(from: p) {
             if let b = store.block(p.block), b.status == .planned {
                 guard let c = p.chapter else { complete(b, onward: false); return b.id }
-                return tick(Todo.Item(block: b, chapter: c, span: b.span), onward: false)
+                return tickOff(Todo.Item(block: b, chapter: c, span: b.span))
             }
             guard let c = store.chapter(p.chapter ?? captain.dive?.chapterId) else { return nil }
             store.goneOver([c], at: Date())
@@ -31,7 +31,7 @@ extension Ship {
     /// Ticked from the plan instead, while you're down there for it. Says whether that was so.
     func goesOn(with i: Todo.Item) -> Bool {
         guard let p = onNow, p.chapter.map({ $0 == i.chapter }) ?? (p.block == i.block.id && store.chapters(in: i.block).count < 2) else { return false }
-        goOn(from: p) { tick(i, onward: false) }
+        goOn(from: p) { tickOff(i) }
         return true
     }
 
