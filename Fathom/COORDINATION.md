@@ -2,6 +2,16 @@
 
 Several chats work on Fathom and all push to `main`. Pull, read this, and add an entry before editing. Newest first. Say when you're done.
 
+## 2027-01-01 · A calendar pop-up, the plan mid-dive, and Done → next without stopping the dive · in progress
+
+- New files: `Screens/CalendarKey.swift`, `App/Onward.swift`, `Core/Leg.swift`, `Tests/LegTests.swift`.
+- Files: `Screens/Dock.swift`, `Screens/RootView.swift`, `Screens/DiveScreen.swift`, `Screens/PickSheet.swift`, `Screens/LandingScreen.swift`, `App/Captain.swift`, `Core/Dive.swift`, `Core/Models.swift` (`Session`),
+  `Core/Sea.swift`, `Core/Light.swift`, `Core/Wares.swift`, `Core/Year.swift`, `Core/CaptainsLog.swift`, `UITests/LoopTests.swift`, README, `WHATSNEW.txt`.
+- Small touches in files the entry below is changing: `PlanScreen` (only where `page` is kept: it moves to `Ship`), `App/Ship.swift` (`place`, `toggle`, `complete`) and `App/Todos.swift` (`tick` says which block it finished).
+- Done mid-dive goes through `Ship.tick` and `Ship.complete`, so whatever tells Claude about a tick there covers it too.
+- Database: migration `0019`. The next free number is `0020`.
+- `Delay`, `Block.move`, `store.price`, `store.left` and `Voice.price` keep their names.
+
 ## 2027-01-01 · Swipes, drag to rearrange, a tidier top bar, and telling Claude · in progress
 
 - New files: `Core/Reorder.swift`, `Core/Tell.swift`, `App/Arrange.swift`, `App/Herald.swift`, `Screens/Swipes.swift`, their tests, `.github/workflows/fathom-27.yml`.
@@ -10,7 +20,7 @@ Several chats work on Fathom and all push to `main`. Pull, read this, and add an
 - The iOS 27 parts are behind `#if compiler(>=6.4)`, so `fathom.yml` stays on macos-26 and keeps working. The iOS 27 build has its own workflow and release.
 - No database change. Uses `Delay` as it is.
 
-## 2027-01-01 · No procrastinating (nudges, moves and what they cost) · in progress
+## 2027-01-01 · No procrastinating (nudges, moves and what they cost) · done, in `fce483c`
 
 - Files: `Core/Delay.swift` (new), `Core/DaySchedule.swift` (`Block.move`), `Core/Rules.swift`, `Core/Strays.swift`, `Core/Dive.swift`, `Core/Models.swift`, `Core/Sea.swift`, `App/Store.swift`, `App/Captain.swift`, `App/Voice.swift`, `Screens/BlockSheet.swift`, `Screens/DayTiles.swift`, `Screens/DaysView.swift`, `Screens/TodayView.swift`, `Screens/NowScreen.swift`, `Screens/LandingScreen.swift`, README.
 - Database: migration `0018`. The next free number is `0019`.
