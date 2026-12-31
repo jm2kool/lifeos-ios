@@ -14,8 +14,8 @@ struct Light: Identifiable, Equatable, Sendable {
     static let kinds = ["Spark", "Glow", "Halo", "Crown", "Midnight sun"]
 
     init?(_ s: Session) {
-        guard s.deletedAt == nil, s.plannedMinutes == 0, s.testId == nil, Light.grade(s.focusedSeconds) > 0 else { return nil }
-        id = s.id; seconds = s.focusedSeconds; at = s.startedAt; title = s.title; subjectId = s.subjectId
+        guard s.deletedAt == nil, s.plannedMinutes == 0, s.testId == nil, Light.grade(s.wholeSeconds) > 0 else { return nil }
+        id = s.id; seconds = s.wholeSeconds; at = s.startedAt; title = s.title; subjectId = s.subjectId
     }
 
     /// 0 is nothing yet, then 1 to 5.

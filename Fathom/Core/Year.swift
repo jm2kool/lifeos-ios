@@ -96,7 +96,7 @@ struct Year: Equatable, Sendable {
         guard let last = log.last else { return }
         func color(_ id: UUID?) -> String { subjects.first { $0.id == id }?.color ?? Year.plain }
 
-        dives = log.count
+        dives = sessions.filter { !$0.wentOn }.count
         seconds = sessions.reduce(0) { $0 + $1.focusedSeconds }
         reached = last.to
         sunk = sessions.reduce(0) { $0 + $1.metres }

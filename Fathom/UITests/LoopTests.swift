@@ -602,6 +602,95 @@ final class LoopTests: XCTestCase {
         XCTAssertEqual(app.buttons["complete-Force"].label, "Complete Force")
     }
 
+    /// Held or tapped twice, the calendar button opens into the plan's pages. On a dive too, and the dive goes on.
+    func testThePagesFromTheCalendar() {
+        let app = launch(["FATHOM_TODAY": "1"])
+        let plan = app.buttons["Plan"].firstMatch, tests = app.buttons["leaf-tests"], today = app.buttons["leaf-today"]
+        XCTAssertTrue(plan.waitForExistence(timeout: 20))
+        allowAlerts()
+        plan.press(forDuration: 0.8)
+        XCTAssertTrue(tests.waitForExistence(timeout: 5), "holding it opens the pages")
+        sleep(1); snap("160-pages")
+        tests.tap()
+        XCTAssertTrue(app.buttons["add"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["add"].label, "Add a test", "straight to the tests")
+        XCTAssertFalse(tests.exists, "and it closes")
+        plan.tap()
+        XCTAssertTrue(app.buttons["dive"].waitForExistence(timeout: 5), "one tap still goes there and back")
+        plan.doubleTap()
+        XCTAssertTrue(today.waitForExistence(timeout: 5), "so does tapping twice")
+        sleep(1)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.4)).tap()
+        XCTAssertTrue(today.waitForNonExistence(timeout: 5), "a tap beside it closes it")
+
+        dive(app)
+        allowAlerts()
+        XCTAssertTrue(app.buttons["surface"].waitForExistence(timeout: 5))
+        sleep(2)
+        for how in ["tap", "hold", "twice"] {
+            switch how { case "tap": plan.tap(); case "hold": plan.press(forDuration: 0.8); default: plan.doubleTap() }
+            XCTAssertTrue(today.waitForExistence(timeout: 5), "\(how) opens it on a dive")
+            sleep(1)
+            XCTAssertTrue(today.exists, "\(how) leaves it open")
+            if how == "tap" { snap("161-pages-diving") }
+            if how != "twice" { app.buttons["leaf-close"].tap(); XCTAssertTrue(today.waitForNonExistence(timeout: 5)) }
+        }
+        today.tap()
+        XCTAssertTrue(app.buttons["complete-Machines"].waitForExistence(timeout: 5))
+        sleep(1); snap("162-today-diving")
+        app.buttons["back-to-dive"].tap()
+        XCTAssertTrue(app.buttons["surface"].waitForExistence(timeout: 5), "back on the same dive")
+        XCTAssertTrue(app.buttons["Pause"].exists, "and it never stopped")
+    }
+
+    /// Done with a chapter mid-dive: on to the next one, and the clock doesn't stop.
+    func testDoneAndOnToTheNext() {
+        let app = launch(["FATHOM_TODAY": "1", "FATHOM_AGO": "20"])
+        XCTAssertTrue(app.buttons["dive"].waitForExistence(timeout: 20))
+        allowAlerts()
+        app.buttons["dive"].tap()
+        let pick = app.buttons["pick"].firstMatch, done = app.buttons["done-next"]
+        XCTAssertTrue(pick.waitForExistence(timeout: 5))
+        pick.tap()
+        XCTAssertTrue(app.buttons["todo-Force"].waitForExistence(timeout: 5))
+        XCTAssertFalse(done.exists, "nothing to finish before you're down")
+        app.buttons["todo-Force"].tap()
+        XCTAssertTrue(app.buttons["go"].waitForExistence(timeout: 5))
+        app.buttons["go"].tap()
+        XCTAssertTrue(app.buttons["surface"].waitForExistence(timeout: 5))
+        sleep(1); pick.tap()
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        sleep(1); snap("165-done-or-next")
+        XCTAssertTrue(done.label.contains("Machines"), done.label)
+        done.tap()
+        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 5))
+        XCTAssertTrue(pick.label.contains("Machines"), "on to the next: \(pick.label)")
+        XCTAssertTrue(app.buttons["surface"].exists, "still on the same dive")
+        XCTAssertTrue(app.buttons["Pause"].exists, "with the clock running")
+        snap("166-on-to-the-next")
+        app.buttons["Undo"].tap(); sleep(1)
+        XCTAssertTrue(pick.label.contains("Force"), "it can be taken back: \(pick.label)")
+        pick.tap()
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        sleep(1); done.tap(); sleep(33)
+        XCTAssertTrue(pick.label.contains("Machines"), pick.label)
+        app.buttons["surface"].press(forDuration: 1.6)
+        XCTAssertTrue(app.buttons["finished"].waitForExistence(timeout: 8), "only the last one is asked about")
+        XCTAssertTrue(app.staticTexts["on-the-way"].label.contains("Force"))
+        sleep(4); snap("167-landed-after-two")
+        app.buttons["finished"].tap()
+        XCTAssertTrue(app.buttons["break-save"].waitForExistence(timeout: 5))
+        sleep(1); snap("168-how-hard-were-they")
+        app.buttons["break-save"].tap()
+        XCTAssertTrue(app.buttons["Plan"].waitForExistence(timeout: 5))
+        app.buttons["Plan"].press(forDuration: 0.8)
+        XCTAssertTrue(app.buttons["leaf-today"].waitForExistence(timeout: 5))
+        app.buttons["leaf-today"].tap()
+        XCTAssertTrue(app.buttons["complete-Force"].waitForExistence(timeout: 5))
+        sleep(1); snap("169-both-done")
+        for c in ["Force", "Machines"] { XCTAssertEqual(app.buttons["complete-\(c)"].label, "Completed \(c)") }
+    }
+
     /// Two hours of focus bring up a chest. It opens, it can be saved for later, and the list is yours to change.
     func testAReward() {
         let app = launch(["FATHOM_PRIZE": "1", "FATHOM_FOCUS": "1"])

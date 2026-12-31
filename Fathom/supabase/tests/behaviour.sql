@@ -71,11 +71,12 @@ select pg_temp.ok('a change of plan never counts', moves <= 1 and fine_m = 0) fr
 select (pg_temp.sync(:A, 0)->>'rev')::bigint as rev \gset
 select pg_temp.ok('nothing new when nothing changed', pg_temp.sync(:A, :rev)->'rows'->'blocks' = '[]');
 select pg_temp.sync(:A, :rev, '[{"table":"blocks","id":"30000000-0000-0000-0000-000000000001","fields":{"title":"Snell''s law","note":null,"user_id":"00000000-0000-0000-0000-00000000000b"}},
-  {"table":"sessions","id":"40000000-0000-0000-0000-000000000001","fields":{"title":"Snell''s law","started_at":"2030-01-07T12:00:00Z","ended_at":"2030-01-07T12:45:00Z","focused_seconds":2700,"bonus_m":20,"stray_pushes":1,"outcome":"done"}},
+  {"table":"sessions","id":"40000000-0000-0000-0000-000000000001","fields":{"title":"Snell''s law","started_at":"2030-01-07T12:00:00Z","ended_at":"2030-01-07T12:45:00Z","focused_seconds":2700,"bonus_m":20,"stray_pushes":1,"dive_seconds":3600,"outcome":"done"}},
   {"table":"blocks","id":"30000000-0000-0000-0000-000000000009","fields":{"title":"no times"}},
   {"table":"users","id":"30000000-0000-0000-0000-000000000009","fields":{"x":1}}]') as r \gset
 select pg_temp.ok('good changes land and bad ones come back', jsonb_array_length(:'r'::jsonb->'rejected') = 2 and jsonb_array_length(:'r'::jsonb->'rows'->'sessions') = 1);
 select pg_temp.ok('the other columns are untouched', title = 'Snell''s law' and push_count = (now() >= '2027-01-01 11:00+05:30')::int and user_id = :A and updated_by = 'app') from fathom.blocks where id = '30000000-0000-0000-0000-000000000001';
+select pg_temp.ok('how long the whole dive was is kept', dive_seconds = 3600) from fathom.sessions where id = '40000000-0000-0000-0000-000000000001';
 select pg_temp.ok('the session log reads well', focused_minutes = 45 and metres = 200 and subject is null) from fathom.session_log;
 select pg_temp.ok('progress adds up', metres_reached = 200 and planned_blocks = 2) from fathom.progress;
 

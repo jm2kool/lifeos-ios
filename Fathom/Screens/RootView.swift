@@ -13,6 +13,9 @@ struct RootView: View {
             OceanView(world: ship.world, paused: covered || (ship.still && ship.place == .plan), tips: phase == .active && ship.place == .now && ship.rating == nil && captain.dive == nil && !ship.aboard, slow: captain.dive?.isUnderway == true || ship.place != .now, hatch: inside ? ship.hatch : Hatch())
             Group {
                 switch captain.dive?.phase {
+                // The plan, mid-dive. The sea and the sub are still there behind it.
+                case let p? where p != .resting && ship.place == .plan:
+                    PlanScreen().background { Color.black.opacity(0.55).ignoresSafeArea() }.transition(passage(.top))
                 case .down, .paused, .adrift: DiveScreen()
                 case .arrived: LandingScreen()
                 case .resting where ship.place == .now: BreakScreen()
@@ -28,6 +31,9 @@ struct RootView: View {
             // Nothing written on the water while the water comes closer.
             .opacity(inside ? 0 : 1).allowsHitTesting(!inside).accessibilityHidden(inside)
             HatchDoor()
+            if ship.leafing {
+                Color.clear.contentShape(Rectangle()).ignoresSafeArea().onTapGesture { ship.leafing = false }.accessibilityHidden(true)
+            }
             if inside { CabinScreen().transition(.asymmetric(insertion: .identity, removal: .opacity)).zIndex(1) }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { if !inside && !ship.writing { Dock().padding(.horizontal, 16).padding(.bottom, 6) } }
@@ -50,7 +56,7 @@ struct RootView: View {
         .fullScreenCover(item: $ship.calming) { BreatheScreen(calm: $0) }
         .fullScreenCover(item: $ship.rating) { DepthScreen(rating: $0) }
         .onChange(of: captain.landing) { _, l in if let l { ship.landed(l) } }
-        .onChange(of: captain.dive?.phase) { ship.updateSea() }
+        .onChange(of: captain.dive?.phase) { ship.leafing = false; ship.updateSea() }
         // The screen stays on while the clock's running. Paused or landed, it can sleep again.
         .onChange(of: captain.dive?.phase == .down && phase == .active, initial: true) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
         .onChange(of: ship.place) { ship.updateSea() }

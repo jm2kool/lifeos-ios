@@ -79,12 +79,12 @@ enum CaptainsLog {
         for (i, e) in sea.log.enumerated() {
             let s = e.session, hour = cal.component(.hour, from: s.startedAt), subject = s.subjectId.flatMap { names[$0] }
             on(s.startedAt) { f in
-                f.subject = f.dives == 0 || f.subject == subject ? subject : nil
-                if f.dives == 0 { f.early = hour }
+                f.subject = f.seconds == 0 || f.subject == subject ? subject : nil
+                if f.seconds == 0 { f.early = hour }
                 f.late = hour
-                f.dives += 1
+                if !s.wentOn { f.dives += 1 }
                 f.seconds += s.focusedSeconds
-                f.longest = max(f.longest, s.focusedSeconds)
+                f.longest = max(f.longest, s.wholeSeconds)
                 f.first = f.first || i == 0
                 if let t = e.tamed { f.tamed.append(Strays.name(for: t)) }
                 if e.firstSighting, let m = e.sighting { f.met.append(m.name) }

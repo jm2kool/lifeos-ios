@@ -35,14 +35,17 @@ extension Store {
 
 extension Ship {
     /// One chapter ticked. The others in its block stay on the list, and what's left of its time is a break.
-    func tick(_ i: Todo.Item) {
+    /// If you're down there for it, the dive goes on to the next. Says which block it finished.
+    @discardableResult
+    func tick(_ i: Todo.Item, onward: Bool = true) -> UUID? {
         let now = Date()
-        guard let old = store.block(i.block.id), old.status == .planned else { return }
+        guard let old = store.block(i.block.id), old.status == .planned else { return nil }
+        if onward, goesOn(with: i) { return nil }
         guard let c = store.chapter(i.chapter), let (done, rest) = store.finish(i, at: now) else {
             let free = Todo.free(old.span, at: now)
-            complete(old)
+            complete(old, onward: false)
             if let free { store.toast?.text = said(store.name(i), free) }
-            return
+            return old.id
         }
         withAnimation(.snappy) {
             store.put(rest)
@@ -59,6 +62,7 @@ extension Ship {
             self?.store.put(old)
             self?.store.put(c)
         }
+        return done.id
     }
 
     /// Not done after all: that chapter, and no other.

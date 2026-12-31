@@ -23,8 +23,8 @@ struct LandingScreen: View {
                 }
                 .padding(.top, 8)
                 HStack(spacing: 12) {
-                    Text("+\(Rules.metres(seconds: l.session.focusedSeconds)) m for \(Words.minutes(max(1, l.session.minutes)))")
-                    if l.plunge > 0 { Text("+\(l.plunge) m plunge").foregroundStyle(Color.lamp) } else if l.onTheBell { Text("+\(l.session.bonusM - l.fall - (l.session.gear?.m ?? 0)) m on the bell").foregroundStyle(Color.lamp) }
+                    Text("+\(Rules.metres(seconds: l.seconds)) m for \(Words.minutes(max(1, l.seconds / 60)))")
+                    if l.plunge > 0 { Text("+\(l.plunge) m plunge").foregroundStyle(Color.lamp) } else if l.onTheBell { Text("+\(l.bell) m on the bell").foregroundStyle(Color.lamp) }
                     if l.fall > 0 { Text("+\(l.fall) m free fall").foregroundStyle(Color(hex: Glow.colors[0])) }
                     if dollars > 0 {
                         HStack(spacing: 4) { SandDollar(size: 15); Text("+\(dollars)") }.foregroundStyle(Color.foam)
@@ -40,7 +40,11 @@ struct LandingScreen: View {
                     }
                     .font(.footnote.weight(.medium)).lineLimit(1).minimumScaleFactor(0.75).padding(.top, 5).opacity(step > 0 ? 1 : 0)
                 }
-                GearDid(haul: l.session.gear, grew: l.grew).padding(.top, 7).opacity(step > 0 ? 1 : 0)
+                if !l.earlier.isEmpty {
+                    Text("Done on the way: \(l.earlier.map(\.title).joined(separator: ", "))").font(.footnote.weight(.medium)).foregroundStyle(Color.haze).multilineTextAlignment(.center).lineLimit(2)
+                        .padding(.top, 5).opacity(step > 0 ? 1 : 0).accessibilityIdentifier("on-the-way")
+                }
+                GearDid(haul: l.gear, grew: l.grew).padding(.top, 7).opacity(step > 0 ? 1 : 0)
                 Spacer()
                 // Seen, once you've answered. Then it's about the break.
                 if !answered { VStack(spacing: 7) {
@@ -62,7 +66,7 @@ struct LandingScreen: View {
                 if asks {
                     Text(l.session.title).label(.deep).padding(.top, 20).opacity(step > 1 ? 1 : 0)
                 } else {
-                    BreakOffer(minutes: Rules.breakMinutes(seconds: l.session.focusedSeconds) + (l.session.gear?.air ?? 0)).padding(.top, 20).opacity(step > 0 ? 1 : 0)
+                    BreakOffer(minutes: Rules.breakMinutes(seconds: l.seconds) + (l.gear?.air ?? 0)).padding(.top, 20).opacity(step > 0 ? 1 : 0)
                     HowHard().padding(.top, 14)
                     if l.session.testId != nil, let s = store.book.sessions.first(where: { $0.id == l.session.id }) {
                         Button { Feel.tick(); marking = s } label: {
@@ -200,7 +204,13 @@ struct HowHard: View {
     }
 
     private var chapters: [Chapter] {
-        guard let s = captain.landing?.session else { return [] }
+        guard let l = captain.landing else { return [] }
+        // With the ones finished on the way.
+        var seen = Set<UUID>()
+        return (l.earlier.flatMap(finished) + finished(l.session)).filter { seen.insert($0.id).inserted }
+    }
+
+    private func finished(_ s: Session) -> [Chapter] {
         guard let b = store.block(s.blockId) else { return [store.chapter(s.chapterId)].compactMap { $0 } }
         return b.status == .done ? store.chapters(in: b) : []
     }

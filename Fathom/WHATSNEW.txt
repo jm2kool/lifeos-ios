@@ -1,4 +1,4 @@
-Putting a block off has a limit now: 3 nudges of up to 10 minutes, and 1 longer move.
-Finish 2 chapters in a day and every block gets a second move.
-Past that it still moves, but its dive sinks at half speed until 20 m are made up. From 20 January it's 60 m.
-Every block says what it has left, and its sheet has +5 and +10 min.
+Hold the calendar button, or tap it twice, and it opens into Days, Today, Tests and Chapters.
+It's there on a dive too. Look something up and the clock keeps going.
+Finished a chapter mid-dive? Tap its name, then Done: it goes on to the next one without stopping.
+Putting a block off has a limit now, and every block says what it has left.

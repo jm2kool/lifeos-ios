@@ -27,7 +27,18 @@ final class Ship {
     @ObservationIgnored let cabin = Cabin()
 
     enum Place: Equatable { case plan, now, log }
-    var place: Place = .now { didSet { if place != .now { choice = nil }; if aboard { aboard = false } } }
+    var place: Place = .now {
+        didSet {
+            if place != .now { choice = nil }
+            if aboard { aboard = false }
+            if place == .plan, oldValue != .plan { page = .days }
+            leafing = false
+        }
+    }
+    /// Which page of the plan is open. It starts at the days.
+    var page = PlanScreen.Page.days
+    /// The calendar button has opened into the plan's pages.
+    var leafing = false
     /// The dock's side buttons: there, and back again.
     func toggle(_ p: Place) { place = place == p ? .now : p }
     var showsSettings = false
@@ -193,6 +204,7 @@ final class Ship {
 
     func choose() {
         guard captain.dive == nil, !sailing else { return }
+        leafing = false
         let suggested = store.minutes(for: resting)
         begin(at: suggested ?? usualLength)
         withAnimation(.smooth(duration: 0.45)) { choice = Choice(suggested: suggested) }
@@ -269,8 +281,9 @@ final class Ship {
     }
 
     /// One of today's blocks, done. Its chapters have been gone over, as hard as you last said they were.
-    func complete(_ block: Block) {
+    func complete(_ block: Block, onward: Bool = true) {
         guard let old = store.block(block.id), old.status == .planned else { return }
+        if onward, goesOn(with: old) { return }
         let before = store.chapters(in: old), now = Date()
         var b = old
         b.status = .done

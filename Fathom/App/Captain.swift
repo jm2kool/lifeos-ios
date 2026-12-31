@@ -37,6 +37,11 @@ final class Captain {
         var drag = 0
         /// And for moving its block past the limit.
         var fine = 0
+        /// Chapters finished on the way, before the last one, and all of it together.
+        var earlier: [Session] = []
+        var seconds = 0
+        var bell = 0
+        var gear: Gear.Haul?
     }
 
     /// The time since your last break, while you're not back down.
@@ -54,6 +59,8 @@ final class Captain {
     @ObservationIgnored private var watch: Task<Void, Never>?
     @ObservationIgnored private var leftAt: Date?
     @ObservationIgnored private var locked = false
+    /// The message about moving on, which can only be taken back during the dive.
+    @ObservationIgnored var turned: UUID?
     private static let key = "dive", lullKey = "lull"
 
     /// Reading on this phone while you study: leaving Fathom isn't wandering off.
@@ -161,6 +168,26 @@ final class Captain {
         }
     }
 
+    /// Done with this one, and straight on to `p`. The dive doesn't stop: only what the time from here on is for changes. `finish`
+    /// ticks it off, and says which block that finished.
+    func moveOn(to p: Pick, finish: () -> UUID?) {
+        guard let d = dive, d.isUnderway, d.testId == nil else { return }
+        let date = Date()
+        var s = d.finishedLeg(at: date, block: store.block(d.blockId))
+        if let done = finish() { s?.blockId = done }
+        if let s { store.put(s) }
+        edit { $0.moveOn(at: date, counted: s != nil) }
+        aim(at: p)
+        planAlerts?()
+    }
+
+    /// Not done after all. The clock has run on meanwhile, and all of it is that chapter's again.
+    func goBack(to was: Dive) {
+        guard let d = dive, d.isUnderway, d.id == was.id else { return }
+        if (d.leg?.number ?? 0) > (was.leg?.number ?? 0), let s = store.book.sessions.first(where: { $0.id == was.id(ofLeg: was.leg?.number ?? 0) }) { store.delete(s) }
+        edit { $0.goBack(to: was) }
+    }
+
     func pause() { edit { $0.pause(at: Date()) }; Feel.tap() }
     func resume() { edit { $0.resume(at: Date()) }; Feel.tug() }
 
@@ -186,27 +213,56 @@ final class Captain {
     // MARK: Landing
 
     private func land() {
-        guard let d = dive else { return }
+        guard var d = dive else { return }
+        if let id = turned, store.toast?.id == id { store.toast = nil }
+        // Hardly begun on the last chapter: it ends with the one before it, and there's nothing to ask.
+        let ended = d.endsBefore.flatMap { id in store.book.sessions.first { $0.id == id && $0.deletedAt == nil } }
+        if let s = ended {
+            edit { $0.end(with: s) }
+            d = dive ?? d
+        }
         let block = store.block(d.blockId)
         // There's one already if the app was shut after landing.
-        let saved = store.book.sessions.first { $0.id == d.id }
-        var s = d.landed(saved: saved, block: block)
-        let before = store.sea.worn
+        let saved = ended == nil ? store.book.sessions.first { $0.id == d.id } : nil
+        var s = ended.map(d.last) ?? d.landed(saved: saved, block: block)
         if saved == nil { store.put(s) }
-        let entry = store.sea.log.last { $0.id == s.id }
+        let log = store.sea.log, entry = log.last { $0.id == s.id }
         if saved == nil {
             s.met = entry?.sighting?.name
             store.put(s)
         }
-        let came = d.cameBack(s.focusedSeconds), back = came ? Air.backMetres : 0, drag = d.drag(s.focusedSeconds), fine = s.fineM ?? 0
+        // The chapters finished on the way were part of it too.
+        let ids = Set(d.earlier).subtracting([s.id])
+        let on = log.filter { ids.contains($0.id) }.map(\.session), all = on + [s], entries = log.filter { ids.contains($0.id) || $0.id == s.id }
+        let seconds = all.reduce(0) { $0 + $1.focusedSeconds }, whole = s.wholeSeconds, gear = all.reduce(0) { $0 + ($1.gear?.m ?? 0) }
+        let came = d.cameBack(whole), back = came ? Air.backMetres : 0, drag = d.drag(whole), fine = all.reduce(0) { $0 + ($1.fineM ?? 0) }
         if came { store.put(Breath(id: d.id.beside(2), minutes: Air.backMinutes, at: s.endedAt, kind: .back)) }
         wanted = nil
-        // What the fall added isn't a bonus for the block.
-        let fall = s.plannedMinutes == 0 ? Rules.fall(seconds: s.focusedSeconds) : 0, bonus = s.bonusM - fall - (s.gear?.m ?? 0) - back + drag + fine
-        landing = Landing(session: s, from: entry?.seaFrom ?? 0, to: entry?.seaTo ?? 0, dollars: (entry.map { Purse.earned($0.to) - Purse.earned($0.from) } ?? 0) + (s.gear?.dollars ?? 0), met: entry?.sighting, firstTime: entry?.firstSighting ?? false,
-                          stray: s.strayPushes > 0 ? s.blockId : nil, plunge: s.strayPushes > 0 ? bonus : 0, onTheBell: s.strayPushes == 0 && bonus > 0, fall: fall, light: Light(s), block: block,
-                          grew: (s.gear?.worn ?? []).compactMap(Ware.named).filter { Gear.perk($0.slot) != nil && Gear.level(seconds: before[$0.key] ?? 0) < store.level($0) }, prizes: store.award(for: s), back: back, drag: drag, fine: fine)
-        if s.strayPushes > 0, bonus > 0 { Feel.plunge(s.strayPushes) } else { Feel.arrive() }
+        // What the fall added isn't a bonus for the block. Neither is anything else that's said on a line of its own.
+        let fall = s.plannedMinutes == 0 ? Rules.fall(seconds: whole) : 0
+        let extra = all.reduce(0) { $0 + $1.bonusM }, bonus = max(0, extra - fall - gear - back + drag + fine), pushes = all.map(\.strayPushes).max() ?? 0
+        var haul = s.gear
+        haul?.m = gear
+        haul?.dollars = all.reduce(0) { $0 + ($1.gear?.dollars ?? 0) }
+        let worn = store.sea.worn, grew = (haul?.worn ?? []).compactMap(Ware.named).filter { w in
+            Gear.perk(w.slot) != nil && Gear.level(seconds: max(0, (worn[w.key] ?? 0) - seconds)) < store.level(w)
+        }
+        var l = Landing(session: s, from: entries.first { $0.session.subjectId == s.subjectId }?.seaFrom ?? 0, to: entry?.seaTo ?? 0)
+        if let first = entries.first, let last = entries.last { l.dollars = Purse.earned(last.to) - Purse.earned(first.from) + (haul?.dollars ?? 0) }
+        l.met = entry?.sighting
+        l.firstTime = entry?.firstSighting ?? false
+        l.stray = s.strayPushes > 0 ? s.blockId : nil
+        l.plunge = pushes > 0 ? bonus : 0
+        l.onTheBell = pushes == 0 && bonus > 0
+        l.fall = fall
+        l.light = Light(s)
+        l.block = block
+        l.grew = grew
+        l.prizes = store.award(for: s)
+        (l.back, l.drag, l.fine) = (back, drag, fine)
+        (l.earlier, l.seconds, l.bell, l.gear) = (on, seconds, bonus, haul)
+        landing = l
+        if pushes > 0, bonus > 0 { Feel.plunge(pushes) } else { Feel.arrive() }
         diveAlerts()
     }
 

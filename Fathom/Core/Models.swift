@@ -134,6 +134,8 @@ struct Session: SyncRow {
     var gear: Gear.Haul?
     /// Metres taken off for moving the block past the limit. They're out of `bonusM` already.
     var fineM: Int?
+    /// How long the whole dive was, on the last chapter of one that went through several. 0 on the ones before it. Nil for any other dive.
+    var diveSeconds: Int?
     /// How many times the block had been put off when the dive began.
     var strayPushes = 0
     var outcome: Outcome?
@@ -143,6 +145,10 @@ struct Session: SyncRow {
 
     var metres: Int { Rules.metres(seconds: focusedSeconds) + bonusM }
     var minutes: Int { focusedSeconds / 60 }
+    /// For what a dive brings: several chapters in a row are one dive, and it's the last one that lands.
+    var wholeSeconds: Int { diveSeconds ?? focusedSeconds }
+    /// Finished on the way, with the dive going on after it.
+    var wentOn: Bool { diveSeconds == 0 }
 }
 
 /// Busy time copied in from Google Calendar by the assistant.

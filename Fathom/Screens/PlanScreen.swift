@@ -2,7 +2,9 @@ import SwiftUI
 
 /// The surface: days, what's on today, tests and chapters.
 struct PlanScreen: View {
-    enum Page: String, CaseIterable, Identifiable { case days = "Days", today = "Today", tests = "Tests", chapters = "Chapters"; var id: Self { self } }
+    enum Page: String, CaseIterable, Identifiable { case days = "Days", today = "Today", tests = "Tests", chapters = "Chapters"; var id: Self { self }
+        var symbol: String { switch self { case .days: "calendar.day.timeline.left"; case .today: "checklist"; case .tests: "graduationcap"; case .chapters: "books.vertical" } }
+    }
     enum Sheet: Identifiable {
         case block(Block, new: Bool), exam(Exam, new: Bool), chapter(Chapter, new: Bool)
         var id: UUID { switch self { case .block(let b, _): b.id; case .exam(let e, _): e.id; case .chapter(let c, _): c.id } }
@@ -10,7 +12,8 @@ struct PlanScreen: View {
 
     @Environment(Ship.self) private var ship
     @Environment(Store.self) private var store
-    @State private var page = Page.days
+    /// On the ship, so the calendar button can go straight to one.
+    private var page: Page { get { ship.page } nonmutating set { ship.page = newValue } }
     @State private var day = Calendar.current.startOfDay(for: Date())
     @State private var sheet: Sheet?
 

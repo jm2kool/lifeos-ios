@@ -47,6 +47,8 @@ struct Dive: Codable, Equatable, Sendable {
     var part: Bool?
     /// What you had on when you went down.
     var kit: Gear.Kit?
+    /// Where this chapter began, if others were finished on the way.
+    var leg: Leg?
 
     init(id: UUID = UUID(), block: Block? = nil, title: String, subjectId: UUID? = nil, chapterId: UUID? = nil, startedAt: Date,
          plannedMinutes: Int, strayPushes: Int = 0, fromDepth: Int = 0) {
@@ -117,8 +119,10 @@ struct Dive: Codable, Equatable, Sendable {
     /// When it will be over if nothing stops it.
     func endsAt(from now: Date) -> Date { now.addingTimeInterval(remaining(at: now)) }
     func depth(at now: Date) -> Int {
-        let s = Int(focused(at: now))
-        return fromDepth + Rules.metres(seconds: s) + (free ? Rules.fall(seconds: s) : 0) + (kit?.metres(seconds: s) ?? 0) - drag(s) - fine(s)
+        // What the chapters before this one sank is in `fromDepth` already.
+        let s = max(before, Int(focused(at: now))), here = s - before
+        return fromDepth + Rules.metres(seconds: here) + (free ? Rules.fall(seconds: s) - Rules.fall(seconds: before) : 0) + (kit?.metres(seconds: s) ?? 0) - (kit?.metres(seconds: before) ?? 0)
+            - drag(s) + drag(before) - fine(here)
     }
 
     mutating func pause(at now: Date) {
@@ -197,15 +201,30 @@ struct Dive: Codable, Equatable, Sendable {
     func landed(saved: Session?, block: Block?) -> Session { saved ?? session(outcome: answer, block: block) }
 
     func session(outcome: Session.Outcome?, block: Block?) -> Session {
-        let seconds = Int(banked.rounded())
-        var s = Session(id: id, blockId: blockId, subjectId: subjectId, chapterId: chapterId, title: title, startedAt: startedAt,
-                        endedAt: max(startedAt, endedAt ?? startedAt), focusedSeconds: seconds, plannedMinutes: plannedSeconds / 60,
-                        driftCount: driftCount, driftSeconds: driftSeconds, strayPushes: strayPushes, outcome: outcome)
+        session(outcome: outcome, block: block, seconds: Int(banked.rounded()), ended: endedAt, goesOn: false)
+    }
+
+    /// `whole` is how long the dive has been. This chapter gets what the ones before it didn't. `goesOn` is for one finished on the way.
+    func session(outcome: Session.Outcome?, block: Block?, seconds whole: Int, ended: Date?, goesOn: Bool) -> Session {
+        let seconds = max(0, whole - before), began = leg?.at ?? startedAt
+        // 0 is no limit, so a chapter on a dive with one gets at least a minute.
+        let planned = free ? 0 : goesOn ? max(1, seconds / 60) : leg == nil ? plannedSeconds / 60 : max(1, (plannedSeconds - before) / 60)
+        var s = Session(id: goesOn ? id(ofLeg: leg?.number ?? 0) : id, blockId: blockId, subjectId: subjectId, chapterId: chapterId, title: title, startedAt: began,
+                        endedAt: max(began, ended ?? began), focusedSeconds: seconds, plannedMinutes: planned,
+                        driftCount: driftCount - (leg?.drifts ?? 0), driftSeconds: driftSeconds - (leg?.driftSeconds ?? 0), strayPushes: strayPushes, outcome: outcome)
         s.testId = testId
-        s.bonusM = carriesOn == true ? 0 : Rules.bonus(block: part == true && (block?.pushCount ?? 0) > 0 ? nil : block, startedAt: startedAt, focusedSeconds: seconds)
-        if free { s.bonusM += Rules.fall(seconds: seconds) }
-        if let h = kit?.haul(seconds: seconds) { s.gear = h; s.bonusM += h.m }
-        s.bonusM += (cameBack(seconds) ? Air.backMetres : 0) - drag(seconds) - fine(seconds)
+        if goesOn { s.diveSeconds = 0 } else if leg != nil { s.diveSeconds = whole }
+        s.bonusM = carriesOn == true ? 0 : Rules.bonus(block: part == true && (block?.pushCount ?? 0) > 0 ? nil : block, startedAt: began, focusedSeconds: seconds)
+        if free { s.bonusM += Rules.fall(seconds: whole) - Rules.fall(seconds: before) }
+        if var h = kit?.haul(seconds: whole) {
+            if before > 0, let had = kit?.haul(seconds: before) { h.m -= had.m; h.dollars = max(0, h.dollars - had.dollars) }
+            // The break comes at the end.
+            if goesOn { h.air = 0 }
+            s.gear = h
+            s.bonusM += h.m
+        }
+        // Coming back on time counts once for the dive, when it lands.
+        s.bonusM += (!goesOn && cameBack(whole) ? Air.backMetres : 0) - drag(whole) + drag(before) - fine(seconds)
         if fine(seconds) > 0 { s.fineM = fine(seconds) }
         return s
     }

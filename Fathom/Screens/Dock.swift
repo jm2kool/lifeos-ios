@@ -12,6 +12,7 @@ struct Dock: View {
             HStack(spacing: 10) {
                 switch captain.dive?.phase {
                 case .down, .paused, .adrift: diving
+                case .arrived where ship.place == .plan: waiting
                 case .arrived: landed
                 case .resting where ship.place == .now: resting
                 default: idle
@@ -22,6 +23,7 @@ struct Dock: View {
         .animation(.bouncy(duration: 0.5, extraBounce: 0.05), value: ship.place)
         .animation(.bouncy(duration: 0.5, extraBounce: 0.05), value: captain.dive?.phase)
         .animation(.bouncy(duration: 0.5, extraBounce: 0.05), value: captain.dive?.asksIfDone)
+        .animation(.bouncy(duration: 0.5, extraBounce: 0.05), value: ship.choice != nil)
     }
 
     // MARK: Nothing going on
@@ -32,7 +34,7 @@ struct Dock: View {
     @ViewBuilder private var idle: some View {
         // The same three buttons while you choose how deep to go, so nothing jumps.
         let choosing = ship.choice != nil
-        round(choosing ? "xmark" : "calendar", choosing ? "Back" : "Plan", on: ship.place == .plan) { choosing ? ship.stopChoosing() : ship.toggle(.plan) }.glassEffectID("left", in: glass)
+        CalendarKey(glass: glass)
         if ship.place == .now {
             DiveButton(minutes: choosing ? ship.actual : nil, about: ship.aim == .open ? nil : store.title(ship.aim), lit: choosing || !eating) {
                 choosing ? ship.go() : ship.choose()
@@ -59,11 +61,34 @@ struct Dock: View {
 
     @ViewBuilder private var diving: some View {
         let paused = captain.dive?.phase != .down
-        round(paused ? "play.fill" : "pause.fill", paused ? "Carry on" : "Pause", on: paused) { paused ? captain.resume() : captain.pause() }
-            .glassEffectID("left", in: glass)
-        HoldButton(title: "Hold to come up") { captain.surface() }
-            .overlay { if captain.dive?.free == true { GlimmerRim().opacity(paused ? 0.3 : 0.8) } }
+        CalendarKey(glass: glass)
+        if ship.place == .plan {
+            // Looking something up. The clock runs on, and this is the way back to it.
+            wide(lit: false) { Feel.tick(); ship.place = .now } label: {
+                HStack(spacing: 9) {
+                    if let d = captain.dive {
+                        Text(Words.clock(d.free ? d.focused(at: captain.now) : d.remaining(at: captain.now), up: d.free)).font(.dial(17)).foregroundStyle(Color.lamp).fixedSize()
+                    }
+                    Text("Back to it").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.foam).lineLimit(1).minimumScaleFactor(0.8)
+                }
+                .padding(.horizontal, 10)
+            }
             .glassEffectID("main", in: glass)
+            .accessibilityLabel("Back to the dive").accessibilityIdentifier("back-to-dive")
+        } else {
+            HoldButton(title: "Hold to come up") { captain.surface() }
+                .overlay { if captain.dive?.free == true { GlimmerRim().opacity(paused ? 0.3 : 0.8) } }
+                .glassEffectID("main", in: glass)
+        }
+        round(paused ? "play.fill" : "pause.fill", paused ? "Carry on" : "Pause", on: paused) { paused ? captain.resume() : captain.pause() }
+            .glassEffectID("right", in: glass)
+    }
+
+    /// It landed while you were in the plan. Whatever you were doing there isn't cut short.
+    private var waiting: some View {
+        wide(lit: true) { ship.place = .now } label: { Text("You've landed. Come and see").font(.system(size: 17, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 10) }
+            .glassEffectID("main", in: glass)
+            .accessibilityIdentifier("see-landing")
     }
 
     @ViewBuilder private var landed: some View {
@@ -81,7 +106,7 @@ struct Dock: View {
     }
 
     @ViewBuilder private var resting: some View {
-        round("calendar", "Plan", on: false) { ship.toggle(.plan) }.glassEffectID("left", in: glass)
+        CalendarKey(glass: glass)
         wide(lit: false) { captain.endBreak() } label: { Text("Break's over").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.foam) }
             .glassEffectID("main", in: glass)
             .accessibilityIdentifier("endbreak")

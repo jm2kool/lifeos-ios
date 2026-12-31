@@ -194,7 +194,7 @@ enum Purse {
 enum Drift {
     static let chance = 0.45
     static func find(on dive: Session, reached: Int, had: Set<String>) -> Ware? {
-        guard dive.focusedSeconds >= Rules.sightingNeeds else { return nil }
+        guard dive.wholeSeconds >= Rules.sightingNeeds else { return nil }
         let left = Ware.all.filter { $0.isFound && !$0.isRare && $0.sea == nil && $0.from <= reached && !had.contains($0.key) }.sorted { ($0.from, $0.key) < ($1.from, $1.key) }
         guard !left.isEmpty else { return nil }
         var s = Seed(dive.id)
@@ -207,7 +207,7 @@ enum Drift {
 
     /// Something that only drifts by in this sea, which comes before anything else. The hat turns up as soon as it's deep enough there.
     static func find(on dive: Session, in sea: Realm, depth: Int, had: Set<String>) -> Ware? {
-        guard dive.focusedSeconds >= Rules.sightingNeeds else { return nil }
+        guard dive.wholeSeconds >= Rules.sightingNeeds else { return nil }
         let home = Ware.all.filter { $0.sea == sea }
         guard let w = home.first(where: { $0.from <= depth && !had.contains($0.key) }) else { return nil }
         var s = Seed(dive.id)
@@ -219,7 +219,7 @@ enum Drift {
     /// The first dive that could bring some always does.
     static func rare(on dive: Session, reached: Int, had: Set<String>) -> Ware? {
         guard let g = dive.gear else { return nil }
-        let all = Ware.all.filter(\.isRare), left = all.filter { $0.from <= reached && ($0.long ?? 0) * 60 <= dive.focusedSeconds && !had.contains($0.key) }
+        let all = Ware.all.filter(\.isRare), left = all.filter { $0.from <= reached && ($0.long ?? 0) * 60 <= dive.wholeSeconds && !had.contains($0.key) }
         guard let best = left.max(by: { ($0.from, $0.key) < ($1.from, $1.key) }) else { return nil }
         var s = Seed(dive.id)
         for _ in 0..<17 { _ = s.unit() }

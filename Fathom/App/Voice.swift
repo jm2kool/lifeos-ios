@@ -119,7 +119,7 @@ enum Voice {
     static func arrived(_ l: Captain.Landing) -> String {
         if l.plunge > 0 { return "All that weight, gone." }
         if l.onTheBell { return "Right on the bell." }
-        if l.session.focusedSeconds < 600 { return "Short ones count." }
+        if l.seconds < 600 { return "Short ones count." }
         return pick(["Softly down.", "Nice and quiet down here.", "That's you, further than before.", "Good dive."], l.session.id)
     }
 }

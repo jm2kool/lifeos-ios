@@ -72,7 +72,7 @@ again. If they want the rule itself changed, that's `Core/Delay.swift` and `fath
 | `tests` | Tests; each is a wreck on the chart | `title`, `subject_id`, `held_at`, `chapter_ids`, `done_at`, `minutes` (how long the paper is), `score`, `out_of`. Leave `debriefed_at` to the app: empty means it still asks how the test went |
 | `blocks` | Study blocks. `nudges`, `moves` and `fine_m` are what's been used of the limit on putting it off, and what that cost: leave them alone | `subject_id`, `chapter_ids` (the one chapter it's for; `chapter_id` follows), `test_id`, `title` (optional), `start_at`, `end_at`, `status` (`planned`, `done`, `let_go`) |
 | `block_moves` | Every move of a block, by whom, and whether it counted. Read only | |
-| `sessions` | What was really focused on, written by the app. `planned_minutes` 0 means a dive with no limit. `test_id` means a past paper for that test, with `score` and `out_of` once it's marked. `gear` is what they had on and what it added; its metres are in `bonus_m` already. `fine_m` is what it lost for its block being moved past the limit, out of `bonus_m` already. Read only | |
+| `sessions` | What was really focused on, written by the app. `planned_minutes` 0 means a dive with no limit. `test_id` means a past paper for that test, with `score` and `out_of` once it's marked. `gear` is what they had on and what it added; its metres are in `bonus_m` already. `fine_m` is what it lost for its block being moved past the limit, out of `bonus_m` already. A dive can go through several chapters, with a row for each: `dive_seconds` is how long all of it was, on the last one, and 0 on those before. Read only | |
 | `calendar_events` | Your copy of Google Calendar, apart from study. Grey in the app, and can't be started | `external_id`, `title`, `start_at`, `end_at`, `all_day` |
 | `requests` | What they asked you for in the app. `wish` is `move_meal`, `move_study`, `decide` or `plan_revision`; `item_ids` are the blocks or events it's about, or the chapters for `plan_revision` | Use `answer()` |
 | `settings` | One row: timezone, meals (`meals` every day, `meal_days` for single days; use `set_meal()`), day range, `focus_minutes` (length of a new block), `dive_minutes` (the length they last chose), `pack` (what goes in the bag for a test; null is the usual list), `look` (what they're wearing and what's on the sub, slot to key; read only) | |
@@ -349,6 +349,9 @@ fit. `Widget/preview/art.sh` redraws the pictures in `Widget/art` from the app's
 - **Dive** asks how deep (`LengthScreen`). The water over the sub is the dive: slide it up for longer, over the top for no limit.
   Lengths and levels are in `Core/Length.swift`, the surface is `Art/Swell.swift`. The water that asks how hard a chapter was is `Art/Tide.swift`; up is
   deeper in both.
+- **The calendar button** (`CalendarKey`) opens the plan with a tap. Held, or tapped twice, its glass grows into the plan's four pages, to go straight to one.
+  It's in the same place on a dive, where a tap opens the pages too. The plan then lies over the dive, the clock runs on in the dock, and "Back to it" goes back.
+  If the dive lands meanwhile, the plan stays until you go and see.
 - **No limit** can't be tapped. Three clamps hold the line, and Dive has to be held while they open (`DiveButton`); let go early and they shut. Links, Shortcuts and VoiceOver start it directly.
 - A tap on the sub opens it (`App/Aboard.swift`, `Hatch`): the sea closes in on the window and melts into the cabin (`Art/Cabin*.swift`, `CabinScreen`), only
   from the first screen with no dive on. You walk about, furniture is there once you're deep enough, treasures are hidden in `CabinSpot.places`, finds stand
@@ -380,6 +383,15 @@ fit. `Widget/preview/art.sh` redraws the pictures in `Widget/art` from the app's
 The name at the top while choosing how deep, and during a dive, opens `PickSheet`: what's left on the to-do list first, then any subject and chapter, or open
 water. A chapter that's on the list counts as that line. If its block has others, finishing the dive only ticks off that one (`Dive.part`). Changing it halfway
 keeps the clock and everything done so far, and moves you to the other sea. A past paper can't be changed.
+
+**Done, and on to the next** (the owner asked for this: stopping to start a new dive is where the procrastinating begins). Mid-dive the sheet has Done at the
+top. It ticks off what you're on, through `Ship.tick` or `Ship.complete` like any other tick, and goes on to the next thing on the list (`Pick.next`). The clock
+doesn't stop, and Undo takes it back. Ticking it in Today mid-dive does the same.
+
+- Each chapter gets a session of its own with the time that went into it (`Core/Leg.swift`, `App/Onward.swift`), so they add up to what one long dive gives.
+- What a dive brings comes once, when it lands, for all of it: the break, whoever turns up, the light, and the metres for coming back on time.
+- What comes after the first is like going straight on after landing: no bonus for being on time or for finally starting.
+- Come up within 30 seconds of moving on, and the dive ends with the chapter before.
 
 ## No limit
 

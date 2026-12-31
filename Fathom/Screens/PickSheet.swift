@@ -23,11 +23,14 @@ struct PickPill: View {
     }
 }
 
-/// Today's list first. Further down, any subject and any chapter.
+/// Mid-dive, a way to finish the one you're on. Then today's list. Further down, any subject and any chapter.
 struct PickSheet: View {
     @Environment(Store.self) private var store
+    @Environment(Ship.self) private var ship
     @Environment(\.dismiss) private var dismiss
     var current: Pick
+    /// Finished, and on to the next one. Only mid-dive, and only with something to finish.
+    var done: (() -> Void)?
     var take: (Pick) -> Void
     @State private var subject: UUID?
 
@@ -36,6 +39,7 @@ struct PickSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text("What are you diving for?").font(.story(24, .medium)).foregroundStyle(Color.foam).accessibilityAddTraits(.isHeader).padding(.bottom, 18)
+                if let done { finish(done).padding(.bottom, 26) }
                 Text("To do").label()
                 if today.isEmpty, missed.isEmpty { Text("Nothing left on today's list.").font(.subheadline).foregroundStyle(Color.haze).frame(minHeight: 48) }
                 ForEach(today) { i in line(i, Words.span(i.span)) }
@@ -57,6 +61,26 @@ struct PickSheet: View {
         .scrollIndicators(.hidden)
         .presentationDetents([.large]).presentationDragIndicator(.visible)
         .onAppear { subject = current.subject ?? store.subjects.first?.id }
+    }
+
+    private func finish(_ done: @escaping () -> Void) -> some View {
+        let next = ship.upNext
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("You're on").label()
+            HStack(spacing: 12) {
+                Circle().fill(store.color(current.subject)).frame(width: 9, height: 9)
+                Text(ship.captain.dive?.title ?? store.title(current)).font(.system(size: 19, weight: .semibold)).foregroundStyle(Color.foam).fixedSize(horizontal: false, vertical: true)
+            }
+            Button { dismiss(); done() } label: {
+                VStack(spacing: 2) {
+                    Text("Done").font(.system(size: 17, weight: .bold))
+                    Text(next.map { "Next: \(store.title($0))" } ?? "That's the whole list").font(.caption.weight(.semibold)).opacity(0.75).lineLimit(1)
+                }
+                .foregroundStyle(Color(hex: "#241503")).padding(.horizontal, 16).frame(maxWidth: .infinity, minHeight: 58).contentShape(Capsule())
+            }
+            .buttonStyle(.plain).lampGlass(true).accessibilityIdentifier("done-next")
+            Text("The clock keeps going.").font(.caption).foregroundStyle(Color.haze)
+        }
     }
 
     private func line(_ i: Todo.Item, _ when: String) -> some View {

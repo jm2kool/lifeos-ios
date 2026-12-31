@@ -70,7 +70,9 @@ struct DiveScreen: View {
                 bottle = store.bottle(for: d.subjectId)
             }
             .task { await hint() }
-            .sheet(isPresented: $picking) { PickSheet(current: Pick(block: d.blockId, chapter: d.chapterId, subject: d.subjectId)) { captain.aim(at: $0) } }
+            .sheet(isPresented: $picking) {
+                PickSheet(current: Pick(block: d.blockId, chapter: d.chapterId, subject: d.subjectId), done: ship.onNow == nil ? nil : { ship.doneAndOn() }) { captain.aim(at: $0) }
+            }
             .onChange(of: captain.welcomeBack) { _, away in if let away { back(away) } }
         }
     }
