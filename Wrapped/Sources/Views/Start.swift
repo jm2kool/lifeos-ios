@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import UIKit
 
 struct StartView: View {
     @Environment(Store.self) private var store
@@ -107,6 +108,7 @@ private struct ExportSheet: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var picking = false
+    @State private var pasting = false
     @State private var failed: String?
 
     var body: some View {
@@ -117,10 +119,17 @@ private struct ExportSheet: View {
                     step(2, "Scroll to the bottom and tap Export All Health Data. It can take a few minutes.")
                     step(3, "When the share sheet appears, choose Save to Files.")
                     step(4, "Come back here and choose export.zip.")
+                    if let failed { Text(failed).foregroundStyle(.red) }
                 } footer: {
-                    Text("The file is read on this phone and isn't uploaded or kept. If the picker won't open the file, hold Wrapped in LiveContainer, open its settings and turn on Fix File Picker. Totals can differ a little from Health's, because an iPhone and a Watch count the same walk.")
+                    Text("The file is read on this phone and isn't uploaded or kept. Totals can differ a little from Health's, because an iPhone and a Watch count the same walk.")
                 }
-                if let failed { Text(failed).foregroundStyle(.red) }
+                Section {
+                    PasteButton(supportedContentTypes: [.zip, .xml, .fileURL, .data]) { paste($0) }
+                        .disabled(pasting)
+                    if pasting { ProgressView("Copying it in") }
+                } header: { Text("If Open does nothing") } footer: {
+                    Text("In Files, hold export.zip and tap Copy. Then come back and tap Paste. This doesn't use the file picker at all.")
+                }
             }
             .navigationTitle("Use a Health export").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } } }
@@ -128,14 +137,35 @@ private struct ExportSheet: View {
                 Button { picking = true } label: { Text("Choose export.zip").font(.headline).frame(maxWidth: .infinity).frame(height: 36) }
                     .buttonStyle(.glassProminent).tint(Color(0xFF2E63)).padding(.horizontal, 20).padding(.bottom, 8)
             }
-            .fileImporter(isPresented: $picking, allowedContentTypes: [.zip, .xml, .data]) { r in
-                switch r {
-                case .success(let u): dismiss(); store.importExport(u)
-                case .failure(let e): failed = e.localizedDescription
+            .sheet(isPresented: $picking) {
+                FilePicker { u in
+                    picking = false
+                    if let u { dismiss(); store.importExport(u, ours: true) }
                 }
+                .ignoresSafeArea()
             }
         }
         .presentationDetents([.large])
+    }
+    private func paste(_ items: [NSItemProvider]) {
+        failed = nil
+        let kinds = [UTType.zip, .xml, .data].map(\.identifier)
+        guard let item = items.first, let kind = kinds.first(where: { item.hasItemConformingToTypeIdentifier($0) }) else {
+            failed = "That isn't a file. In Files, hold export.zip, tap Copy, then try again."
+            return
+        }
+        pasting = true
+        item.loadFileRepresentation(forTypeIdentifier: kind) { url, error in
+            // the file it hands over is gone as soon as this returns, so keep a copy
+            let to = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+            var why = error?.localizedDescription
+            if let url { do { try FileManager.default.copyItem(at: url, to: to) } catch { why = error.localizedDescription } }
+            let problem = why, got = url != nil && why == nil
+            Task { @MainActor in
+                pasting = false
+                if got { dismiss(); store.importExport(to, ours: true) } else { failed = problem ?? "The file couldn't be pasted." }
+            }
+        }
     }
     private func step(_ n: Int, _ t: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 14) {
@@ -143,6 +173,24 @@ private struct ExportSheet: View {
             Text(t)
         }
         .padding(.vertical, 4)
+    }
+}
+
+/// Asks for a copy of the file. SwiftUI's own importer opens the file where it is, which LiveContainer often isn't allowed to do.
+private struct FilePicker: UIViewControllerRepresentable {
+    let done: (URL?) -> Void
+    func makeCoordinator() -> Coordinator { Coordinator(done) }
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let p = UIDocumentPickerViewController(forOpeningContentTypes: [.zip, .xml, .data], asCopy: true)
+        p.delegate = context.coordinator
+        return p
+    }
+    func updateUIViewController(_ p: UIDocumentPickerViewController, context: Context) {}
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        let done: (URL?) -> Void
+        init(_ done: @escaping (URL?) -> Void) { self.done = done }
+        func documentPicker(_ c: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { done(urls.first) }
+        func documentPickerWasCancelled(_ c: UIDocumentPickerViewController) { done(nil) }
     }
 }
 

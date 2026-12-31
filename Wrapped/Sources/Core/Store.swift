@@ -30,10 +30,14 @@ final class Store {
         begin(.health) { try await HealthKitSource.read(year: Self.year) }
     }
 
-    func importExport(_ url: URL) {
-        let open = url.startAccessingSecurityScopedResource()
+    /// `ours` is a copy made for the app, so it goes once it's been read
+    func importExport(_ url: URL, ours: Bool = false) {
+        let open = !ours && url.startAccessingSecurityScopedResource()
         begin(.importing(0)) { [weak self] in
-            defer { if open { url.stopAccessingSecurityScopedResource() } }
+            defer {
+                if open { url.stopAccessingSecurityScopedResource() }
+                if ours { try? FileManager.default.removeItem(at: url) }
+            }
             let read = Task.detached(priority: .userInitiated) {
                 var shown = 0.0
                 return try HealthExport.read(url, year: Self.year) { p in

@@ -13,7 +13,7 @@ at the end. An iPhone app with no server. Nothing leaves the phone.
 1. **HealthKit** (`HealthKitSource`). Needs the app it runs inside to be signed with the HealthKit entitlement. In
    LiveContainer that means LiveContainer's own signature, which a free Apple ID install often lacks. The app says so when it fails.
 2. **Health's own export** (`HealthExport`, `HealthXML`). Health › picture › Export All Health Data, then choose the zip.
-   Needs no entitlement. It is unzipped and read as a stream, so a file over a gigabyte is fine.
+   Needs no entitlement. LiveContainer's file picker can refuse to open anything, so the zip can also be pasted. It is unzipped and read as a stream, so a file over a gigabyte is fine.
 3. **Muse** (`Recap.musePrompt`, `Recap.fromPaste`). Copy a prompt, paste the JSON it answers with.
 
 ## Counting
