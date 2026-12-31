@@ -199,9 +199,9 @@ struct SpiralPage: View {
                         player.paused = true
                         finger = v.location
                         let near = days.indices.min { far(spot($0, g.size), v.location) < far(spot($1, g.size), v.location) }
-                        if near != picked { withAnimation(.snappy(duration: 0.2)) { picked = near } }
+                        if near != picked { withAnimation(.snappy(duration: 0.2)) { self.picked = near } }
                     }
-                    .onEnded { _ in player.paused = false; withAnimation(.smooth(duration: 0.3)) { picked = nil } })
+                    .onEnded { _ in player.paused = false; withAnimation(.smooth(duration: 0.3)) { self.picked = nil } })
             }
             .sensoryFeedback(.selection, trigger: picked)
             .accessibilityElement(children: .ignore)

@@ -89,7 +89,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [stills-a, stills-b, film]
+        part: [stills, film]
     timeout-minutes: 40
     defaults:
       run:
@@ -119,14 +119,12 @@ jobs:
           mkdir -p out
           shot() { env SIMCTL_CHILD_WRAPPED_DEMO=1 SIMCTL_CHILD_WRAPPED_PAGE="$1" \
             xcrun simctl launch --terminate-running-process "$UDID" com.jm2kool.wrapped; sleep "${3:-6}"; xcrun simctl io "$UDID" screenshot "out/$2.png"; }
-          case "${{ matrix.part }}" in
-            stills-a) n=10; pages="intro steps spiral quiz months clock sleep" ;;
-            stills-b) n=20; pages="heart workouts climb energy sound records finale" ;;
-          esac
+          pages=""; [ "${{ matrix.part }}" = stills ] && pages="intro steps spiral quiz months clock sleep heart workouts climb energy sound records finale"
+          n=10
           if [ -n "$pages" ]; then
             shot intro warm 20; rm out/warm.png
             for p in $pages; do shot $p $n-$p; n=$((n+1)); done
-            [ $n -lt 20 ] && { xcrun simctl launch --terminate-running-process "$UDID" com.jm2kool.wrapped; sleep 6; xcrun simctl io "$UDID" screenshot out/00-start.png; }
+            xcrun simctl launch --terminate-running-process "$UDID" com.jm2kool.wrapped; sleep 6; xcrun simctl io "$UDID" screenshot out/00-start.png
           else
             # as it really plays, with everything moving. The quiz waits for an answer, so the film ends there.
             SIMCTL_CHILD_WRAPPED_DEMO=1 SIMCTL_CHILD_WRAPPED_PLAY=1 xcrun simctl launch --terminate-running-process "$UDID" com.jm2kool.wrapped
