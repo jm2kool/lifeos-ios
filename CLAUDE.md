@@ -42,7 +42,7 @@ and entitlements may not work there, so give anything that needs them a fallback
 - Pocket Money: https://github.com/jm2kool/lifeos-ios/releases/download/pocket-money-latest/PocketMoney.ipa
 - To-do: https://github.com/jm2kool/lifeos-ios/releases/download/todo-latest/Todo.ipa
 - Fathom: https://github.com/jm2kool/lifeos-ios/releases/download/fathom-latest/Fathom.ipa
-- Fathom made for iOS 27 (`fathom-27.yml`; needs a phone on iOS 27, so send both): https://github.com/jm2kool/lifeos-ios/releases/download/fathom-27-latest/Fathom.ipa
+- Fathom made for iOS 27 (`fathom-27.yml`; its swipes and dragging need iOS 27): https://github.com/jm2kool/lifeos-ios/releases/download/fathom-27-latest/Fathom.ipa
 - Stubs: https://github.com/jm2kool/lifeos-ios/releases/download/stubs-latest/Stubs.ipa
 - Tab: https://github.com/jm2kool/lifeos-ios/releases/download/tab-latest/Tab.ipa
 - Wrapped: https://github.com/jm2kool/lifeos-ios/releases/download/wrapped-latest/Wrapped.ipa
