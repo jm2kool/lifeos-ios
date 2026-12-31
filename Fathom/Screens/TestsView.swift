@@ -31,6 +31,8 @@ struct TestsView: View {
             VStack(spacing: 34) {
                 ForEach(ahead) { e in
                     Button { Feel.tick(); open(e) } label: { row(e) }.buttonStyle(.plain)
+                        .swipes(e.id.uuidString, right: [Swipe(title: "It's over", symbol: "flag.checkered", color: Color(hex: "#2E8B62")) { over(e) }], full: false,
+                                left: [.delete { remove(e) }, .change { store.exam(e.id).map(open) }])
                 }
             }
             .padding(.horizontal, 22).padding(.top, 26).padding(.bottom, 40)
@@ -50,12 +52,27 @@ struct TestsView: View {
                             .buttonStyle(.plain).accessibilityHint("Change the score")
                             WreckMark(exam: e)
                         }
+                        .swipes(e.id.uuidString, left: [.delete { remove(e) }, Swipe(title: "Score", symbol: "pencil", color: Color(hex: "#3D6FA8")) { ship.debriefing = store.exam(e.id) }])
                     }
                 }
                 .padding(.horizontal, 22).padding(.bottom, 40)
             }
         }
         .scrollIndicators(.hidden)
+        .holdsSwipes()
+    }
+
+    private func over(_ e: Exam) {
+        guard var e = store.exam(e.id) else { return }
+        e.doneAt = Date()
+        store.put(e)
+        ship.debriefing = e
+    }
+
+    private func remove(_ e: Exam) {
+        guard let old = store.exam(e.id) else { return }
+        withAnimation(.snappy) { store.delete(old) }
+        store.toast = .init(text: "Deleted \(old.title).") { store.put(old) }
     }
 
     private func row(_ e: Exam) -> some View {
@@ -104,6 +121,8 @@ struct ChaptersView: View {
     @Environment(Ship.self) private var ship
     @Environment(Store.self) private var store
     var edit: (Chapter) -> Void
+    /// Finds it a time.
+    var plan: (Chapter) -> Void
     @AppStorage("chapters.subject") private var chosen = ""
     /// Only the ones that were this hard. Forgotten when you leave, so nothing stays hidden.
     @State private var only: Effort?
@@ -140,7 +159,12 @@ struct ChaptersView: View {
                         let list = store.chapters(of: s.id).filter { only == nil || $0.felt == only }
                         if !list.isEmpty {
                             if all { header(s) }
-                            ForEach(list) { c in row(c) }
+                            ForEach(list) { c in
+                                let on = store.todo.first { $0.chapter == c.id }
+                                VStack(spacing: 0) {
+                                    row(c).swipes("\(c.id)\(on.map { $0.id + "\($0.done)" } ?? "")", right: [first(c, on)], full: on != nil, left: [.delete { remove(c) }, .change { store.chapter(c.id).map(edit) }])
+                                }
+                            }
                         }
                     }
                 }
@@ -154,6 +178,7 @@ struct ChaptersView: View {
                 }
             }
             .scrollIndicators(.hidden)
+            .holdsSwipes()
         }
         .visitsReef($reef, open: edit)
     }
@@ -200,6 +225,18 @@ struct ChaptersView: View {
         }
         .padding(.top, 20).padding(.bottom, 4)
         .accessibilityAddTraits(.isHeader)
+    }
+
+    /// Ticked here too when it's on today's list. Otherwise it can be given a time.
+    private func first(_ c: Chapter, _ on: Todo.Item?) -> Swipe {
+        guard let on else { return Swipe(title: "Plan", symbol: "calendar.badge.plus", color: Color(hex: "#2E8B62")) { store.chapter(c.id).map(plan) } }
+        return on.done ? .notDone { store.fresh(on).map(ship.untick) } : .done { store.fresh(on).map(ship.tick) }
+    }
+
+    private func remove(_ c: Chapter) {
+        guard let old = store.chapter(c.id) else { return }
+        withAnimation(.snappy) { store.delete(old) }
+        store.toast = .init(text: "Deleted \(old.name).") { store.put(old) }
     }
 
     private func row(_ c: Chapter) -> some View {

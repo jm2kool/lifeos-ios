@@ -22,7 +22,7 @@ struct TodayView: View {
                     .padding(.horizontal, 18).padding(.vertical, 6)
             }
             VStack(spacing: 14) {
-                if !todo.isEmpty { list("To do", "\(todo.filter(store.isDone).count) of \(todo.count) done", todo) }
+                if !todo.isEmpty { list("To do", "\(todo.filter(store.isDone).count) of \(todo.count) done", todo, moves: true) }
                 if !missed.isEmpty {
                     list("Not done", nil, missed)
                     let ask = missed.filter { !store.isAsked($0) }
@@ -36,9 +36,10 @@ struct TodayView: View {
             .padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 40)
         }
         .scrollIndicators(.hidden)
+        .holdsSwipes()
     }
 
-    private func list(_ title: String, _ count: String?, _ items: [Todo.Item]) -> some View {
+    private func list(_ title: String, _ count: String?, _ items: [Todo.Item], moves: Bool = false) -> some View {
         let shape = RoundedRectangle(cornerRadius: 22)
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
@@ -47,14 +48,42 @@ struct TodayView: View {
                 if let count { Text(count).font(.caption.weight(.medium)).foregroundStyle(Color.haze).contentTransition(.numericText()).accessibilityIdentifier("todo-count") }
             }
             .padding(.bottom, 6)
-            ForEach(items) { i in
-                Rectangle().fill(Color.white.opacity(0.07)).frame(height: 0.7)
-                row(i)
-            }
+            if moves { reorder(items) } else { rows(items) }
         }
         .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 4)
         .background(Color.black.opacity(0.5), in: shape)
         .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 0.7))
+    }
+
+    private func rows(_ items: [Todo.Item]) -> some DynamicViewContent {
+        ForEach(items) { i in
+            VStack(spacing: 0) {
+                Rectangle().fill(Color.white.opacity(0.07)).frame(height: 0.7)
+                row(i).swipes("\(i.id)\(i.done)", right: [i.done ? .notDone { flip(i) } : .done { flip(i) }], left: [.delete { store.fresh(i).map(ship.remove) }, .change { store.fresh(i).map { open($0.block) } }])
+            }
+        }
+    }
+
+    /// Hold a line and drag it, and the times change to match. The system's own, from iOS 27.
+    @ViewBuilder private func reorder(_ items: [Todo.Item]) -> some View {
+        #if compiler(>=6.4)
+        if #available(iOS 27, *) {
+            VStack(spacing: 0) { rows(items).reorderable() }
+                .reorderContainer(for: Todo.Item.self) { d in
+                    guard let id = d.sources.first else { return }
+                    if case .before(let next) = d.destination.position { ship.rearrange(id, before: next) } else { ship.rearrange(id, before: nil) }
+                }
+        } else {
+            rows(items)
+        }
+        #else
+        rows(items)
+        #endif
+    }
+
+    private func flip(_ i: Todo.Item) {
+        guard let i = store.fresh(i) else { return }
+        i.done ? ship.untick(i) : ship.tick(i)
     }
 
     private func row(_ i: Todo.Item) -> some View {

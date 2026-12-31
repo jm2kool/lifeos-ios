@@ -44,6 +44,7 @@ struct DaysView: View {
             .scrollPosition($position)
             .scrollDisabled(drag != nil || pinching)
             .scrollIndicators(.hidden)
+            .holdsSwipes()
             .onScrollGeometryChange(for: [CGFloat].self) { [$0.contentOffset.y, $0.containerSize.height - $0.contentInsets.bottom] } action: { _, g in
                 let first = view.room == 0
                 view.y = g[0]
@@ -149,8 +150,23 @@ struct DaysView: View {
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction(named: "Put off an hour") { nudge(b, 3600) }
                 .accessibilityAction(named: "Move an hour earlier") { nudge(b, -3600) }
+                .swipes("\(b.id)\(b.status)\(today(b))", right: tick(b), left: tall(b.span, scale) < 20 ? [] : [.delete { remove(b) }, .change { store.block(b.id).map(open) }])
                 .modifier(place(b.id.uuidString, b.span, p, scale, wide))
         }
+    }
+
+    private func today(_ b: Block) -> Bool { Calendar.current.isDate(b.startAt, inSameDayAs: store.now) }
+
+    /// Only what's on today can be completed, the same as everywhere else.
+    private func tick(_ b: Block) -> [Swipe] {
+        if b.status == .done { return [.notDone { ship.reopen(b) }] }
+        return today(b) ? [.done { ship.complete(b) }] : []
+    }
+
+    private func remove(_ b: Block) {
+        guard let old = store.block(b.id) else { return }
+        withAnimation(.snappy) { store.delete(old) }
+        store.toast = .init(text: "Deleted \(store.title(old)).") { store.put(old) }
     }
 
     private func inHand(_ d: Drag, _ p: Plan, _ scale: CGFloat, _ wide: CGFloat) -> some View {
@@ -280,7 +296,7 @@ struct DaysView: View {
             guard done else { return withAnimation(.snappy) { drag = nil } }
             let later = store.price(d.block, to: d.start).counts
             withAnimation(.snappy) {
-                store.move(d.block, to: d.start)
+                ship.move(d.block, to: d.start)
                 drag = nil
             }
             if later { Feel.plunge(1) } else { Feel.tap() }
@@ -311,7 +327,7 @@ struct DaysView: View {
 
     private func nudge(_ b: Block, _ by: TimeInterval) {
         guard let s = store.schedule.nearestStart(to: b.startAt.addingTimeInterval(by), length: b.duration, busy: store.busy(except: b.id), from: store.now) else { return }
-        withAnimation(.snappy) { store.move(b, to: s) }
+        withAnimation(.snappy) { ship.move(b, to: s) }
     }
 }
 

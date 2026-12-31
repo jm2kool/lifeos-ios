@@ -26,6 +26,140 @@ final class LoopTests: XCTestCase {
         app.buttons["go"].tap()
     }
 
+    /// It's in the "..." at the top of the plan.
+    private func askClaude(_ app: XCUIApplication) {
+        let more = app.buttons["more"].exists ? app.buttons["more"] : app.buttons["More"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 5), "\(app.buttons.allElementsBoundByIndex.map { $0.identifier + "|" + $0.label })")
+        more.tap()
+        let ask = app.buttons["Ask Claude"].firstMatch
+        XCTAssertTrue(ask.waitForExistence(timeout: 5)); sleep(1); snap("more")
+        ask.tap()
+    }
+
+    /// Swiping and rearranging are the system's own, from iOS 27.
+    private func needs27() throws { if ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27 { throw XCTSkip("iOS 27 only") } }
+
+    private func swipe(_ e: XCUIElement, by dx: CGFloat, from x: CGFloat) {
+        let a = e.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5))
+        a.press(forDuration: 0.05, thenDragTo: a.withOffset(CGVector(dx: dx, dy: 0)), withVelocity: .default, thenHoldForDuration: 0.1)
+        sleep(1)
+    }
+
+    private func openPlan(_ app: XCUIApplication, _ page: String) {
+        XCTAssertTrue(app.buttons["Plan"].waitForExistence(timeout: 20))
+        allowAlerts()
+        app.buttons["Plan"].tap()
+        if !app.buttons[page].waitForExistence(timeout: 6) { app.buttons["Plan"].tap() }
+        XCTAssertTrue(app.buttons[page].waitForExistence(timeout: 6))
+        app.buttons[page].tap(); sleep(1)
+    }
+
+    /// The text of a request on the sheet for asking Claude.
+    private func said(_ app: XCUIApplication, _ words: String) -> Bool { app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch.waitForExistence(timeout: 4) }
+
+    /// Swipe a line on Today to tick it, untick it, or delete it. Claude is told about the ticks.
+    func testSwipingToday() throws {
+        try needs27()
+        let app = launch(["FATHOM_TODAY": "1"])
+        openPlan(app, "Today")
+        snap("300-today")
+        let force = app.staticTexts["Force"].firstMatch, circle = app.buttons["complete-Force"]
+        XCTAssertTrue(circle.waitForExistence(timeout: 5))
+        swipe(force, by: 90, from: 0.5); snap("301-right")
+        XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 3), "a swipe shows what it does")
+        app.buttons["Done"].firstMatch.tap(); sleep(1); snap("302-ticked")
+        XCTAssertEqual(circle.label, "Completed Force")
+        XCTAssertEqual(app.buttons["complete-Machines"].label, "Complete Machines", "and no other")
+        swipe(force, by: 90, from: 0.5); snap("303-right-again")
+        XCTAssertTrue(app.buttons["Not done"].firstMatch.waitForExistence(timeout: 3), "now it unticks")
+        app.buttons["Not done"].firstMatch.tap(); sleep(1)
+        XCTAssertEqual(circle.label, "Complete Force")
+        swipe(force, by: 300, from: 0.05); sleep(1); snap("304-all-the-way")
+        XCTAssertEqual(circle.label, "Completed Force", "all the way does it at once")
+        swipe(app.staticTexts["Machines"].firstMatch, by: -150, from: 0.6); snap("305-left")
+        XCTAssertTrue(app.buttons["Change"].firstMatch.waitForExistence(timeout: 3))
+        app.buttons["Delete"].firstMatch.tap(); sleep(1); snap("306-deleted")
+        XCTAssertFalse(app.buttons["complete-Machines"].exists)
+        app.buttons["Undo"].firstMatch.tap(); sleep(1)
+        XCTAssertTrue(app.buttons["complete-Machines"].exists)
+        askClaude(app); sleep(1); snap("307-told")
+        XCTAssertTrue(said(app, "Ticked off: Force"), "Claude is told by itself")
+    }
+
+    /// Hold a line on Today, drag it up, and the times change to match. The meeting in between stays free.
+    func testRearrangingToday() throws {
+        try needs27()
+        let app = launch(["FATHOM_ORDER": "1"])
+        openPlan(app, "Today")
+        snap("310-order")
+        let names = ["Refraction", "The Revolt of 1857", "Quadratics"].map { app.staticTexts[$0].firstMatch }
+        for n in names { XCTAssertTrue(n.waitForExistence(timeout: 5)) }
+        func drag() {
+            let from = names[2].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), to = names[0].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -0.6))
+            from.press(forDuration: 1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.6)
+            sleep(2)
+        }
+        drag(); snap("311-dropped")
+        XCTAssertLessThan(names[2].frame.minY, names[0].frame.minY, "it's first now")
+        XCTAssertLessThan(names[0].frame.minY, names[1].frame.minY, "and the others keep their order")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Quadratics is at'")).firstMatch.exists)
+        app.buttons["Undo"].firstMatch.tap(); sleep(1); snap("312-undone")
+        XCTAssertGreaterThan(names[2].frame.minY, names[1].frame.minY, "Undo puts them all back")
+        drag()
+        XCTAssertLessThan(names[2].frame.minY, names[0].frame.minY)
+        // A finger that moves first scrolls, and moves nothing.
+        app.buttons["Undo"].firstMatch.tap(); sleep(1)
+        let a = names[1].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        a.press(forDuration: 0.05, thenDragTo: a.withOffset(CGVector(dx: 0, dy: -120)), withVelocity: .default, thenHoldForDuration: 0.1)
+        sleep(1)
+        XCTAssertFalse(app.buttons["Undo"].exists, "scrolling isn't dragging")
+        drag()
+        askClaude(app); sleep(1); snap("313-told")
+        XCTAssertTrue(said(app, "Moved: Quadratics"), "Claude is told by itself")
+        XCTAssertTrue(said(app, "Moved to fit: Refraction"))
+    }
+
+    /// The same swipes in Days, on tests and on chapters.
+    func testSwipingElsewhere() throws {
+        try needs27()
+        let app = launch(["FATHOM_TODAY": "1"])
+        openPlan(app, "Days")
+        let tile = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Physics revision'")).firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !tile.isHittable || tile.frame.minY < 230 { app.scrollViews.element(boundBy: 1).swipeDown(); sleep(1) }
+        swipe(tile, by: -150, from: 0.8); snap("320-days-left")
+        XCTAssertTrue(app.buttons["Change"].firstMatch.waitForExistence(timeout: 3))
+        app.buttons["Change"].firstMatch.tap(); sleep(1)
+        XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 4)); app.buttons["save"].tap(); sleep(1)
+        swipe(tile, by: 90, from: 0.3); snap("321-days-right")
+        XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 3))
+        app.buttons["Done"].firstMatch.tap(); sleep(1); snap("322-days-done")
+        XCTAssertTrue(app.buttons["Undo"].firstMatch.exists)
+        app.buttons["Undo"].firstMatch.tap(); sleep(1)
+
+        app.buttons["Tests"].tap(); sleep(1)
+        let test = app.buttons.matching(NSPredicate(format: "label CONTAINS 'History unit test'")).firstMatch
+        swipe(test, by: 100, from: 0.4); snap("323-tests-right")
+        XCTAssertTrue(app.buttons["It's over"].firstMatch.waitForExistence(timeout: 3))
+        swipe(test, by: -100, from: 0.6)
+        swipe(test, by: -150, from: 0.8); snap("324-tests-left")
+        XCTAssertTrue(app.buttons["Delete"].firstMatch.waitForExistence(timeout: 3))
+        app.buttons["Delete"].firstMatch.tap(); sleep(1)
+        XCTAssertFalse(test.exists)
+        app.buttons["Undo"].firstMatch.tap(); sleep(1)
+
+        app.buttons["Chapters"].tap(); sleep(1)
+        let lenses = app.buttons["chapter-Lenses"], force = app.buttons["chapter-Force"]
+        XCTAssertTrue(lenses.waitForExistence(timeout: 4))
+        swipe(lenses, by: 100, from: 0.2); snap("325-chapters-right")
+        XCTAssertTrue(app.buttons["Plan"].allElementsBoundByIndex.isEmpty == false)
+        swipe(force, by: 100, from: 0.2); snap("326-chapters-today")
+        XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 3), "on today's list, so it can be ticked here too")
+        app.buttons["Done"].firstMatch.tap(); sleep(1)
+        app.buttons["Today"].tap(); sleep(1)
+        XCTAssertEqual(app.buttons["complete-Force"].label, "Completed Force")
+    }
+
     private func allowAlerts() {
         let ok = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
         if ok.waitForExistence(timeout: 3) { ok.tap() }
@@ -223,7 +357,7 @@ final class LoopTests: XCTestCase {
         app.buttons["save"].tap()
         sleep(1); snap("35-sent")
         XCTAssertFalse(app.buttons["notice"].exists, "Claude has it now")
-        app.buttons["ask"].tap(); sleep(1); snap("36-waiting")
+        askClaude(app); sleep(1); snap("36-waiting")
         XCTAssertTrue(app.staticTexts["Waiting for Claude"].exists)
     }
 
@@ -430,7 +564,7 @@ final class LoopTests: XCTestCase {
         sleep(1); snap("83-plan")
         app.buttons["save"].tap()
         XCTAssertTrue(app.buttons["plan-revision"].waitForNonExistence(timeout: 5), "Claude has them all now")
-        app.buttons["ask"].tap()
+        askClaude(app)
         XCTAssertTrue(app.staticTexts["Waiting for Claude"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Work and Power (Physics): hard, due'")).firstMatch.exists, "how hard and when")
         sleep(1); snap("84-sent")

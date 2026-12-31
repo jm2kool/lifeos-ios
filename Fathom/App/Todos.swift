@@ -10,7 +10,7 @@ extension Store {
     /// Ticked, and not one you still don't know: that doesn't count until you do.
     func isDone(_ i: Todo.Item) -> Bool { i.done && chapter(i.chapter)?.isUnknown != true }
     /// Claude has been asked for a new time for it and hasn't answered yet.
-    func isAsked(_ i: Todo.Item) -> Bool { waiting.contains { $0.itemIds.contains(i.block.id) } }
+    func isAsked(_ i: Todo.Item) -> Bool { waiting.contains { !$0.isTelling && $0.itemIds.contains(i.block.id) } }
 
     func askToReplan(_ items: [Todo.Item]) -> UUID? {
         guard !items.isEmpty else { return nil }
@@ -21,6 +21,9 @@ extension Store {
         put(a)
         return a.id
     }
+
+    /// The same line as it is now, for a button that may have been drawn a while ago.
+    func fresh(_ i: Todo.Item) -> Todo.Item? { (todo + leftovers).first { $0.id == i.id } }
 
     func finish(_ i: Todo.Item, at now: Date) -> (done: Block, rest: Block)? {
         guard let c = i.chapter, let b = block(i.block.id), b.status == .planned else { return nil }
@@ -54,6 +57,7 @@ extension Ship {
             store.goneOver([c], at: now)
         }
         Feel.arrive()
+        let told = tell([Tell.ticked(c.name, done.span, at: now)], about: [done.id, rest.id])
         store.toast = .init(text: Todo.free(done.span, at: now).map { said(c.name, $0) } ?? "\(c.name), done for today.") { [weak self] in
             // Emptied first, so it doesn't look as if the chapter was taken out of the plan.
             var gone = done
@@ -62,6 +66,7 @@ extension Ship {
             self?.store.put(gone)
             self?.store.put(old)
             self?.store.put(c)
+            self?.untell(told, saying: [Tell.unticked(c.name, done.span)], about: [old.id])
         }
         return done.id
     }
@@ -74,12 +79,13 @@ extension Ship {
             store.put(rest)
             store.put(open)
         }
+        tell([Tell.unticked(store.name(i), open.span)], about: [open.id, rest.id])
     }
 
     private func said(_ name: String, _ free: Date) -> String { "\(name), done. The rest is a break, until \(Words.time(free))." }
 
     /// The simulator checks have nobody signed in.
-    private var playing: Bool {
+    var playing: Bool {
         #if DEBUG
         return Demo.on
         #else

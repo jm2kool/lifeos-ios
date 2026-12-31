@@ -7,7 +7,7 @@ final class Ship {
     static let shared: Ship = {
         #if DEBUG
         if Demo.on {
-            for k in ["dive", "lull", "dayScale", "clashesTold"] { UserDefaults.standard.removeObject(forKey: k) }
+            for k in ["dive", "lull", "dayScale", "clashesTold", "untold"] { UserDefaults.standard.removeObject(forKey: k) }
             let store = Store(file: nil)
             Demo.fill(store)
             let ship = Ship(store: store), open = ProcessInfo.processInfo.environment["FATHOM_OPEN"]
@@ -23,6 +23,8 @@ final class Ship {
     let captain: Captain
     let account = Account()
     let courier: Courier
+    /// Tells Claude about every tick and drag.
+    @ObservationIgnored private(set) var herald: Herald!
     @ObservationIgnored let world = World()
     @ObservationIgnored let cabin = Cabin()
 
@@ -130,6 +132,16 @@ final class Ship {
         self.store = s
         captain = Captain(store: s)
         courier = Courier(store: s, account: account)
+        herald = Herald(owed: (UserDefaults.standard.stringArray(forKey: "untold") ?? []).compactMap(UUID.init(uuidString:)), ways: .init(
+            find: { id in s.book.asks.first { $0.id == id } },
+            save: { s.put($0) },
+            deliver: { [weak self] in await self?.courier.deliver($0) ?? false },
+            wakes: { UserDefaults.standard.bool(forKey: "wakesClaude") },
+            free: { [weak self] in self?.mayLeave ?? false },
+            wake: { await UIApplication.shared.open(Wake.run) },
+            keep: { UserDefaults.standard.set($0.map(\.uuidString), forKey: "untold") },
+            stuck: { if s.toast == nil { s.toast = .init(text: "Claude can't be told just now. It goes by itself once you're back online.") } }))
+        courier.synced = { [weak self] in await self?.herald.online() }
         captain.planAlerts = { [weak self] in self?.planAlerts() }
         captain.wentOver = { [weak self] in self?.wentOver($0) }
         captain.send = { [weak self] in await self?.courier.sync() }
@@ -293,19 +305,22 @@ final class Ship {
             store.goneOver(before, at: now)
         }
         Feel.arrive()
-        store.toast = .init(text: "\(store.title(b)), done for today.") { [weak self] in
+        let name = store.title(b), told = tell([Tell.ticked(name, old.span, at: now)], about: [b.id])
+        store.toast = .init(text: "\(name), done for today.") { [weak self] in
             self?.store.put(old)
             before.forEach { self?.store.put($0) }
+            self?.untell(told, saying: [Tell.unticked(name, old.span)], about: [old.id])
         }
     }
 
     /// Not done after all.
     func reopen(_ block: Block) {
-        guard var b = store.block(block.id) else { return }
+        guard var b = store.block(block.id), b.status == .done else { return }
         b.status = .planned
         b.doneAt = nil
         Feel.tick()
         withAnimation(.snappy) { store.put(b) }
+        tell([Tell.unticked(store.title(b), b.span)], about: [b.id])
     }
 
     /// Lines a chapter up to be gone over again. The Dive button does the rest.
@@ -493,16 +508,17 @@ final class Ship {
         }
     }
 
+    /// Leaving for Shortcuts would stop the clock on a dive, and only an app on the screen may open another.
+    private var mayLeave: Bool { UIApplication.shared.applicationState == .active && captain.dive?.isUnderway != true }
+
     /// A request you've just sent. If the Shortcut is set up, Claude is woken once the request is really there to be found.
     func wake(for ask: UUID) {
         let later = "Claude picks it up next time it looks in."
-        // Leaving for Shortcuts would stop the clock on a dive.
         guard UserDefaults.standard.bool(forKey: "wakesClaude"), captain.dive?.isUnderway != true else { return store.toast = .init(text: "Sent. \(later)") }
         store.toast = .init(text: "Sending, then waking Claude.")
         Task {
             guard await courier.deliver(ask) else { return store.toast = .init(text: "Couldn't send it just now. It goes by itself later, and \(later)") }
-            guard UIApplication.shared.applicationState == .active, captain.dive?.isUnderway != true,
-                  await UIApplication.shared.open(Wake.run) else { return store.toast = .init(text: "Sent, but Shortcuts didn't open. \(later)") }
+            guard mayLeave, await UIApplication.shared.open(Wake.run) else { return store.toast = .init(text: "Sent, but Shortcuts didn't open. \(later)") }
             store.toast = nil
         }
     }

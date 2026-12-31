@@ -18,25 +18,7 @@ struct PlanScreen: View {
     @State private var sheet: Sheet?
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                pages
-                Button { Feel.tick(); ship.asking = .init() } label: { Image(systemName: "text.bubble").font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.foam).frame(width: 44, height: 44).contentShape(Circle()) }
-                    .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Circle())
-                    .accessibilityLabel("Ask Claude").accessibilityIdentifier("ask")
-                Button { add() } label: { Image(systemName: "plus").font(.system(size: 18, weight: .semibold)).foregroundStyle(Color.lamp).frame(width: 44, height: 44).contentShape(Circle()) }
-                    .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Circle())
-                    .accessibilityLabel(page == .chapters ? "Add a chapter" : page == .tests ? "Add a test" : "Add a block")
-                    .accessibilityIdentifier("add")
-            }
-            .padding(.horizontal, 18).padding(.top, 4).padding(.bottom, 10)
-            switch page {
-            case .days: DaysView(day: $day) { sheet = .block($0, new: false) }
-            case .today: TodayView { sheet = .block($0, new: false) }
-            case .tests: TestsView { sheet = .exam($0, new: false) }
-            case .chapters: ChaptersView { sheet = .chapter($0, new: false) }
-            }
-        }
+        framed
         .animation(.smooth(duration: 0.3), value: page)
         .sheet(item: $sheet) { s in
             switch s {
@@ -47,20 +29,82 @@ struct PlanScreen: View {
         }
     }
 
+    /// The page names, a "..." for what's used less, and the plus, which never moves. The system's own bar from iOS 27.
+    @ViewBuilder private var framed: some View {
+        #if compiler(>=6.4)
+        if #available(iOS 27, *) {
+            NavigationStack {
+                content
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) { pages(size: 15) }.visibilityPriority(.high)
+                        ToolbarOverflowMenu { more }
+                        ToolbarItem(placement: .topBarPinnedTrailing) {
+                            Button(addName, systemImage: "plus", action: add).tint(.lamp).accessibilityIdentifier("add")
+                        }
+                    }
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+                    // The sea is behind it.
+                    .containerBackground(.clear, for: .navigation)
+            }
+        } else {
+            plain
+        }
+        #else
+        plain
+        #endif
+    }
+
+    /// The same on iOS 26.
+    private var plain: some View {
+        VStack(spacing: 0) {
+            HStack {
+                pages(size: 14).glassEffect(.regular, in: Capsule())
+                Menu { more } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.foam).frame(width: 44, height: 44).contentShape(Circle()) }
+                    .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Circle())
+                    .accessibilityLabel("More").accessibilityIdentifier("more")
+                Button(action: add) { Image(systemName: "plus").font(.system(size: 18, weight: .semibold)).foregroundStyle(Color.lamp).frame(width: 44, height: 44).contentShape(Circle()) }
+                    .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Circle())
+                    .accessibilityLabel(addName).accessibilityIdentifier("add")
+            }
+            .padding(.horizontal, 18).padding(.top, 4).padding(.bottom, 10)
+            content
+        }
+    }
+
+    private var content: some View {
+        VStack(spacing: 0) {
+            switch page {
+            case .days: DaysView(day: $day) { sheet = .block($0, new: false) }
+            case .today: TodayView { sheet = .block($0, new: false) }
+            case .tests: TestsView { sheet = .exam($0, new: false) }
+            case .chapters: ChaptersView { sheet = .chapter($0, new: false) } plan: { plan(subject: $0.subjectId, chapter: $0.id) }
+            }
+        }
+    }
+
+    @ViewBuilder private var more: some View {
+        Button("Ask Claude", systemImage: "text.bubble") { Feel.tick(); ship.asking = .init() }.accessibilityIdentifier("ask")
+        if page == .days, !Calendar.current.isDateInToday(day) {
+            Button("Go to today", systemImage: "calendar") { Feel.tick(); withAnimation(.snappy) { day = Calendar.current.startOfDay(for: Date()) } }
+        }
+    }
+
+    private var addName: String { page == .chapters ? "Add a chapter" : page == .tests ? "Add a test" : "Add a block" }
+
     /// Four don't fit a segmented control next to the two buttons, so each is only as wide as its word.
-    private var pages: some View {
+    private func pages(size: CGFloat) -> some View {
         HStack(spacing: 0) {
             ForEach(Page.allCases) { p in
                 Button { Feel.tick(); page = p } label: {
-                    Text(p.rawValue).font(.system(size: 14, weight: page == p ? .semibold : .medium)).foregroundStyle(page == p ? Color.foam : .haze).fixedSize()
-                        .padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 44)
+                    Text(p.rawValue).font(.system(size: size, weight: page == p ? .semibold : .medium)).foregroundStyle(page == p ? Color.foam : .haze).fixedSize()
+                        .padding(.horizontal, 7).frame(maxWidth: .infinity, minHeight: 44)
                         .background { if page == p { Capsule().fill(Color.white.opacity(0.16)).padding(4) } }
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).accessibilityAddTraits(page == p ? .isSelected : [])
             }
         }
-        .glassEffect(.regular, in: Capsule())
     }
 
     private func add() {

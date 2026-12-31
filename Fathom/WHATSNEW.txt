@@ -1,4 +1,4 @@
-Hold the calendar button, or tap it twice, and it opens into Days, Today, Tests and Chapters.
-It's there on a dive too. Look something up and the clock keeps going.
-Finished a chapter mid-dive? Tap its name, then Done: it goes on to the next one without stopping.
-Putting a block off has a limit now, and every block says what it has left.
+Hold a line on Plan, Today and drag it: the order changes, and the times with it. Swipe right to tick, left to change or delete.
+Every tick and every drag tells Claude by itself, once Wake Claude is on in Settings.
+The calendar button opens any page of the plan, on a dive too. The plus stays top right, and Ask Claude is in the ... next to it.
+Done on a dive goes straight on to the next chapter, and the clock keeps running.

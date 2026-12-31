@@ -65,6 +65,16 @@ enum Demo {
                 b.blocks = [two, none, block(5, 0, 4, now.addingTimeInterval(86_400)), block(11, 1, 2, day.addingTimeInterval(-7 * 3600))]
                 b.chapters[0] = b.chapters[0].unrated().goneOver(.medium, at: now.addingTimeInterval(-4 * 86_400))
             }
+            if env["FATHOM_ORDER"] != nil {
+                // Three short ones coming up, a quarter of an hour apart. The first has a meeting straight after it.
+                func short(_ n: UInt8, _ s: UInt8, _ c: UInt8, _ minutes: Double) -> Block {
+                    var b = block(n, s, c, Date(timeIntervalSinceReferenceDate: ((now.timeIntervalSinceReferenceDate + minutes * 60) / 300).rounded(.up) * 300))
+                    b.endAt = b.startAt.addingTimeInterval(600)
+                    return b
+                }
+                b.blocks = [short(1, 0, 3, 10), short(2, 2, 0, 35), short(3, 3, 0, 50)]
+                b.events = [CalendarEvent(id: id(61), title: "Call Gran", startAt: b.blocks[0].endAt, endAt: b.blocks[1].startAt)]
+            }
             if env["FATHOM_TESTS"] != nil {
                 // One test handed in this morning, and more on today than anyone needs.
                 b.exams.append(Exam(id: id(92), subjectId: id(101), title: "Biology test", heldAt: now.addingTimeInterval(-4 * 3600), chapterIds: [id(130), id(131)]))

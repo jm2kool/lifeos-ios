@@ -26,7 +26,7 @@ struct WakeSetup: View {
             } footer: { Text("It worked if \(Wake.word) shows up in your chat with Claude.") }
             Section {
                 Toggle("Wake Claude when I send", isOn: $on).disabled(!tried && !on).accessibilityIdentifier("wakesClaude")
-            } footer: { Text(tried ? "Send to Claude then opens Shortcuts for a moment. Offline or during a dive it doesn't, and Claude finds your request next time it looks in." : "Try it first.") }
+            } footer: { Text(tried ? "Send to Claude then opens Shortcuts for a moment. So does ticking something off, or dragging it to another time, a few seconds later. Offline or during a dive nothing opens: a tick or a drag waits until you're back, and anything else is found next time Claude looks in." : "Try it first.") }
         }
         .scrollContentBackground(.hidden)
         .navigationTitle("Wake Claude").navigationBarTitleDisplayMode(.inline)
