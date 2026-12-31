@@ -3,7 +3,7 @@ import Observation
 
 @MainActor @Observable
 final class Store {
-    static let year = 2026
+    nonisolated static let year = 2026
     enum Work: Equatable { case none, health, importing(Double) }
 
     var recap: Recap?
