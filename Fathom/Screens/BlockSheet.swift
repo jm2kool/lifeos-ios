@@ -28,7 +28,8 @@ struct BlockSheet: View {
             .padding(.horizontal, 22).padding(.top, 30).padding(.bottom, 20)
         }
         .safeAreaInset(edge: .bottom) { SheetButton(title: isNew ? "Add it" : "Save") { save() }.disabled(clash != nil && retimed) }
-        .presentationDetents([.medium, .large])
+        // Tall enough for the times and what the block has left to clear the button.
+        .presentationDetents([isNew ? .medium : .fraction(0.75), .large])
         .presentationDragIndicator(.visible)
         .scrollDismissesKeyboard(.interactively)
     }

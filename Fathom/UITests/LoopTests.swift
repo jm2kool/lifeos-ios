@@ -245,7 +245,9 @@ final class LoopTests: XCTestCase {
             tile.tap()
             XCTAssertTrue(app.buttons["nudge-10"].waitForExistence(timeout: 5))
             sleep(1); if i == 0 { snap("39-sheet") }
-            app.buttons["nudge-10"].tap(); sleep(1)
+            app.buttons["nudge-10"].tap()
+            XCTAssertTrue(says.waitForExistence(timeout: 5), "nothing is in the way of the times")
+            sleep(1)
             said.append(says.label)
             if says.label.contains("Past the limit") { snap("39-past-the-limit") }
             app.buttons["save"].tap(); sleep(1)
