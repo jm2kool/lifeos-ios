@@ -19,14 +19,23 @@ defaults:
 
 jobs:
   build:
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
+      - name: Use the newest Xcode
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          [ -z "$XC" ] && XC=/Applications/Xcode.app
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+
+      - name: Test the rules
+        run: swift test > unit.log 2>&1 || { grep -E "error:|failed" unit.log | sort -u | head -60; exit 1; }
+
       - name: Generate the Xcode project
         run: |
-          xcodebuild -version
           brew install xcodegen >/dev/null
           xcodegen generate
 

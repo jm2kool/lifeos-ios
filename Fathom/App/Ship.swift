@@ -7,7 +7,7 @@ final class Ship {
     static let shared: Ship = {
         #if DEBUG
         if Demo.on {
-            for k in ["dive", "dayScale", "clashesTold"] { UserDefaults.standard.removeObject(forKey: k) }
+            for k in ["dive", "lull", "dayScale", "clashesTold"] { UserDefaults.standard.removeObject(forKey: k) }
             let store = Store(file: nil)
             Demo.fill(store)
             let ship = Ship(store: store), open = ProcessInfo.processInfo.environment["FATHOM_OPEN"]
@@ -455,6 +455,7 @@ final class Ship {
             try? await Task.sleep(for: .milliseconds(400))
             guard !Task.isCancelled else { return }
             Alerts.plan(store.blocks.map { ($0, store.title($0), store.revision($0) == nil ? nil : store.chapter($0.chapterId)) }, diving: captain.dive?.blockId, now: Date())
+            captain.leakAlert()
             Alerts.clashes(store.openClashes, now: Date())
             Alerts.again(Revision.reminders(store.rated, blocks: store.book.blocks, tests: store.book.exams, schedule: store.schedule, busy: store.busy(), now: Date()), diving: captain.dive?.isUnderway == true, now: Date())
             Alerts.bedtime(Eve.nextBed(store.exams, now: Date(), calendar: .current), now: Date())
@@ -504,6 +505,7 @@ final class Ship {
         closedAt = nil
         captain.returned()
         store.refresh()
+        captain.mind()
         // The plan follows you when you travel.
         let here = TimeZone.current
         if account.signedIn, courier.lastSync != nil, TimeZone(identifier: store.settings.timezone)?.secondsFromGMT() != here.secondsFromGMT() {

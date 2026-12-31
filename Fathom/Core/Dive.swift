@@ -28,6 +28,15 @@ struct Dive: Codable, Equatable, Sendable {
     private(set) var answer: Session.Outcome?
     /// Minutes of saved air this break is using. Only for a break that isn't the end of a dive.
     private(set) var fromTank: Int?
+    /// How long a break you chose after a dive, and when it began.
+    private(set) var rested: Int?
+    private(set) var restedAt: Date?
+    /// The time after a break this dive put an end to, in case it turns out to be a slip of the finger.
+    var lull: Lull?
+    /// Straight back from a break, on time.
+    var onTime: Bool?
+    /// Begun owing air, so it sinks slower.
+    var heavy: Bool?
     /// Straight on from the dive before, so nothing extra for starting on time or for finally starting.
     var carriesOn: Bool?
     /// A past paper for this test.
@@ -52,12 +61,13 @@ struct Dive: Codable, Equatable, Sendable {
     }
 
     /// A break you'd saved, taken now. It has no dive before it.
-    static func breather(minutes: Int, at now: Date) -> Dive {
+    static func breather(minutes: Int, at now: Date, until end: Date? = nil) -> Dive {
         var d = Dive(title: "Break", startedAt: now, plannedMinutes: 0)
         d.phase = .resting
         d.runningSince = nil
         d.fromTank = minutes
-        d.restEndsAt = now.addingTimeInterval(Double(minutes * 60))
+        d.restedAt = now
+        d.restEndsAt = end ?? now.addingTimeInterval(Double(minutes * 60))
         return d
     }
 
@@ -70,14 +80,24 @@ struct Dive: Codable, Equatable, Sendable {
     }
 
     func remaining(at now: Date) -> TimeInterval { limit - focused(at: now) }
-    /// What it has earned so far.
-    func breakMinutes(at now: Date) -> Int { fromTank ?? earned(Int(focused(at: now).rounded())) }
+    /// What it has earned so far, or how long a break you chose.
+    func breakMinutes(at now: Date) -> Int { fromTank ?? rested ?? earned(Int(focused(at: now).rounded())) }
+    /// What the tank gets for a break used to the end: what you earned and didn't take, or below zero for what came out of it.
+    var kept: Int { fromTank.map { -$0 } ?? rested.map { earned(Int(banked.rounded())) - $0 } ?? 0 }
     /// The break for so many seconds down, with what's in the tank on your back.
     func earned(_ seconds: Int) -> Int { Rules.breakMinutes(seconds: seconds) + (kit?.minutes(seconds: seconds) ?? 0) }
     /// Whether there's a question about the block or chapter before the one about the break.
     var asksIfDone: Bool { phase == .arrived && answer == nil && (blockId != nil || chapterId != nil) }
     /// What's left of the break, to the nearest minute.
-    func restLeft(at now: Date) -> Int { phase == .resting ? max(0, Int(((restEndsAt?.timeIntervalSince(now) ?? 0) / 60).rounded())) : 0 }
+    func restLeft(at now: Date) -> Int {
+        guard phase == .resting, let end = restEndsAt, end > now else { return 0 }
+        guard let from = restedAt else { return Int((end.timeIntervalSince(now) / 60).rounded()) }
+        return max(0, breakMinutes(at: now) - Int((max(0, now.timeIntervalSince(from)) / 60).rounded()))
+    }
+    /// Metres it's slower by, for owing air.
+    func drag(_ seconds: Int) -> Int { heavy == true ? Air.drag(seconds: seconds) : 0 }
+    /// Whether it has been long enough to count as coming back.
+    func cameBack(_ seconds: Int) -> Bool { onTime == true && seconds >= Rules.shakesThemOff }
 
     struct Mark: Equatable, Sendable { var minutes: Int, at: Date }
     /// When you'll have been down for each round number of minutes, if nothing stops the clock. Not one that's about to end anyway.
@@ -94,7 +114,7 @@ struct Dive: Codable, Equatable, Sendable {
     func endsAt(from now: Date) -> Date { now.addingTimeInterval(remaining(at: now)) }
     func depth(at now: Date) -> Int {
         let s = Int(focused(at: now))
-        return fromDepth + Rules.metres(seconds: s) + (free ? Rules.fall(seconds: s) : 0) + (kit?.metres(seconds: s) ?? 0)
+        return fromDepth + Rules.metres(seconds: s) + (free ? Rules.fall(seconds: s) : 0) + (kit?.metres(seconds: s) ?? 0) - drag(s)
     }
 
     mutating func pause(at now: Date) {
@@ -154,10 +174,13 @@ struct Dive: Codable, Equatable, Sendable {
         answer = outcome
     }
 
-    mutating func rest(from now: Date) {
+    mutating func rest(from now: Date, minutes: Int? = nil, until end: Date? = nil) {
         guard phase == .arrived else { return }
+        let n = minutes ?? breakMinutes(at: now)
+        rested = n
+        restedAt = now
         phase = .resting
-        restEndsAt = now.addingTimeInterval(Double(breakMinutes(at: now) * 60))
+        restEndsAt = end ?? now.addingTimeInterval(Double(n * 60))
     }
 
     private mutating func bank(_ now: Date) {
@@ -178,6 +201,7 @@ struct Dive: Codable, Equatable, Sendable {
         s.bonusM = carriesOn == true ? 0 : Rules.bonus(block: part == true && (block?.pushCount ?? 0) > 0 ? nil : block, startedAt: startedAt, focusedSeconds: seconds)
         if free { s.bonusM += Rules.fall(seconds: seconds) }
         if let h = kit?.haul(seconds: seconds) { s.gear = h; s.bonusM += h.m }
+        s.bonusM += (cameBack(seconds) ? Air.backMetres : 0) - drag(seconds)
         return s
     }
 }

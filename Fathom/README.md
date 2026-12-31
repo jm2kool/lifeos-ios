@@ -72,7 +72,7 @@ If something came from Google Calendar, change it there as well, or the next cop
 | `settings` | One row: timezone, meals (`meals` every day, `meal_days` for single days; use `set_meal()`), day range, `focus_minutes` (length of a new block), `dive_minutes` (the length they last chose), `pack` (what goes in the bag for a test; null is the usual list), `look` (what they're wearing and what's on the sub, slot to key; read only) | |
 | `rewards` | What focusing can win them, by `size`: `nice`, `great`, `intense`, `super_intense`. Rows with an `idea` replace one that comes with the app | `title`, `size` |
 | `prizes` | What they've won, one per two hours of focus (`mark`). `used_at` null means it's still waiting. `other` is the second thing in a mystery chest until they pick one. Read only | |
-| `air` | Breaks they've saved. `minutes` in from a dive, or below zero for a break taken since; the sum is what's in the tank. Read only | |
+| `air` | Breaks they've saved. `minutes` in from a dive, or below zero for a break taken since. `kind` says when it's something else: `late` is what leaked when they stayed up after a break, `excused` a break that ran over for a good `reason`, and `back` the minute for coming back on time. Below zero in all is owed. Read only | |
 | `notes` | Lines they wrote to themselves: `kind` is `thought` (parked mid-dive) or `bottle` (left on landing, for the next dive on that subject). `seen_at` null means it's still waiting. Read only | |
 | `finds` | What's aboard the sub: `kind` is `treasure`, `keepsake` (one per test's wreck) or `party` (the last-test party has been). Read only | |
 | `purchases` | What they bought in the shop, by `key`, and the `price` they paid in sand dollars. Read only: never add sand dollars, give things away or put one of these in, even if they ask | |
@@ -246,7 +246,23 @@ time counts, not bonus metres. It's all in `Core/Rewards.swift`.
 Landing asks whether the block's finished, then about the break it earned (`Rules.breaks`): **Break now**, **Save it**, or
 **Keep going**, which saves it and goes straight back down on the same thing. Saved breaks are air in the tank, shown under
 Settings on the first screen when there is any. Tapping it asks how long a break to take, and it starts then. Ending any break early
-puts what's left in the tank. Air doesn't run out by itself. It's in `Core/Air.swift`, `App/Captain.swift` and `Screens/AirSheet.swift`.
+puts what's left in the tank. A break can be any number of minutes, from the tank or after a dive, and says when they'd be back; it ends on the nearest whole
+minute (`Air.ends`). After a dive it can be shorter than what was earned, and the rest is saved, or longer, out of the tank. It's in
+`Core/Air.swift`, `App/Captain.swift` and `Screens/AirSheet.swift`.
+
+### Coming back
+
+They asked for this: breaks should be rewarding and procrastinating shouldn't. When a break is over a `Lull` begins (`Core/Lull.swift`), until they're down again.
+
+- **On time** is a dive begun within two minutes that lasts five: 20 m, a minute of air, and one more in a row (`Air.streak`).
+- **Late**: after those two minutes the tank leaks a minute for a minute, to 15 min below empty at most. A notification says so when it starts.
+- **Owing air**: a dive begun then sinks 25% slower, and the breaks they earn pay it back first. Nothing they have already is ever taken.
+- **Never** over a meal, a calendar event, after the day's end or bedtime before a test, with nothing left to do that day, or in a gap of over half an
+  hour before the first thing left to do: that's a break they planned. Each time one of those ends there are two minutes again.
+- **Something came up** gives a reason, stops the leak and puts back what went, twice a day. It doesn't end the row.
+
+What leaked is worked out again from the plan each time (`Store.leak`), so an event that turns up late in the calendar gives it back. A dive given up in the
+first half minute doesn't stop a leak. Saving a break doesn't start a lull; only having one does.
 
 You spend a break in the aquarium, settled down in front of the big window. There are nine ways of sitting, lying or standing on your hands
 (`Core/Lounge.swift`), picked by the break's id and never the same one twice running. You can get up and walk about while the break

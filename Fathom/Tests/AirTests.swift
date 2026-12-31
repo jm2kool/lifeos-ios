@@ -17,7 +17,7 @@ final class AirTests: XCTestCase {
         XCTAssertEqual(Air.left(b.air), 15)
         b.put(Breath(id: rest, minutes: -4, at: t))
         XCTAssertEqual(Air.left(b.air), 21, "ending it early puts six back")
-        XCTAssertEqual(Air.left([Breath(minutes: 5, at: t), Breath(minutes: -10, at: t)]), 0, "two phones at once can't take it below empty")
+        XCTAssertEqual(Air.balance([Breath(minutes: 5, at: t), Breath(minutes: -10, at: t)]), 0, "two phones at once can't take it below empty")
     }
 
     func testHowMuchYouCanComeUpFor() {

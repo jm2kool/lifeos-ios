@@ -65,6 +65,7 @@ struct RootView: View {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(captain.dive == nil ? 15 : 2))
                 store.refresh()
+                captain.mind()
                 ship.updateSea()
             }
         }

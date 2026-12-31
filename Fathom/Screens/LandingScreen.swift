@@ -32,6 +32,13 @@ struct LandingScreen: View {
                     }
                 }
                 .font(.footnote.weight(.medium)).foregroundStyle(Color.haze).lineLimit(1).minimumScaleFactor(0.75).opacity(step > 0 ? 1 : 0)
+                if l.back > 0 || l.drag > 0 {
+                    VStack(spacing: 3) {
+                        if l.back > 0 { Text("Back on time\(store.streak > 1 ? ", \(store.streak) in a row" : "") · +\(l.back) m · +\(Air.backMinutes) min").foregroundStyle(Color.lamp).accessibilityIdentifier("on-time") }
+                        if l.drag > 0 { Text("−\(l.drag) m, sinking slowly while you owed air").foregroundStyle(Color.coral).accessibilityIdentifier("drag") }
+                    }
+                    .font(.footnote.weight(.medium)).lineLimit(1).minimumScaleFactor(0.75).padding(.top, 5).opacity(step > 0 ? 1 : 0)
+                }
                 GearDid(haul: l.session.gear, grew: l.grew).padding(.top, 7).opacity(step > 0 ? 1 : 0)
                 Spacer()
                 // Seen, once you've answered. Then it's about the break.
@@ -54,7 +61,7 @@ struct LandingScreen: View {
                 if asks {
                     Text(l.session.title).label(.deep).padding(.top, 20).opacity(step > 1 ? 1 : 0)
                 } else {
-                    BreakOffer(minutes: Rules.breakMinutes(seconds: l.session.focusedSeconds) + (l.session.gear?.air ?? 0)).padding(.top, 26).opacity(step > 0 ? 1 : 0)
+                    BreakOffer(minutes: Rules.breakMinutes(seconds: l.session.focusedSeconds) + (l.session.gear?.air ?? 0)).padding(.top, 20).opacity(step > 0 ? 1 : 0)
                     HowHard().padding(.top, 14)
                     if l.session.testId != nil, let s = store.book.sessions.first(where: { $0.id == l.session.id }) {
                         Button { Feel.tick(); marking = s } label: {
@@ -145,15 +152,28 @@ private struct DriftedIn: View {
 
 /// A break doesn't have to be now. There might be a test in the way.
 private struct BreakOffer: View {
+    @Environment(Store.self) private var store
+    @Environment(Captain.self) private var captain
     var minutes: Int
 
     var body: some View {
-        VStack(spacing: 5) {
-            Text("\(minutes) min break earned").font(.story(22, .medium)).foregroundStyle(Color.foam)
-            Text("Have it now, or save it for later. If you keep going, it's saved.").font(.subheadline).foregroundStyle(Color.haze).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        let most = captain.longest
+        VStack(spacing: 12) {
+            VStack(spacing: 5) {
+                Text("\(minutes) min break earned").font(.story(22, .medium)).foregroundStyle(Color.foam)
+                Text(about(most)).font(.subheadline).foregroundStyle(Color.haze).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("offer")
+            if most > 0 { BreakLength(minutes: captain.length, most: most) { captain.wanted = $0 } }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("offer")
+    }
+
+    private func about(_ most: Int) -> String {
+        let air = store.air
+        if most == 0 { return air + minutes < 0 ? "It goes towards the \(Words.minutes(-air)) you owe. \(Words.minutes(-air - minutes)) to go." : "It pays back the last of what you owe." }
+        if air < 0 { return "\(Words.minutes(-air)) of it pays back what you owe." }
+        return air > 0 ? "You can add to it from your tank. What you don't take is saved." : "What you don't take now is saved."
     }
 }
 

@@ -263,6 +263,9 @@ select pg_temp.sync(:A, :rev, '[{"table":"air","id":"80000000-0000-0000-0000-000
 select pg_temp.ok('a saved break travels', jsonb_array_length(:'r'::jsonb->'rejected') = 0 and :'r'::jsonb->'rows'->'air'->0->>'minutes' = '10');
 select pg_temp.sync(:A, 0, '[{"table":"air","id":"80000000-0000-0000-0000-000000000002","fields":{"minutes":-4}}]') \g /dev/null
 select pg_temp.ok('ending one early puts the rest back', sum(minutes) = 6 and count(*) = 2) from fathom.air;
+select pg_temp.sync(:A, 0, '[{"table":"air","id":"80000000-0000-0000-0000-000000000003","fields":{"minutes":0,"at":"2030-01-07T16:00:00Z","kind":"excused","reason":"family"}}]') as r \gset
+select pg_temp.ok('why air went travels', jsonb_array_length(:'r'::jsonb->'rejected') = 0 and (select kind || ' ' || reason from fathom.air where id = '80000000-0000-0000-0000-000000000003') = 'excused family');
+select pg_temp.ok('for a reason there is', jsonb_array_length(pg_temp.sync(:A, 0, '[{"table":"air","id":"80000000-0000-0000-0000-000000000003","fields":{"kind":"bored"}}]')->'rejected') = 1);
 select pg_temp.ok('and rewards still travel', jsonb_array_length(pg_temp.sync(:A, 0)->'rows'->'prizes') = 1);
 
 -- notes to yourself, and things found

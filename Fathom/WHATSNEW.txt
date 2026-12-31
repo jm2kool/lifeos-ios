@@ -1,3 +1,4 @@
-Closing Fathom just after a dive no longer wipes a past paper's score.
-Signing out stays signed out.
-A block that already runs into a meal can be renamed and saved.
+Breaks can be any number of minutes, and say when you'd be back.
+Back within 2 minutes of a break: a minute of air, 20 m and a streak.
+Stay up and your tank leaks, even below empty. Then dives sink slower until it's paid back.
+Something came up? Say so and the leak is undone, twice a day.

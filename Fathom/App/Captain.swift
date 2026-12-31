@@ -32,7 +32,15 @@ final class Captain {
         var grew: [Ware] = []
         /// The chests it reached.
         var prizes: [Prize] = []
+        /// Metres for coming back from a break on time, and what owing air took off.
+        var back = 0
+        var drag = 0
     }
+
+    /// The time since your last break, while you're not back down.
+    private(set) var lull: Lull?
+    /// How long a break you've picked after a dive. Nothing is the one you earned.
+    var wanted: Int?
 
     @ObservationIgnored let store: Store
     @ObservationIgnored var planAlerts: (() -> Void)?
@@ -44,7 +52,7 @@ final class Captain {
     @ObservationIgnored private var watch: Task<Void, Never>?
     @ObservationIgnored private var leftAt: Date?
     @ObservationIgnored private var locked = false
-    private static let key = "dive"
+    private static let key = "dive", lullKey = "lull"
 
     /// Reading on this phone while you study: leaving Fathom isn't wandering off.
     var studiesOnPhone: Bool {
@@ -55,9 +63,47 @@ final class Captain {
     init(store: Store) {
         self.store = store
         if let d = UserDefaults.standard.data(forKey: Self.key) { dive = try? JSONDecoder().decode(Dive.self, from: d) }
+        if let d = UserDefaults.standard.data(forKey: Self.lullKey) { lull = try? JSONDecoder().decode(Lull.self, from: d) }
         tick()
         if dive != nil { run() }
+        mind()
     }
+
+    // MARK: After a break
+
+    /// Lets out the air that has leaked by now.
+    func mind() {
+        guard dive == nil, let l = lull else { return }
+        let date = Date()
+        store.leak(l, at: date)
+        if date >= l.end(.current) { hold(nil) }
+    }
+
+    /// Something came up. It costs nothing, but there are only so many a day.
+    func excuse(_ reason: Breath.Reason) {
+        guard dive == nil, let l = lull, store.excusesLeft > 0 else { return }
+        mind()
+        let n = store.lost(l)
+        store.excuse(l, for: reason)
+        hold(nil)
+        Feel.tap()
+        store.toast = .init(text: n > 0 ? "Fair enough. \(Words.minutes(n)) of air is back in your tank." : "Fair enough. No air lost.")
+    }
+
+    private func hold(_ l: Lull?) {
+        guard l != lull else { return }
+        lull = l
+        if let l, let data = try? JSONEncoder().encode(l) { UserDefaults.standard.set(data, forKey: Self.lullKey) } else { UserDefaults.standard.removeObject(forKey: Self.lullKey) }
+        leakAlert()
+    }
+
+    /// When air starts to leak, if you're not down by then. Nothing if there's none left to lose.
+    private var leaksAt: Date? {
+        let l = dive.flatMap { d in d.phase == .resting ? d.restEndsAt.map { Lull(id: d.id, since: $0) } : nil } ?? (dive == nil ? lull : nil)
+        guard store.air > Air.floor, let at = l?.leaks(store.today), at > Date() else { return nil }
+        return at
+    }
+    func leakAlert() { Alerts.leak(at: leaksAt) }
 
     // MARK: Going down
 
@@ -66,6 +112,8 @@ final class Captain {
         guard dive == nil || dive?.phase == .resting else { return }
         if dive != nil { endBreak() }
         var date = Date()
+        let after = lull, back = after?.back(at: date, store.today)
+        if let after { store.leak(after, at: date) }
 #if DEBUG
         // For the checks: as if this dive began so many minutes ago.
         if let m = Double(ProcessInfo.processInfo.environment["FATHOM_AGO"] ?? "") { date -= m * 60 }
@@ -84,7 +132,11 @@ final class Captain {
         if carryingOn { d.carriesOn = true }
         d.testId = paper?.id
         d.kit = store.kit
+        d.lull = after
+        if back == .onTime { d.onTime = true }
+        if store.air < 0 { d.heavy = true }
         change(d)
+        hold(nil)
         if d.free, !carryingOn { Feel.letGo() } else { Feel.dive() }
         run()
         Task { await Alerts.ask(); self.diveAlerts(); self.planAlerts?() }
@@ -118,7 +170,11 @@ final class Captain {
     }
 
     private func cancel() {
+        // Not a dive, so whatever it interrupted goes on.
+        let was = dive?.lull
         change(nil)
+        hold(was)
+        mind()
         landing = nil
         planAlerts?()
     }
@@ -138,11 +194,14 @@ final class Captain {
             s.met = entry?.sighting?.name
             store.put(s)
         }
+        let came = d.cameBack(s.focusedSeconds), back = came ? Air.backMetres : 0, drag = d.drag(s.focusedSeconds)
+        if came { store.put(Breath(id: d.id.beside(2), minutes: Air.backMinutes, at: s.endedAt, kind: .back)) }
+        wanted = nil
         // What the fall added isn't a bonus for the block.
-        let fall = s.plannedMinutes == 0 ? Rules.fall(seconds: s.focusedSeconds) : 0, bonus = s.bonusM - fall - (s.gear?.m ?? 0)
+        let fall = s.plannedMinutes == 0 ? Rules.fall(seconds: s.focusedSeconds) : 0, bonus = s.bonusM - fall - (s.gear?.m ?? 0) - back + drag
         landing = Landing(session: s, from: entry?.seaFrom ?? 0, to: entry?.seaTo ?? 0, dollars: (entry.map { Purse.earned($0.to) - Purse.earned($0.from) } ?? 0) + (s.gear?.dollars ?? 0), met: entry?.sighting, firstTime: entry?.firstSighting ?? false,
                           stray: s.strayPushes > 0 ? s.blockId : nil, plunge: s.strayPushes > 0 ? bonus : 0, onTheBell: s.strayPushes == 0 && bonus > 0, fall: fall, light: Light(s), block: block,
-                          grew: (s.gear?.worn ?? []).compactMap(Ware.named).filter { Gear.perk($0.slot) != nil && Gear.level(seconds: before[$0.key] ?? 0) < store.level($0) }, prizes: store.award(for: s))
+                          grew: (s.gear?.worn ?? []).compactMap(Ware.named).filter { Gear.perk($0.slot) != nil && Gear.level(seconds: before[$0.key] ?? 0) < store.level($0) }, prizes: store.award(for: s), back: back, drag: drag)
         if s.strayPushes > 0, bonus > 0 { Feel.plunge(s.strayPushes) } else { Feel.arrive() }
         diveAlerts()
     }
@@ -176,12 +235,18 @@ final class Captain {
         if over.count == 1, over[0].doneAt != nil { wentOver?(over[0]) } else { store.goneOver(over, at: Date()) }
     }
 
-    /// The break, now.
+    /// The longest break there could be now: what you've just earned and what's in the tank, less anything you owe.
+    var longest: Int { dive.map { $0.phase == .arrived ? max(0, $0.breakMinutes(at: now) + store.air) : 0 } ?? 0 }
+    /// How long it'll be: what you picked, or what you've earned.
+    var length: Int { dive.map { min(longest, max(1, wanted ?? $0.breakMinutes(at: now))) } ?? 0 }
+
+    /// The break, now. What you don't take of it goes in the tank.
     func rest() {
-        guard let d = dive, d.phase == .arrived else { return }
-        let date = Date()
-        if let next = wrapUp(d, from: date.addingTimeInterval(Double(d.breakMinutes(at: date) * 60))) { store.toast = .init(text: next) }
-        edit { $0.rest(from: date) }
+        guard let d = dive, d.phase == .arrived, length > 0 else { return }
+        let date = Date(), n = length, end = Air.ends(n, from: date), over = d.breakMinutes(at: date) - n
+        if let next = wrapUp(d, from: end) { store.toast = .init(text: next) }
+        if over != 0 { store.air(d.id, minutes: over) }
+        edit { $0.rest(from: date, minutes: n, until: end) }
         planAlerts?()
         Feel.tap()
     }
@@ -190,34 +255,37 @@ final class Captain {
     func saveBreak() {
         guard let d = dive, d.phase == .arrived else { return }
         let date = Date(), n = d.breakMinutes(at: date)
-        let next = wrapUp(d, from: date)
+        let next = wrapUp(d, from: date), said = store.saving(n)
         store.air(d.id, minutes: n)
         close()
-        store.toast = .init(text: ["\(Words.minutes(n)) saved in your air tank.", next].compactMap { $0 }.joined(separator: " "))
+        store.toast = .init(text: [said, next].compactMap { $0 }.joined(separator: " "))
         Feel.tug()
     }
 
     /// Straight back down, on the same thing if it isn't finished. The break is saved.
     func carryOn() {
         guard let d = dive, d.phase == .arrived else { return }
-        let n = d.breakMinutes(at: Date()), more = d.answer == .more
+        let n = d.breakMinutes(at: Date()), more = d.answer == .more, said = store.saving(n)
         if d.answer == nil { record(.done, d) }
         store.chosen = nil
         store.again = nil
         store.air(d.id, minutes: n)
         close()
         start(more ? store.block(d.blockId) : nil, subject: d.subjectId, chapter: more ? store.chapter(d.chapterId) : nil, part: more && d.part == true, minutes: d.testId == nil ? d.plannedSeconds / 60 : nil, carryingOn: true)
-        store.toast = .init(text: "\(Words.minutes(n)) saved in your air tank.")
+        store.toast = .init(text: said)
     }
 
     /// A break you'd saved, now that there's time for it.
     func breathe(_ minutes: Int) {
+        // What leaked before you thought of having another one still did.
+        mind()
         let n = min(minutes, store.air)
         guard dive == nil, n > 0 else { return }
-        let d = Dive.breather(minutes: n, at: Date())
+        let date = Date(), d = Dive.breather(minutes: n, at: date, until: Air.ends(n, from: date))
         store.air(d.id, minutes: -n)
         landing = nil
         change(d)
+        hold(nil)
         run()
         Feel.tug()
         Task { await Alerts.ask(); self.diveAlerts() }
@@ -225,11 +293,15 @@ final class Captain {
 
     /// Over, or cut short. What's left of it goes in the tank.
     func endBreak() {
-        if let d = dive, case let left = d.restLeft(at: Date()), left > 0 {
-            store.air(d.id, minutes: left - (d.fromTank ?? 0))
+        let date = Date(), was = dive
+        if let d = was, case let left = d.restLeft(at: date), left > 0 {
+            store.air(d.id, minutes: d.kept + left)
             store.toast = .init(text: "\(Words.minutes(left)) left, back in your air tank.")
         }
         close()
+        // From when it was over, not from when we noticed.
+        if let d = was, d.phase == .resting { hold(Lull(id: d.id, since: min(date, d.restEndsAt ?? date))) }
+        mind()
     }
 
     private func close() {
@@ -323,7 +395,7 @@ final class Captain {
             land()
         } else if d.phase == .resting, let end = d.restEndsAt, now >= end {
             endBreak()
-            if now.timeIntervalSince(end) < 3 { Alerts.over(d, next: nextTitle) }
+            if now.timeIntervalSince(end) < 3 { Alerts.over(d, next: nextTitle, leaks: leaksAt) }
         }
     }
 
@@ -350,5 +422,8 @@ final class Captain {
     }
 
     private var nextTitle: String? { Now.after(.open, blocks: store.blocks, now: Date(), calendar: .current).map(store.title) }
-    private func diveAlerts() { Alerts.dive(dive, now: Date(), meal: store.schedule.nextMeal(after: Date()), next: nextTitle) }
+    private func diveAlerts() {
+        Alerts.dive(dive, now: Date(), meal: store.schedule.nextMeal(after: Date()), next: nextTitle, leaks: leaksAt)
+        leakAlert()
+    }
 }

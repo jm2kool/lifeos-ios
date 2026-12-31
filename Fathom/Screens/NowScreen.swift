@@ -32,6 +32,7 @@ struct NowScreen: View {
                 }
                 if eve == nil, store.seas.count > 1 { SeaStrip().padding(.top, 2) }
                 if let eve {
+                    StillUp().padding(.top, 8)
                     EveCard(eve: eve) { withAnimation(.smooth) { hidden = eve.key(.current) } }
                         .padding(.top, 10)
                         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { ship.world.words = $0 }
@@ -42,6 +43,7 @@ struct NowScreen: View {
                 } else {
                     VStack(spacing: 14) {
                         Briefing().allowsHitTesting(false).opacity(ship.sailing ? 0 : 1)
+                        StillUp()
                         Notices()
                     }
                     .padding(.top, 10)

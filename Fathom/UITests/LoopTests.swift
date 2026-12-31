@@ -638,6 +638,56 @@ final class LoopTests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'minutes so far'")).firstMatch.exists, "with no limit")
     }
 
+    /// Any number of minutes, from the tank and after a dive. Fourteen minutes late has cost twelve; back down, the dive is slow and its
+    /// break pays some back.
+    func testBreaksToTheMinuteAndComingBackLate() {
+        var app = launch(["FATHOM_AIR": "22"])
+        XCTAssertTrue(app.buttons["air"].waitForExistence(timeout: 20))
+        allowAlerts()
+        app.buttons["air"].tap()
+        XCTAssertTrue(app.buttons["air-5"].waitForExistence(timeout: 5))
+        app.buttons["air-5"].tap()
+        app.buttons["break-less"].tap(); app.buttons["break-less"].tap()
+        let length = app.descendants(matching: .any)["break-length"].firstMatch
+        XCTAssertTrue(length.label.contains("3 min") && length.label.contains("Back at"), length.label)
+        sleep(1); snap("120-three-minutes")
+        app.buttons["save"].tap()
+        XCTAssertTrue(app.buttons["endbreak"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["3 min break"].exists || app.staticTexts["3 MIN BREAK"].exists)
+        app.buttons["endbreak"].tap()
+        XCTAssertTrue(app.buttons["excuse"].waitForExistence(timeout: 5), "back up, with a little while to get down")
+        sleep(1); snap("121-still-up")
+        app.terminate()
+
+        app = launch(["FATHOM_AIR": "2", "FATHOM_LATE": "14.02"])
+        let air = app.buttons["air"]
+        XCTAssertTrue(air.waitForExistence(timeout: 20))
+        XCTAssertTrue(air.label.contains("10 min of break owed"), air.label)
+        sleep(1); snap("122-late")
+        air.tap(); sleep(2); snap("123-owed")
+        pull(app, from: 0.56, to: 0.97)
+        app.buttons["excuse"].tap()
+        XCTAssertTrue(app.buttons["Family"].waitForExistence(timeout: 5))
+        sleep(1); snap("124-reasons")
+        app.buttons["Family"].tap()
+        XCTAssertTrue(app.buttons["excuse"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(air.label.contains("2 min of break saved"), air.label)
+        app.terminate()
+
+        app = launch(["FATHOM_AIR": "2", "FATHOM_LATE": "14.02", "FATHOM_FOCUS": "1"])
+        XCTAssertTrue(app.buttons["dive"].waitForExistence(timeout: 20))
+        dive(app)
+        XCTAssertTrue(app.buttons["finished"].waitForExistence(timeout: 90))
+        XCTAssertTrue(app.staticTexts["drag"].waitForExistence(timeout: 8), "it sank slower")
+        app.buttons["finished"].tap()
+        XCTAssertTrue(app.buttons["break-save"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["break-now"].exists, "what it earned is owed")
+        sleep(1); snap("125-paying-back")
+        app.buttons["break-save"].tap()
+        XCTAssertTrue(app.buttons["air"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["air"].label.contains("7 min of break owed"), app.buttons["air"].label)
+    }
+
     private func pull(_ app: XCUIApplication, from: Double, to: Double) {
         let w = app.windows.firstMatch
         w.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))

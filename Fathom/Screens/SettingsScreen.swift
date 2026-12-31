@@ -27,7 +27,7 @@ struct SettingsScreen: View {
                     ForEach(Rules.breaks, id: \.from) { b in
                         LabeledContent(b.from == 0 ? "Any dive" : "\(Words.minutes(b.from)) or more", value: "\(b.rest) min")
                     }
-                } header: { Text("Breaks you earn") } footer: { Text("It's the time you really spent down that counts, whatever you'd planned. A break you save waits in your air tank, on the first screen.") }
+                } header: { Text("Breaks you earn") } footer: { Text("It's the time you really spent down that counts, whatever you'd planned. A break you save waits in your air tank, on the first screen. Come back from one within 2 minutes and you get a minute of air and \(Air.backMetres) m. Stay up and it leaks, a minute for a minute, down to \(-Air.floor) min owed. It never leaks over meals, your calendar, bedtime, or time you'd planned to have off.") }
                 Section {
                     NavigationLink { RewardsScreen().navigationTitle("Rewards") } label: { Label("Rewards", systemImage: "gift") }
                 } footer: { Text("Bigger than a break: every \(Rewards.hours(.nice)) hours of focus brings one up.") }

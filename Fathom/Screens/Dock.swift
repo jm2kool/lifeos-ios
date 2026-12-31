@@ -74,9 +74,9 @@ struct Dock: View {
                 .glassEffectID("main", in: glass)
                 .accessibilityIdentifier("finished")
         } else {
-            choice("Save it", "break-save", lit: false) { withAnimation(.smooth(duration: 0.6)) { captain.saveBreak() } }.glassEffectID("left", in: glass)
-            choice("Break now", "break-now", lit: true) { captain.rest() }.glassEffectID("main", in: glass)
-            choice("Keep going", "keep-going", lit: false) { ship.carryOn() }.glassEffectID("right", in: glass)
+            choice(captain.longest > 0 ? "Save it" : "Stop here", "break-save", lit: false) { withAnimation(.smooth(duration: 0.6)) { captain.saveBreak() } }.glassEffectID("left", in: glass)
+            if captain.longest > 0 { choice("Break now", "break-now", lit: true) { captain.rest() }.glassEffectID("main", in: glass) }
+            choice("Keep going", "keep-going", lit: captain.longest == 0) { ship.carryOn() }.glassEffectID("right", in: glass)
         }
     }
 

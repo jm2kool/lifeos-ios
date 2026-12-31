@@ -114,7 +114,14 @@ enum Alerts {
         add("eve-bed", "Lights out", "\(next.test.title) is at \(Words.time(next.test.heldAt)). What you know now you'll know better after sleep.", at: next.at, now: now)
     }
 
-    static func dive(_ d: Dive?, now: Date, meal: MealSpan?, next: String?) {
+    /// A break that has gone on too long: once, when air starts to leak.
+    static func leak(at date: Date?) {
+        center.removePendingNotificationRequests(withIdentifiers: ["air-leak"])
+        guard wanted, let date else { return }
+        add("air-leak", "Air's leaking", "A minute goes for every minute you stay up. Dive to stop it, or say what came up.", at: date, now: Date())
+    }
+
+    static func dive(_ d: Dive?, now: Date, meal: MealSpan?, next: String?, leaks: Date?) {
         let marks = stride(from: 30, through: Rules.freeLimit / 60, by: 30).map { "dive-mark-\($0)" }
         center.removePendingNotificationRequests(withIdentifiers: ["dive-end", "dive-meal", "dive-drift", "dive-drift-2", "dive-rest"] + marks)
         guard wanted, let d else { return }
@@ -129,25 +136,28 @@ enum Alerts {
             add("dive-drift", "You're drifting up", Voice.drift(d), at: now, now: now)
             add("dive-drift-2", "The lamp's still on", "\(d.title) is right where you left it.", at: now.addingTimeInterval(300), now: now)
         case .resting:
-            if let end = d.restEndsAt { add("dive-rest", "Break's over", after(next), at: end, now: now) }
+            if let end = d.restEndsAt { add("dive-rest", "Break's over", after(next, leaks), at: end, now: now) }
         case .paused, .arrived: break
         }
     }
 
     /// A dive or a break that ended this second with the app awake. Ending it takes back the one that was waiting, so this
     /// one is sent instead, or it could pass in silence.
-    static func over(_ d: Dive, next: String?) {
+    static func over(_ d: Dive, next: String?, leaks: Date? = nil) {
         guard wanted else { return }
         let now = Date()
-        if d.phase == .resting { add("dive-rest-here", "Break's over", after(next), at: now, now: now) } else { add("dive-end-here", "You're there", there(d), at: now, now: now) }
+        if d.phase == .resting { add("dive-rest-here", "Break's over", after(next, leaks), at: now, now: now) } else { add("dive-end-here", "You're there", there(d), at: now, now: now) }
     }
 
     private static func there(_ d: Dive) -> String {
         let s = d.free ? Rules.freeLimit : d.plannedSeconds
-        return "\(Words.minutes(s / 60)) on \(d.title), \(Rules.metres(seconds: s) + (d.kit?.metres(seconds: s) ?? 0)) m deeper. That's a \(d.earned(s)) min break, now or saved for later."
+        return "\(Words.minutes(s / 60)) on \(d.title), \(Rules.metres(seconds: s) + (d.kit?.metres(seconds: s) ?? 0) - d.drag(s)) m deeper. That's a \(d.earned(s)) min break, now or saved for later."
     }
 
-    private static func after(_ next: String?) -> String { next.map { "Next is \($0). Water's lovely." } ?? "Nothing else planned today. Go be a person." }
+    private static func after(_ next: String?, _ leaks: Date?) -> String {
+        guard let leaks else { return next.map { "Next is \($0). Water's lovely." } ?? "Nothing else planned today. Go be a person." }
+        return "\(next.map { "Next is \($0). " } ?? "")Down by \(Words.time(leaks)) and you're on time. After that, air leaks."
+    }
 
     private static func request(_ id: String, _ title: String, _ body: String, in wait: TimeInterval) -> UNNotificationRequest {
         let c = UNMutableNotificationContent()
