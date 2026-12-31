@@ -16,6 +16,8 @@ struct PlanScreen: View {
     private var page: Page { get { ship.page } nonmutating set { ship.page = newValue } }
     @State private var day = Calendar.current.startOfDay(for: Date())
     @State private var sheet: Sheet?
+    /// The room the system keeps free at the bottom of the bar's page by itself.
+    @State private var own: CGFloat = 0
 
     var body: some View {
         framed
@@ -33,19 +35,24 @@ struct PlanScreen: View {
     @ViewBuilder private var framed: some View {
         #if compiler(>=6.4)
         if #available(iOS 27, *) {
-            NavigationStack {
-                content
-                    .toolbar {
-                        ToolbarItem(placement: .topBarLeading) { pages(size: 15) }.visibilityPriority(.high)
-                        ToolbarOverflowMenu { more }
-                        ToolbarItem(placement: .topBarPinnedTrailing) {
-                            Button(addName, systemImage: "plus", action: add).tint(.lamp).accessibilityIdentifier("add")
+            GeometryReader { g in
+                NavigationStack {
+                    content
+                        // A navigation stack doesn't hear about the dock, so what it takes is left free here.
+                        .safeAreaPadding(.bottom, max(0, g.safeAreaInsets.bottom - own))
+                        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { own = $0 }
+                        .toolbar {
+                            ToolbarItem(placement: .topBarLeading) { pages(size: 15) }.visibilityPriority(.high)
+                            ToolbarOverflowMenu { more }
+                            ToolbarItem(placement: .topBarPinnedTrailing) {
+                                Button(addName, systemImage: "plus", action: add).tint(.lamp).accessibilityIdentifier("add")
+                            }
                         }
-                    }
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
-                    // The sea is behind it.
-                    .containerBackground(.clear, for: .navigation)
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+                        // The sea is behind it.
+                        .containerBackground(.clear, for: .navigation)
+                }
             }
         } else {
             plain
