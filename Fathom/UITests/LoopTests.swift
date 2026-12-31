@@ -152,7 +152,7 @@ final class LoopTests: XCTestCase {
         let lenses = app.buttons["chapter-Lenses"], force = app.buttons["chapter-Force"]
         XCTAssertTrue(lenses.waitForExistence(timeout: 4))
         swipe(lenses, by: 100, from: 0.2); snap("325-chapters-right")
-        XCTAssertTrue(app.buttons["Plan"].allElementsBoundByIndex.isEmpty == false)
+        XCTAssertGreaterThan(app.buttons.matching(NSPredicate(format: "label == 'Plan'")).count, 1, "the swipe's, and the dock's")
         swipe(force, by: 100, from: 0.2); snap("326-chapters-today")
         XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 3), "on today's list, so it can be ticked here too")
         app.buttons["Done"].firstMatch.tap(); sleep(1)
