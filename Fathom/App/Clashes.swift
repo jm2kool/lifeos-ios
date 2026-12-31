@@ -27,8 +27,8 @@ extension Store {
     private var asks: [Ask] { book.asks.filter { $0.deletedAt == nil } }
     var waiting: [Ask] { asks.filter { $0.status == .open } }
     var answered: [Ask] { asks.filter { $0.status != .open }.sorted { ($0.answeredAt ?? .distantPast) > ($1.answeredAt ?? .distantPast) } }
-    /// Answers you haven't seen yet.
-    var news: [Ask] { answered.filter { !settled.contains($0.id.uuidString) } }
+    /// Answers you haven't seen yet. When it was only told something, "Done" isn't news.
+    var news: [Ask] { answered.filter { !($0.isTelling && $0.status == .done) && !settled.contains($0.id.uuidString) } }
 
     /// Returns the request's id, or nothing if there was nothing to ask.
     @discardableResult

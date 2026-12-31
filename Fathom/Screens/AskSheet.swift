@@ -114,7 +114,7 @@ struct AskSheet: View {
     }
 
     @ViewBuilder private var history: some View {
-        let past = store.waiting + store.answered.prefix(8)
+        let past = store.waiting + store.answered.filter { !$0.isTelling || $0.status == .declined }.prefix(8)
         if !past.isEmpty {
             VStack(alignment: .leading, spacing: 18) {
                 ForEach(past) { a in

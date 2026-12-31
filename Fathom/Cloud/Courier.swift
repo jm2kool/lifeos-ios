@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import Observation
 
 /// Carries changes both ways. Sends what's waiting a moment after you make it, listens for the assistant's changes
@@ -11,6 +12,9 @@ final class Courier {
 
     @ObservationIgnored let store: Store
     @ObservationIgnored let account: Account
+    /// Everything that was waiting has just gone through.
+    @ObservationIgnored var synced: (() async -> Void)?
+    @ObservationIgnored private var signal: NWPathMonitor?
     @ObservationIgnored private var soon: Task<Void, Never>?
     @ObservationIgnored private var again = false
     @ObservationIgnored private var radio: Radio?
@@ -26,6 +30,7 @@ final class Courier {
         kick(after: 0)
         if radio == nil { radio = Radio(account: account) { [weak self] in self?.kick(after: 0.3) } }
         radio?.connect()
+        listenForSignal()
         round?.cancel()
         // A slow heartbeat underneath, in case the radio misses something.
         round = Task { [weak self] in
@@ -39,7 +44,21 @@ final class Courier {
     func close() {
         round?.cancel()
         radio?.disconnect()
+        signal?.cancel()
+        signal = nil
         if !store.book.pending.isEmpty { kick(after: 0) }
+    }
+
+    /// Back online: whatever is waiting goes at once, not at the next heartbeat.
+    private func listenForSignal() {
+        guard signal == nil else { return }
+        let m = NWPathMonitor()
+        m.pathUpdateHandler = { [weak self] p in
+            guard p.status == .satisfied else { return }
+            Task { @MainActor in if self?.state == .offline { self?.kick(after: 0.5) } }
+        }
+        m.start(queue: .main)
+        signal = m
     }
 
     func kick(after seconds: Double = 0.6) {
@@ -81,6 +100,7 @@ final class Courier {
             }
         } while again
         state = .idle
+        if let synced { Task { await synced() } }
     }
 
     /// Sends a request and says whether it got there. Gives up after a few seconds: it still goes later, like any change.
