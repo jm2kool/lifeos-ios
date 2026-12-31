@@ -13,6 +13,7 @@ a README says so. Read the app's own README first.
 | Fathom (study, replaces Lumen) | `main` | `Fathom/` | `fathom.yml` |
 | Stubs (Wallet passes) | `main` | `Stubs/` | `stubs.yml` |
 | Tab (what Claude chats would cost on the API) | `main` | `Tab/` | `tab.yml` |
+| Wrapped (2026 in health, as a story) | `main` | `Wrapped/` | `wrapped.yml` |
 | LINER. (music) | `LINER` | `LINER/` | `liner.yml` |
 | Matinee (films and TV) | `matinee` | `Matinee/` | `build.yml` |
 | Lineup (timetable, Apple Watch) | `matinee` | `Lineup/` | `lineup.yml` |
@@ -23,7 +24,7 @@ a README says so. Read the app's own README first.
 
 ## Pushing
 
-Standing rule from the owner: finished work goes on the app's own branch in the table (`main` for the six apps here).
+Standing rule from the owner: finished work goes on the app's own branch in the table (`main` for the seven apps here).
 Never leave it only on a session or `claude/…` branch, because later sessions miss it and features get lost. Pull the branch
 first, and don't merge one app's branch into another's.
 
@@ -43,11 +44,12 @@ and entitlements may not work there, so give anything that needs them a fallback
 - Fathom: https://github.com/jm2kool/lifeos-ios/releases/download/fathom-latest/Fathom.ipa
 - Stubs: https://github.com/jm2kool/lifeos-ios/releases/download/stubs-latest/Stubs.ipa
 - Tab: https://github.com/jm2kool/lifeos-ios/releases/download/tab-latest/Tab.ipa
+- Wrapped: https://github.com/jm2kool/lifeos-ios/releases/download/wrapped-latest/Wrapped.ipa
 
 ## Conventions
 
 - SwiftUI, iOS 26, Swift 5 language mode, no third-party packages.
-- Pocket Money, To-do, Fathom, Stubs and Tab use XcodeGen (`project.yml`). LifeOS has a checked-in `LifeOS.xcodeproj` whose
+- Pocket Money, To-do, Fathom, Stubs, Tab and Wrapped use XcodeGen (`project.yml`). LifeOS has a checked-in `LifeOS.xcodeproj` whose
   `LifeOS/`, `Shared/` and `Widgets/` folders are synchronised, so new files there are picked up without editing it.
 - The repo is public: never commit keys or tokens. Pocket Money, To-do and Tab share one Supabase project, and
   Fathom uses the `fathom` schema of the `matinee` one; database changes go in the next numbered file in the app's

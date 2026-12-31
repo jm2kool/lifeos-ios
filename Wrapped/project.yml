@@ -1,0 +1,43 @@
+name: Wrapped
+options:
+  bundleIdPrefix: com.jm2kool
+  deploymentTarget:
+    iOS: "26.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Manual
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Wrapped:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jm2kool.wrapped
+        PRODUCT_NAME: Wrapped
+        # XcodeGen adds iPad to every iOS target unless the target itself says otherwise
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: NO
+    info:
+      path: Wrapped-Info.plist
+      properties:
+        CFBundleDisplayName: Wrapped
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.healthcare-fitness
+        CADisableMinimumFrameDurationOnPhone: true
+        NSHealthShareUsageDescription: Wrapped reads your steps, sleep, heart rate and workouts to make your year in review. It stays on this phone.
+        NSHealthUpdateUsageDescription: Wrapped never writes to Health.
+        NSMotionUsageDescription: Tipping the phone moves the bubbles.
+        UILaunchScreen:
+          UIColorName: ""
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]

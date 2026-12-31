@@ -14,3 +14,6 @@ Tab/Tab.xcodeproj/
 Tab/Tab-Info.plist
 Tab/simbuild/
 __pycache__/
+Wrapped/Wrapped.xcodeproj/
+Wrapped/Wrapped-Info.plist
+Wrapped/simbuild/
