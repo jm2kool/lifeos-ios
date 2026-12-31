@@ -55,6 +55,10 @@ is sent. That means look now:
 A request that starts "I've made today lighter" is a light day: those blocks (`item_ids`) have already moved here. Before the calendar is copied
 again, move the ones with an `external_id` in Google Calendar to match, then answer. Don't move them back or fill the gaps.
 
+A request that starts "This just changed in Fathom:" is the app telling you by itself about a tick, or a drag to another time or order. It's saved here already, so
+never change it back or plan around it unasked. Make any that have an `external_id` match in Google Calendar, then answer in a few words. If a move now clashes with
+something, say so in the answer.
+
 If something came from Google Calendar, change it there as well, or the next copy puts it back.
 
 **No procrastinating.** They asked for a limit on putting things off (below). When it's them who wants a block later, use `push_block`, never `move_block`:
@@ -245,6 +249,13 @@ block with several, it's taken out as a finished block of its own and the rest s
 What wasn't done by the end of its day moves to **Not done** for two weeks, until it's ticked, done some other way or given a new time.
 `Core/Todo.swift` has the rules, and `fathom.leftovers` the same ones for Claude.
 
+**Swiping** (iOS 27): right ticks or unticks, all the way does it at once, and left has Change and Delete. The same on blocks in Days (only today's can be ticked), on tests (right is
+**It's over**) and on chapters (right ticks one that's on today, and plans any other). `Screens/Swipes.swift`.
+
+**Dragging a line** (iOS 27) changes the order, and the times with it. The blocks swap places and the breaks stay as they were. If something doesn't fit, the breaks get shorter first,
+and only then does the next block move along. Nothing lands on a meal, the calendar or another block, or starts in the past; with no room for the order, nothing moves. Every block that
+ends up later counts under No procrastinating, not only the one that was dragged. `Core/Reorder.swift` has the rules.
+
 ## Past papers
 
 Open a test → **Past papers** → **Do one now** is one dive as long as the real paper. It doesn't come up for meals. The score can go in on landing or any time
@@ -416,7 +427,7 @@ It should feel like something you decide to do, and be worth it all the way down
 
 ## Updates
 
-Each time it's opened, the app reads the notes of the `fathom-latest` release (`Core/Update.swift`). If the build number there is higher than its own, a card says so, with a
+Each time it's opened, the app reads the notes of the `fathom-latest` release (`fathom-27-latest` in the iOS 27 build) (`Core/Update.swift`). If the build number there is higher than its own, a card says so, with a
 link to copy (`Screens/UpdateCard.swift`), but never on a dive. **Before every push that builds, write what's new in `WHATSNEW.txt`**, a short plain line for each thing, four at most: that's
 what the card says. Keep "build <number>" in the first line of the notes the workflow writes.
 
@@ -429,7 +440,11 @@ Inside LiveContainer, pass them in its launch URL as `open-url=<base64>`; that's
 
 Settings → Wake Claude when I send. Once a request has reached the database, the app opens `shortcuts://run-shortcut?name=Recheck`, and that
 Shortcut (made by hand, once) uses Claude Duet's own "Send a message" action to send `/recheck`. No key and no server. It's off until it's been tried.
-Offline, during a dive, or from the notification's "Let Claude sort it", nothing opens and the request waits for the next look. The way back is an
+A tick, an untick, a drag in Days and a new order on Today do the same by themselves (`Core/Herald.swift`). Three seconds after the last one, everything that changed goes in one request
+(`Core/Tell.swift` has the words) and Claude is woken once. Undo before that leaves no trace, and after it is said as well. Offline or during a dive it's remembered, even
+if the app is closed, and goes as soon as the app is open and online. iOS doesn't let a closed app do it.
+
+For anything sent by hand: offline, during a dive, or from the notification's "Let Claude sort it", nothing opens and the request waits for the next look. The way back is an
 Open App action at the end of the Shortcut: a link back would have to go through LiveContainer's launch URL.
 
 ## How it's built
@@ -438,7 +453,10 @@ Open App action at the end of the Shortcut: a link back would have to go through
 - `Art/` everything drawn, in code. `Preview/` records it so it can be looked at without a Mac.
 - `App/`, `Cloud/`, `Sea/`, `Screens/` the SwiftUI app. `FATHOM_DEMO=1` with `FATHOM_RICH=1` starts it with sand dollars and a few things on. No third-party packages and no app extensions.
 - `supabase/migrations/` the database. `supabase/tests/run.sh` runs the migrations and checks on a throwaway local Postgres.
-- `.github/workflows/fathom.yml` builds the unsigned `.ipa`. `fathom-look.yml` plays through the app in a simulator, keeping pictures.
+- `.github/workflows/fathom.yml` builds the unsigned `.ipa` on `macos-26`. `fathom-look.yml` plays through the app in a simulator, keeping pictures.
+- `fathom-27.yml` builds the same app with Xcode 27 on `xcode-27`, for its own release, `fathom-27-latest`. Swipes, dragging to rearrange and the system's bar on the plan need the
+  iOS 27 SDK, so they're behind `#if compiler(>=6.4)` and `#available(iOS 27, *)`: put anything new from iOS 27 behind both, or `fathom.yml` stops building. Each build only looks for
+  updates in its own release. The tests for these are skipped before iOS 27, so play them with `fathom-look.yml` and `mac` set to `xcode-27`.
 
 The phone keeps a full copy and a list of unsent changes, so it works offline. It talks to the database through one function,
 `public.fathom_sync`, as the signed-in person, and row-level security is on for every table. Only the publishable key is in
