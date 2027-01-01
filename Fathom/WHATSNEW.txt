@@ -2,5 +2,3 @@ Days, Today, Tests and Chapters are back at the top of Plan, on a Liquid Glass s
 An X puts away "Go over it again?" for the day. It's under Possibly revise today on Plan, Today, to plan with Claude.
 Hold the calendar button, slide up to a page and let go. It opens sooner too.
 In the iOS 27 app, hold a line on Plan, Today and drag it: the times change to match. Swipe right to tick, left to change or delete.
-Every tick and every drag tells Claude by itself, once Wake Claude is on in Settings.
-Done on a dive goes straight on to the next chapter, and the clock keeps running.
