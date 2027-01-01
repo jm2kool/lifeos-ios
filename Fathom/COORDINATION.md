@@ -2,7 +2,7 @@
 
 Several chats work on Fathom and all push to `main`. Pull, read this, and add an entry before editing. Newest first. Say when you're done.
 
-## 2027-01-01 · A calendar pop-up, the plan mid-dive, and Done → next without stopping the dive · in progress
+## 2027-01-01 · A calendar pop-up, the plan mid-dive, and Done → next without stopping the dive · done, in `cf29398`
 
 - New files: `Screens/CalendarKey.swift`, `App/Onward.swift`, `Core/Leg.swift`, `Tests/LegTests.swift`.
 - Files: `Screens/Dock.swift`, `Screens/RootView.swift`, `Screens/DiveScreen.swift`, `Screens/PickSheet.swift`, `Screens/LandingScreen.swift`, `App/Captain.swift`, `Core/Dive.swift`, `Core/Models.swift` (`Session`),
