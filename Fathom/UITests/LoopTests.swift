@@ -807,6 +807,8 @@ final class LoopTests: XCTestCase {
 
     /// Held or tapped twice, the calendar button opens into the plan's pages. On a dive too, and the dive goes on.
     func testTrace() {
+        continueAfterFailure = true
+        let warm = launch(); sleep(60); _ = warm.buttons["Plan"].waitForExistence(timeout: 60); warm.terminate()
         for t2 in [false, true] {
             let app = launch(t2 ? ["FATHOM_TODAY": "1", "FATHOM_T2": "1"] : ["FATHOM_TODAY": "1"])
             let plan = app.buttons["Plan"].firstMatch
