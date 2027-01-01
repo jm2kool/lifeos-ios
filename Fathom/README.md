@@ -201,7 +201,7 @@ They asked for this: a little later is fine a few times, more than that should h
 
 - Nothing moved before 1 January 2027, 11:00 (India) counts. Earlier never counts, and nor does `move_block`, a light day or another go at something after a dive.
 - A nudge doesn't feed the stray. A move does, as before.
-- A block moved or made longer in the app pushes whatever it runs into along, past meals and the calendar (`Reorder.room`). Those count as put off too.
+- A block moved or made longer in the app pushes whatever it runs into along, past meals and the calendar (`Reorder.room`). Only the one they moved counts: the rest just make room, free (`Block.shift`).
 - Past the limit the move still works. Its metres are added to the block's `fine_m`: the stray pulls that much harder, the block's dives sink at half speed until
   they're made up, and there's no plunge or on-time bonus for it. So it costs sand dollars too, but nothing they have already is ever taken. What a short dive doesn't
   make up waits for the next one on that block (`sessions.fine_m` is what each paid).
@@ -255,8 +255,8 @@ What wasn't done by the end of its day moves to **Not done** for two weeks, unti
 **It's over**) and on chapters (right ticks one that's on today, and plans any other). `Screens/Swipes.swift`.
 
 **Dragging a line** (iOS 27) changes the order, and the times with it. The blocks swap places and the breaks stay as they were. If something doesn't fit, the breaks get shorter first,
-and only then does the next block move along. Nothing lands on a meal, the calendar or another block, or starts in the past; with no room for the order, nothing moves. Every block that
-ends up later counts under No procrastinating, not only the one that was dragged. `Core/Reorder.swift` has the rules.
+and only then does the next block move along. Nothing lands on a meal, the calendar or another block, or starts in the past; with no room for the order, nothing moves. Only the
+block that was dragged can count under No procrastinating. In **Days**, on any iOS, a held block dropped onto another one that day takes its place by the same rules. `Core/Reorder.swift` has the rules.
 
 ## Past papers
 

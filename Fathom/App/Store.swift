@@ -136,12 +136,10 @@ final class Store {
         let along = Reorder.room(for: b, among: blocks, events: book.events.filter { $0.deletedAt == nil && !$0.allDay }.map(\.span), schedule: schedule, now: at)
         guard moved || !along.isEmpty else { return }
         put(b)
-        // Being pushed along is being put off, the same as on Today.
-        let pushed = along.map { m in
+        for m in along {
             var o = m.block
-            let p = o.move(to: m.to, finished: finished, now: at)
+            o.shift(to: m.to)
             put(o)
-            return (o, p)
         }
         let stage = Strays.stage(of: b, at: at), left = Delay.left(b, finished: finished, now: at)
         let grew = "\(Strays.name(for: b.id)) \(["", "grabbed on", "grew fins", "got a hat"][stage])."
@@ -151,20 +149,16 @@ final class Store {
         case .move: "\(grew) \(left.moves == 0 ? "That was its last move: the next one costs \(left.hit) m." : "\(left.moves) more move\(left.moves == 1 ? "" : "s") before it costs you.")"
         case .over: "\(grew) That's past the limit, so \(Voice.slow(owed(b) ?? 0)).\(at < Delay.hardens ? " From 20 January it's \(Delay.full.hit) m a time." : "")"
         }
-        toast = Toast(text: ((moved ? [text] : []) + [Self.along(pushed.map { (title($0.0), $0.0.startAt, $0.1) })]).filter { !$0.isEmpty }.joined(separator: " ")) { [weak self] in
+        toast = Toast(text: ((moved ? [text] : []) + [self.along(along)]).filter { !$0.isEmpty }.joined(separator: " ")) { [weak self] in
             self?.put(block)
             along.forEach { self?.put($0.block) }
         }
     }
 
-    /// What had to move to make room, and what that cost.
-    private static func along(_ pushed: [(name: String, start: Date, price: Delay.Price)]) -> String {
-        guard let first = pushed.first else { return "" }
-        var out = [pushed.count == 1 ? "\(first.name) moved to \(Words.time(first.start)) to fit." : "\(pushed.count) more moved to fit."]
-        let put = pushed.filter { $0.price == .move }.map(\.name)
-        if !put.isEmpty { out.append("Used a move: \(put.joined(separator: ", ")).") }
-        for p in pushed { if case .over(let m) = p.price { out.append("\(p.name) is past the limit, −\(m) m.") } }
-        return out.joined(separator: " ")
+    /// What had to move to make room.
+    private func along(_ moves: [Reorder.Move]) -> String {
+        guard let first = moves.first else { return "" }
+        return moves.count == 1 ? "\(title(first.block)) moved to \(Words.time(first.to)) to fit." : "\(moves.count) more moved to fit."
     }
 
     /// What a block has left, once the rule has begun. Nothing for one that's done.

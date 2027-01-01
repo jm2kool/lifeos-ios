@@ -1,4 +1,4 @@
+Nudging a chapter counts for that chapter only. The ones that move along to make room don't lose a nudge or a move.
+Swap chapters in Days: hold one, drag it onto another and let go.
 Days, Today, Tests and Chapters are back at the top of Plan, on a Liquid Glass slider. Tap a name, or slide the glass along.
-Nudge a block into the next one and the rest move along, instead of overlapping.
 An X puts away "Go over it again?" for the day. It's under Possibly revise today on Plan, Today, to plan with Claude.
-Hold the calendar button, slide up to a page and let go. It opens sooner too.
