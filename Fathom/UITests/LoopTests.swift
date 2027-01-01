@@ -806,6 +806,22 @@ final class LoopTests: XCTestCase {
     }
 
     /// Held or tapped twice, the calendar button opens into the plan's pages. On a dive too, and the dive goes on.
+    func testTrace() {
+        for t2 in [false, true] {
+            let app = launch(t2 ? ["FATHOM_TODAY": "1", "FATHOM_T2": "1"] : ["FATHOM_TODAY": "1"])
+            let plan = app.buttons["Plan"].firstMatch
+            XCTAssertTrue(plan.waitForExistence(timeout: 20))
+            allowAlerts()
+            for i in 0..<5 {
+                plan.doubleTap(); sleep(3)
+                let close = app.buttons["leaf-close"], opened = close.exists
+                if opened { close.tap(); sleep(2) }
+                print("TRACE t2=\(t2) \(i) opened=\(opened) \(plan.value ?? "")")
+            }
+            app.terminate()
+        }
+    }
+
     func testThePagesFromTheCalendar() {
         let app = launch(["FATHOM_TODAY": "1"])
         let plan = app.buttons["Plan"].firstMatch, tests = app.buttons["leaf-tests"], today = app.buttons["leaf-today"]

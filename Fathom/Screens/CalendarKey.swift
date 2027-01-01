@@ -35,6 +35,10 @@ struct CalendarKey: View {
     @State private var home = CGRect.zero
     @State private var over: PlanScreen.Page?
 
+    @State private var trace = ""
+    private func note(_ w: String) { trace += "\(w)@\(Int(Date().timeIntervalSinceReferenceDate * 1000) % 1_000_000) " }
+    private static let t2 = ProcessInfo.processInfo.environment["FATHOM_T2"] != nil
+
     private var diving: Bool { captain.dive.map { $0.phase != .resting } ?? false }
 
     var body: some View {
@@ -77,7 +81,9 @@ struct CalendarKey: View {
             .contentTransition(.symbolEffect(.replace))
             .frame(width: Self.side, height: Self.side).contentShape(Circle())
             .gesture(press)
-            .onChange(of: pressed) { _, now in if !now { Task { if !pressed { letGo() } } } }
+            .simultaneousGesture(TapGesture(count: 2).onEnded { note("T2") }, isEnabled: Self.t2)
+            .accessibilityValue(trace)
+            .onChange(of: pressed) { _, now in note(now ? "P" : "p"); if !now { Task { if !pressed { letGo() } } } }
             .accessibilityElement()
             .accessibilityLabel(choosing ? "Back" : "Plan")
             .accessibilityHint(choosing ? "" : "Hold or tap twice for its pages")
@@ -111,6 +117,7 @@ struct CalendarKey: View {
                     return
                 }
                 since = v.time
+                note("down(\(Int(v.time.timeIntervalSinceReferenceDate * 1000) % 1_000_000))")
                 if soon != nil { second = true; soon?.cancel(); soon = nil }
                 guard ship.choice == nil else { return }
                 holding = Task {
@@ -121,6 +128,7 @@ struct CalendarKey: View {
                 }
             }
             .onEnded { v in
+                note("up(\(Int(v.time.timeIntervalSinceReferenceDate * 1000) % 1_000_000))")
                 let down = since.map { v.time.timeIntervalSince($0) } ?? 0, done = held, twice = second
                 letGo()
                 // Let go on a page, and that's the one. Anywhere else, they stay open to tap.
@@ -161,11 +169,13 @@ struct CalendarKey: View {
     }
 
     private func act() {
+        note("act")
         Feel.tick()
         if ship.choice != nil { ship.stopChoosing() } else if diving { open() } else { ship.toggle(.plan) }
     }
 
     private func open() {
+        note("open")
         guard !ship.leafing else { return }
         Feel.latch()
         openedAt = Date()
