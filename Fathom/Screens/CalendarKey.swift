@@ -29,7 +29,6 @@ struct CalendarKey: View {
     @State private var since: Date?
     @State private var holding: Task<Void, Never>?
     @State private var held = false
-    @State private var lastTap = Date.distantPast
     /// Where the button is on the screen, and the page the finger has slid onto.
     @State private var home = CGRect.zero
     @State private var over: PlanScreen.Page?
@@ -76,6 +75,8 @@ struct CalendarKey: View {
             .contentTransition(.symbolEffect(.replace))
             .frame(width: Self.side, height: Self.side).contentShape(Circle())
             .gesture(press)
+            // Left to the system: on iOS 27 the gesture above hears two quick taps as one.
+            .simultaneousGesture(TapGesture(count: 2).onEnded { if ship.choice == nil { opened() } })
             .onChange(of: pressed) { _, now in if !now { Task { letGo() } } }
             .accessibilityElement()
             .accessibilityLabel(choosing ? "Back" : "Plan")
@@ -124,7 +125,7 @@ struct CalendarKey: View {
                 // Let go on a page, and that's the one. Anywhere else, they stay open to tap.
                 if done, ship.leafing, let p = page(at: v.location) { Feel.tick(); return ship.leaf(to: p) }
                 guard !done, hypot(v.translation.width, v.translation.height) < 40 else { return }
-                if down >= Self.long, ship.choice == nil { opened() } else { tapped(at: v.time) }
+                if down >= Self.long, ship.choice == nil { opened() } else { tapped() }
             }
     }
 
@@ -146,11 +147,10 @@ struct CalendarKey: View {
     }
 
     /// One tap waits a moment for a second one. Nothing else is worth waiting for: Back goes straight back.
-    private func tapped(at time: Date) {
+    private func tapped() {
+        // The second of two, which has just opened it.
+        guard !ship.leafing else { return }
         guard ship.choice == nil, !diving else { return act() }
-        let again = time.timeIntervalSince(lastTap) < Self.twice + 0.1
-        lastTap = again ? .distantPast : time
-        if again { return opened() }
         soon?.cancel()
         soon = Task {
             try? await Task.sleep(for: .seconds(Self.twice))
