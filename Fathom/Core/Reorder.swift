@@ -75,6 +75,21 @@ enum Reorder {
         return nil
     }
 
+    /// What has to move along so nothing overlaps `block`, which is where it's going to be. Only what's in the way moves, and only as far as it must:
+    /// what follows that is pushed in turn, and nothing lands on a meal or the calendar.
+    static func room(for block: Block, among blocks: [Block], events: [Span], schedule: DaySchedule, now: Date) -> [Move] {
+        let taken = events + schedule.meals(on: block.startAt).map(\.span)
+        var set = [block.span], out: [Move] = []
+        for b in blocks.filter({ $0.id != block.id && $0.deletedAt == nil && $0.status == .planned && $0.endAt > now }).sorted(by: { ($0.startAt, $0.id.uuidString) < ($1.startAt, $1.id.uuidString) })
+        where set.contains(where: { $0.overlaps(b.span) }) {
+            var s = b.span
+            while let end = (set + taken).filter({ $0.overlaps(s) }).map(\.end).max() { s = Span(start: end, end: end.addingTimeInterval(b.duration)) }
+            set.append(s)
+            out.append(Move(block: b, to: s.start))
+        }
+        return out
+    }
+
     /// The next five minutes.
     private static func up(_ d: Date) -> Date { Date(timeIntervalSinceReferenceDate: (d.timeIntervalSinceReferenceDate / 300).rounded(.up) * 300) }
 }

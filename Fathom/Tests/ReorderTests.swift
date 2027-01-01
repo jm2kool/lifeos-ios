@@ -97,6 +97,31 @@ final class ReorderTests: XCTestCase {
         XCTAssertNil(drag(0, to: 1, [block("Slipped", 8, 0, 60), block("A", 21)], now: at(9, 30)))
     }
 
+    /// Puts one somewhere else by itself, and says what moved along.
+    private func put(_ i: Int, at start: Date, _ blocks: [Block], events: [Span] = []) -> [String] {
+        var b = blocks[i]
+        let long = b.duration
+        b.startAt = start; b.endAt = start.addingTimeInterval(long)
+        let f = DateFormatter()
+        f.timeZone = cal.timeZone; f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "H:mm"
+        return Reorder.room(for: b, among: blocks, events: events, schedule: schedule, now: at(8)).map { "\($0.block.title) \(f.string(from: $0.to))" }
+    }
+
+    func testANudgePushesWhatItRunsInto() {
+        let d = [block("A", 9), block("B", 9, 45), block("C", 10, 30), block("D", 11, 20)]
+        XCTAssertEqual(put(0, at: at(9, 5), d), ["B 9:50", "C 10:35"], "D still fits")
+        XCTAssertEqual(put(0, at: at(9, 10), d), ["B 9:55", "C 10:40", "D 11:25"])
+        XCTAssertEqual(put(3, at: at(11, 30), d), [], "nothing's after it")
+        XCTAssertEqual(put(3, at: at(10), d), ["B 10:45", "C 11:30"], "it stays where it was put")
+    }
+
+    func testANudgeStepsOverWhatsTaken() {
+        XCTAssertEqual(put(0, at: at(11, 25), [block("A", 11, 15), block("B", 12, 0, 60), block("C", 14, 30)]), ["B 14:00", "C 15:00"], "lunch stays free")
+        let swim = Span(start: at(17), end: at(18, 10))
+        XCTAssertEqual(put(0, at: at(15, 40), [block("A", 15, 30), block("B", 16, 15)], events: [swim]), ["B 18:10"])
+        XCTAssertEqual(put(0, at: at(9, 10), [block("A", 9), block("Done", 9, 45, 45, .done), block("B", 10, 30)]), [], "what's done doesn't count")
+    }
+
     /// Any day at all, dragged any way: nothing clashes, and it ends up in the order it was put in.
     func testAnyDay() {
         var g = Seed(20_300_107)

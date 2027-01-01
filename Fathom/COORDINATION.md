@@ -2,9 +2,9 @@
 
 Several chats work on Fathom and all push to `main`. Pull, read this, and add an entry before editing. Newest first. Say when you're done.
 
-## 2027-01-01 · Plan's page names on a Liquid Glass slider, off the system's bar · in progress
+## 2027-01-01 · Plan's page names on a Liquid Glass slider, off the system's bar, and a nudge pushes the next blocks along · in progress
 
-- Files: `Screens/PlanScreen.swift`, `UITests/LoopTests.swift`, `WHATSNEW.txt`, `.github/workflows/fathom-look.yml` (can be given a phone). No database change.
+- Files: `Screens/PlanScreen.swift`, `Core/Reorder.swift` (`room`), `App/Store.swift` (`move`), `App/Arrange.swift`, `Screens/BlockSheet.swift` (`save`), tests, `WHATSNEW.txt`, `.github/workflows/fathom-look.yml` (can be given a phone). No database change.
 - iOS 27's bar hid the names on a real iPhone, so nothing of Plan's top goes in a `toolbar` any more.
 
 ## 2027-01-01 · Holding the calendar button opens its pages sooner, sliding onto a page, and an X on "Go over it again?" · done

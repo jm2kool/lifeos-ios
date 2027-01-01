@@ -297,6 +297,22 @@ final class LoopTests: XCTestCase {
     }
 
     /// A finger that lands on a block and moves is scrolling, however often. Only a held one picks it up.
+    /// A nudge that runs into the next block pushes that one along.
+    func testNudgingIntoTheNext() {
+        let app = launch(["FATHOM_ORDER": "1"])
+        openPlan(app, "Today")
+        for i in 0..<2 {
+            XCTAssertTrue(app.staticTexts["Refraction"].firstMatch.waitForExistence(timeout: 5))
+            app.staticTexts["Refraction"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["nudge-10"].waitForExistence(timeout: 5))
+            app.buttons["nudge-10"].tap(); sleep(1)
+            app.buttons["save"].tap(); sleep(1); snap("33\(i)-nudged")
+            // Ten minutes still fit in front of it. Twenty don't.
+            XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'The Revolt of 1857 moved to'")).firstMatch.exists, i == 1)
+        }
+        app.buttons["Undo"].firstMatch.tap(); sleep(1); snap("332-undone")
+    }
+
     /// The names have to be there on every page, and the glass has to slide from one to the next.
     func testThePageSlider() {
         let app = launch()

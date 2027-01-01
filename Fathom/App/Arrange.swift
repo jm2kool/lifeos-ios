@@ -15,6 +15,7 @@ extension Ship {
 
     /// Dragged to another time.
     func move(_ block: Block, to start: Date) {
+        guard abs(start.timeIntervalSince(block.startAt)) >= 60 else { return }
         store.move(block, to: start)
         guard let new = store.block(block.id), new.startAt != block.startAt else { return }
         let name = store.title(new), undo = store.toast?.undo

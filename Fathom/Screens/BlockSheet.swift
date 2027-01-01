@@ -198,10 +198,11 @@ struct BlockSheet: View {
         } else if let old = store.block(block.id) {
             // The new time goes through `move`, so putting it off from here counts too.
             var b = block
+            let changed = retimed
             b.startAt = old.startAt
             b.endAt = old.startAt.addingTimeInterval(block.duration)
             store.put(b)
-            store.move(b, to: block.startAt)
+            if changed { withAnimation(.snappy) { store.move(b, to: block.startAt) } }
         }
         dismiss()
     }
