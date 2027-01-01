@@ -44,8 +44,8 @@ jobs:
       - name: Start a simulator
         timeout-minutes: 8
         run: |
-          # An iPhone 16, or the nearest thing this Mac has. After compiling: both at once is too much for it.
-          V=$(xcrun simctl list runtimes -j | jq -r '[.runtimes[] | select(.isAvailable and .platform == "iOS")] | sort_by(.version | split(".") | map(tonumber)) | last.identifier')
+          # An iPhone 16, or the nearest thing this Mac has. Some runtimes are only for one model. After compiling: both at once is too much for it.
+          V=$(xcrun simctl list runtimes -j | jq -r '[.runtimes[] | select(.isAvailable and .platform == "iOS" and (.identifier | test("iPhone") | not))] | sort_by(.version | split(".") | map(tonumber)) | last.identifier')
           for M in "iPhone 16" "iPhone 17"; do UDID=$(xcrun simctl create "Fathom $M" "$M" "$V" 2>/dev/null) && break || UDID=""; done
           echo "$M on $V: $UDID"
           echo "UDID=$UDID" >> "$GITHUB_ENV"
