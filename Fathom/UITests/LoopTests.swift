@@ -96,7 +96,8 @@ final class LoopTests: XCTestCase {
         for n in names { XCTAssertTrue(n.waitForExistence(timeout: 5)) }
         func drag() {
             let from = names[2].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), to = names[0].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -0.6))
-            from.press(forDuration: 1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.6)
+            // Slowly, and held at the end: a drag goes through the system, and a simulator takes its time over that.
+            from.press(forDuration: 1.5, thenDragTo: to, withVelocity: 120, thenHoldForDuration: 2.5)
             sleep(2)
         }
         drag(); snap("311-dropped")

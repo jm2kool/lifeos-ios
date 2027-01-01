@@ -59,7 +59,8 @@ struct TodayView: View {
         ForEach(items) { i in
             VStack(spacing: 0) {
                 Rectangle().fill(Color.white.opacity(0.07)).frame(height: 0.7)
-                row(i).swipes("\(i.id)\(i.done)", right: [i.done ? .notDone { flip(i) } : .done { flip(i) }], left: [.delete { store.fresh(i).map(ship.remove) }, .change { store.fresh(i).map { open($0.block) } }])
+                // The line that lifts off the list is a copy outside of everything, so it brings along what its buttons look for. Without that the app closes.
+                row(i).environment(ship).environment(store).swipes("\(i.id)\(i.done)", right: [i.done ? .notDone { flip(i) } : .done { flip(i) }], left: [.delete { store.fresh(i).map(ship.remove) }, .change { store.fresh(i).map { open($0.block) } }])
             }
         }
     }
