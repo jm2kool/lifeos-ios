@@ -7,3 +7,4 @@ DerivedData/
 Payload/
 *.ipa
 __pycache__/
+graphify-out/
