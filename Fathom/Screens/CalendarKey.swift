@@ -21,6 +21,14 @@ struct CalendarKey: View {
     private static let side: CGFloat = 60, row: CGFloat = 50
     /// How long a tap waits to see whether there's another.
     private static let twice = 0.25
+    private static let long = 0.35
+
+    /// A finger on it, since when, and whether that has opened it already.
+    @GestureState private var pressed = false
+    @State private var since: Date?
+    @State private var holding: Task<Void, Never>?
+    @State private var held = false
+    @State private var lastTap = Date.distantPast
 
     private var diving: Bool { captain.dive.map { $0.phase != .resting } ?? false }
 
@@ -54,7 +62,7 @@ struct CalendarKey: View {
         }
         .animation(calm ? .easeInOut(duration: 0.2) : .bouncy(duration: 0.45, extraBounce: 0.08), value: open)
         .zIndex(1)
-        .onDisappear { soon?.cancel() }
+        .onDisappear { soon?.cancel(); letGo() }
     }
 
     private func key(_ choosing: Bool) -> some View {
@@ -62,8 +70,8 @@ struct CalendarKey: View {
         return Image(systemName: choosing ? "xmark" : "calendar").font(.system(size: 20, weight: .medium)).foregroundStyle(on ? Color.lamp : .foam)
             .contentTransition(.symbolEffect(.replace))
             .frame(width: Self.side, height: Self.side).contentShape(Circle())
-            .onTapGesture { tapped() }
-            .onLongPressGesture(minimumDuration: 0.35) { if ship.choice == nil { soon?.cancel(); soon = nil; open() } }
+            .gesture(press)
+            .onChange(of: pressed) { _, now in if !now { Task { letGo() } } }
             .accessibilityElement()
             .accessibilityLabel(choosing ? "Back" : "Plan")
             .accessibilityHint(choosing ? "" : "Hold or tap twice for its pages")
@@ -85,18 +93,49 @@ struct CalendarKey: View {
         .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("leaf-\(p.rawValue.lowercased())")
     }
 
+    /// Goes by when the finger really came and went. A tap and a hold as two gestures can mistake one for the other when the phone is busy.
+    private var press: some Gesture {
+        DragGesture(minimumDistance: 0)
+            .updating($pressed) { _, s, _ in s = true }
+            .onChanged { v in
+                guard since == nil else { return }
+                since = v.time
+                guard ship.choice == nil else { return }
+                holding = Task {
+                    try? await Task.sleep(for: .seconds(Self.long))
+                    guard !Task.isCancelled, since != nil, !held else { return }
+                    held = true
+                    opened()
+                }
+            }
+            .onEnded { v in
+                let down = since.map { v.time.timeIntervalSince($0) } ?? 0, done = held
+                letGo()
+                guard !done, hypot(v.translation.width, v.translation.height) < 40 else { return }
+                if down >= Self.long, ship.choice == nil { opened() } else { tapped(at: v.time) }
+            }
+    }
+
+    private func letGo() {
+        holding?.cancel()
+        (holding, since, held) = (nil, nil, false)
+    }
+
+    private func opened() {
+        soon?.cancel()
+        open()
+    }
+
     /// One tap waits a moment for a second one. Nothing else is worth waiting for: Back goes straight back.
-    private func tapped() {
+    private func tapped(at time: Date) {
         guard ship.choice == nil, !diving else { return act() }
-        if soon != nil {
-            soon?.cancel()
-            soon = nil
-            return open()
-        }
+        let again = time.timeIntervalSince(lastTap) < Self.twice + 0.1
+        lastTap = again ? .distantPast : time
+        if again { return opened() }
+        soon?.cancel()
         soon = Task {
             try? await Task.sleep(for: .seconds(Self.twice))
             guard !Task.isCancelled else { return }
-            soon = nil
             act()
         }
     }
