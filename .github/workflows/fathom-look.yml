@@ -35,8 +35,9 @@ jobs:
         working-directory: Probe
         run: |
           brew install xcodegen >/dev/null; xcodegen generate
-          V=$(xcrun simctl list runtimes -j | jq -r '[.runtimes[] | select(.isAvailable and .platform == "iOS")] | sort_by(.version | split(".") | map(tonumber)) | last.identifier')
-          UDID=$(xcrun simctl create P "iPhone 16" "$V" || xcrun simctl create P "iPhone 17" "$V")
+          xcrun simctl list runtimes; xcodebuild -version
+          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | test("iOS-27")) | .key as $k | .value[] | select(.name | test("^iPhone")) | {k: $k, n: .name, u: .udid}] | sort_by(.k) | (map(select(.n | test("Pro|Air|e$") | not)) + .) | .[0] | "\(.u) \(.n) \(.k)"')
+          echo "$UDID"; UDID=${UDID%% *}
           xcodebuild build-for-testing -project Probe.xcodeproj -scheme Probe -destination "generic/platform=iOS Simulator" ARCHS=arm64 -derivedDataPath dd CODE_SIGNING_ALLOWED=NO > c.log 2>&1 || { grep error: c.log | sort -u; exit 1; }
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b | tail -1
           (nohup xcrun simctl io "$UDID" recordVideo --codec h264 --force loop.mp4 >/dev/null 2>&1 & echo $! > rec.pid)
