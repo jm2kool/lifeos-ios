@@ -39,20 +39,22 @@ struct TodayView: View {
         .holdsSwipes()
     }
 
-    private func list(_ title: String, _ count: String?, _ items: [Todo.Item], moves: Bool = false) -> some View {
+    @ViewBuilder private func list(_ title: String, _ count: String?, _ items: [Todo.Item], moves: Bool = false) -> some View {
         let shape = RoundedRectangle(cornerRadius: 22)
-        return VStack(alignment: .leading, spacing: 0) {
+        let card = VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
                 Text(title).font(.story(21, .medium)).foregroundStyle(Color.foam).accessibilityAddTraits(.isHeader)
                 Spacer()
                 if let count { Text(count).font(.caption.weight(.medium)).foregroundStyle(Color.haze).contentTransition(.numericText()).accessibilityIdentifier("todo-count") }
             }
             .padding(.bottom, 6)
-            if moves { reorder(items) } else { rows(items) }
+            if moves { movable(items) } else { rows(items) }
         }
         .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 4)
         .background(Color.black.opacity(0.5), in: shape)
         .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 0.7))
+        .environment(\.onCard, true)
+        if moves { reorder(card) } else { card }
     }
 
     private func rows(_ items: [Todo.Item]) -> some DynamicViewContent {
@@ -66,19 +68,27 @@ struct TodayView: View {
     }
 
     /// Hold a line and drag it, and the times change to match. The system's own, from iOS 27.
-    @ViewBuilder private func reorder(_ items: [Todo.Item]) -> some View {
+    @ViewBuilder private func movable(_ items: [Todo.Item]) -> some View {
         #if compiler(>=6.4)
-        if #available(iOS 27, *) {
-            VStack(spacing: 0) { rows(items).reorderable() }
-                .reorderContainer(for: Todo.Item.self) { d in
-                    guard let id = d.sources.first else { return }
-                    if case .before(let next) = d.destination.position { ship.rearrange(id, before: next) } else { ship.rearrange(id, before: nil) }
-                }
-        } else {
-            rows(items)
-        }
+        if #available(iOS 27, *) { rows(items).reorderable() } else { rows(items) }
         #else
         rows(items)
+        #endif
+    }
+
+    /// Around the whole card, because a finger on its way to the top goes past the first line, and outside of this a drop doesn't count.
+    @ViewBuilder private func reorder(_ card: some View) -> some View {
+        #if compiler(>=6.4)
+        if #available(iOS 27, *) {
+            card.reorderContainer(for: Todo.Item.self) { d in
+                guard let id = d.sources.first else { return }
+                if case .before(let next) = d.destination.position { ship.rearrange(id, before: next) } else { ship.rearrange(id, before: nil) }
+            }
+        } else {
+            card
+        }
+        #else
+        card
         #endif
     }
 
@@ -125,5 +135,20 @@ struct TodayView: View {
             }
         }
         .padding(.vertical, 6)
+        .background { Backing() }
+    }
+}
+
+extension EnvironmentValues {
+    /// Whether it's drawn on its card. The copy of a line that's being dragged isn't, and doesn't hear about this.
+    @Entry fileprivate var onCard = false
+}
+
+/// Behind a line in the air, so it can be read over the others.
+private struct Backing: View {
+    @Environment(\.onCard) private var onCard
+
+    var body: some View {
+        if !onCard { RoundedRectangle(cornerRadius: 14).fill(Color(hex: "#0D2230")).padding(.horizontal, -8) }
     }
 }

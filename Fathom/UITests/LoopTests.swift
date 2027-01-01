@@ -94,8 +94,8 @@ final class LoopTests: XCTestCase {
         snap("310-order")
         let names = ["Refraction", "The Revolt of 1857", "Quadratics"].map { app.staticTexts[$0].firstMatch }
         for n in names { XCTAssertTrue(n.waitForExistence(timeout: 5)) }
-        func drag() {
-            let from = names[2].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), to = names[0].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -0.6))
+        func drag(past: CGFloat = 0.5) {
+            let from = names[2].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), to = names[0].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: past))
             // Slowly, and held at the end: a drag goes through the system, and a simulator takes its time over that.
             from.press(forDuration: 1.5, thenDragTo: to, withVelocity: 120, thenHoldForDuration: 2.5)
             sleep(2)
@@ -106,8 +106,8 @@ final class LoopTests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Quadratics is at'")).firstMatch.exists)
         app.buttons["Undo"].firstMatch.tap(); sleep(1); snap("312-undone")
         XCTAssertGreaterThan(names[2].frame.minY, names[1].frame.minY, "Undo puts them all back")
-        drag()
-        XCTAssertLessThan(names[2].frame.minY, names[0].frame.minY)
+        drag(past: -1.4); snap("314-past-the-top")
+        XCTAssertLessThan(names[2].frame.minY, names[0].frame.minY, "over the heading is first too")
         // A finger that moves first scrolls, and moves nothing.
         app.buttons["Undo"].firstMatch.tap(); sleep(1)
         let a = names[1].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
@@ -127,7 +127,13 @@ final class LoopTests: XCTestCase {
         openPlan(app, "Days")
         let tile = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Physics revision'")).firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 5))
-        for _ in 0..<4 where !tile.isHittable || tile.frame.minY < 230 { app.scrollViews.element(boundBy: 1).swipeDown(); sleep(1) }
+        // Where it is depends on the time of day. Between the days at the top and the dock.
+        let all = app.windows.firstMatch.frame
+        for _ in 0..<8 where tile.frame.minY < 260 || tile.frame.maxY > all.height - 130 {
+            let at = app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.55))
+            at.press(forDuration: 0.05, thenDragTo: at.withOffset(CGVector(dx: 0, dy: tile.frame.minY < 260 ? 180 : -180)), withVelocity: .default, thenHoldForDuration: 0.2)
+            sleep(1)
+        }
         swipe(tile, by: -150, from: 0.8); snap("320-days-left")
         XCTAssertTrue(app.buttons["Change"].firstMatch.waitForExistence(timeout: 3))
         app.buttons["Change"].firstMatch.tap(); sleep(1)
