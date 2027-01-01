@@ -86,17 +86,20 @@ final class LoopTests: XCTestCase {
         XCTAssertTrue(said(app, "Ticked off: Force"), "Claude is told by itself")
     }
 
-    func testProbe() {
-        for fx in ["", "probe", "sea", "text", "keys", "swipes", "nav", "dock", "door", "alone", "alone,nav,text", "sea,door,dock,nav"] {
-            let app = launch(["FATHOM_ORDER": "1", "FX": fx].merging(fx.contains("alone") ? ["FATHOM_TODAY_PAGE": "1"] : [:]) { $1 })
-            if !fx.contains("alone") { openPlan(app, "Today") } else { _ = app.buttons["Today"].waitForExistence(timeout: 10); app.buttons["Today"].tap(); sleep(1) }
+    private func probe(_ list: [String]) {
+        for fx in list {
+            let bare = fx.contains("alone") || fx.contains("bare")
+            let app = launch(["FATHOM_ORDER": "1", "FX": fx])
+            if !bare { openPlan(app, "Today") } else if !fx.contains("bare") { _ = app.buttons["Today"].waitForExistence(timeout: 20); app.buttons["Today"].tap(); sleep(1) }
             let a = app.staticTexts["Quadratics"].firstMatch, b = app.staticTexts["Refraction"].firstMatch
-            guard a.waitForExistence(timeout: 5) else { print("PROBE [\(fx)] missing"); continue }
+            guard a.waitForExistence(timeout: 20) else { print("PROBE [\(fx)] missing"); continue }
             a.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1, thenDragTo: b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -0.6)), withVelocity: .slow, thenHoldForDuration: 0.6)
             sleep(2)
             print("PROBE [\(fx)] \(a.frame.minY < b.frame.minY ? "MOVED" : "stuck")")
         }
     }
+    func testProbeA() { probe(["bare", "barenav", "alone,probe", "alone,probe,nav"]) }
+    func testProbeB() { probe(["probe,nav", "probe,dock", "probe,door", "probe,sea,door,dock,nav"]) }
 
     /// Hold a line on Today, drag it up, and the times change to match. The meeting in between stays free.
     func testRearrangingToday() throws {

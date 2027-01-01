@@ -7,7 +7,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var calm
 
-    var body: some View { if FX.contains("alone") { PlanScreen().background(Color.black) } else { whole } }
+    var body: some View { if FX.contains("bare") { ProbeList() } else if FX.contains("barenav") { NavigationStack { ProbeList() } } else if FX.contains("alone") { PlanScreen().background(Color.black) } else { whole } }
     @ViewBuilder var whole: some View {
         @Bindable var ship = ship
         ZStack {
