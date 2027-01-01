@@ -795,7 +795,7 @@ final class LoopTests: XCTestCase {
         let to = today.frame, whole = app.frame
         app.buttons["leaf-close"].tap()
         XCTAssertTrue(today.waitForNonExistence(timeout: 5)); sleep(1)
-        plan.press(forDuration: 0.5, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: to.midX / whole.width, dy: to.midY / whole.height)))
+        plan.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.5, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: to.midX / whole.width, dy: to.midY / whole.height)))
         XCTAssertTrue(app.buttons["complete-Machines"].waitForExistence(timeout: 5), "held, slid up and let go on Today, all in one")
         XCTAssertFalse(today.exists, "and it closes")
         plan.tap()
