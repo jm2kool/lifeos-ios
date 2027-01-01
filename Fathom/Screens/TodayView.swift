@@ -53,7 +53,6 @@ struct TodayView: View {
         .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 4)
         .background(Color.black.opacity(0.5), in: shape)
         .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 0.7))
-        .environment(\.onCard, true)
         if moves { reorder(card) } else { card }
     }
 
@@ -139,16 +138,11 @@ struct TodayView: View {
     }
 }
 
-extension EnvironmentValues {
-    /// Whether it's drawn on its card. The copy of a line that's being dragged isn't, and doesn't hear about this.
-    @Entry fileprivate var onCard = false
-}
-
-/// Behind a line in the air, so it can be read over the others.
+/// Behind a line in the air, so it can be read over the others. The copy that's being dragged has lost everything the app hands down, and that's how it's told apart.
 private struct Backing: View {
-    @Environment(\.onCard) private var onCard
+    @Environment(Captain.self) private var captain: Captain?
 
     var body: some View {
-        if !onCard { RoundedRectangle(cornerRadius: 14).fill(Color(hex: "#0D2230")).padding(.horizontal, -8) }
+        if captain == nil { RoundedRectangle(cornerRadius: 14).fill(Color(hex: "#0D2230")).padding(.horizontal, -8) }
     }
 }
