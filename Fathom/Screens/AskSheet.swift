@@ -21,7 +21,7 @@ struct AskSheet: View {
                     }
                 }
                 if let clash { wishes(clash) }
-                TextField(free ? "What should change?" : "Anything else? You don't have to", text: $note, axis: .vertical)
+                TextField(free ? "What should change?" : revise.isEmpty ? "Anything else? You don't have to" : "When suits you? Or leave it to Claude", text: $note, axis: .vertical)
                     .lineLimit(free ? 3...8 : 1...5).foregroundStyle(Color.foam)
                     .padding(16).key(in: RoundedRectangle(cornerRadius: 18))
                     .accessibilityIdentifier("note")
@@ -149,6 +149,8 @@ struct Notices: View {
     var day: Date?
     /// The last year whose story you've seen or waved away.
     @AppStorage("yearTold") private var yearTold = 0
+    /// The day you waved away going over things again. They're under Plan, Today until the next one.
+    @AppStorage("againHidden") private var againHidden = ""
 
     var body: some View {
         Group {
@@ -158,8 +160,8 @@ struct Notices: View {
                 line("fork.knife", .coral, open.count > 1 ? "\(c.headline), and \(open.count - 1) more" : c.headline, "Sort it") { ship.asking = .init(clash: c) }
             } else if day == nil, !eating, let e = store.toDebrief.first {
                 line("flag.checkered", store.color(e.subjectId), "\(e.title) is over. How did it go?", "Say", id: "debrief") { ship.debriefing = e }
-            } else if day == nil, store.again == nil, !eating, let c = store.due.first {
-                line("arrow.counterclockwise", store.color(c.subjectId), "\(Voice.beenAWhile(c, at: store.now)). Go over it again?", "Let's", id: "again") { ship.goOver(c) }
+            } else if day == nil, store.again == nil, !eating, againHidden != store.schedule.key(store.now), let c = store.due.first {
+                line("arrow.counterclockwise", store.color(c.subjectId), "\(Voice.beenAWhile(c, at: store.now)). Go over it again?", "Let's", id: "again", close: { withAnimation(.snappy) { againHidden = store.schedule.key(store.now) } }) { ship.goOver(c) }
             } else if day == nil, !eating, let y = Year.news(store.sea.log, now: store.now, calendar: .current), y != yearTold {
                 YearNotice { withAnimation(.snappy) { yearTold = y } }
             } else if day == nil, store.again == nil, !eating, let e = store.wreckToMention {
@@ -179,8 +181,8 @@ struct Notices: View {
         return store.openClashes(on: store.now) + store.openClashes(on: store.now.addingTimeInterval(86_400))
     }
 
-    private func line(_ symbol: String, _ color: Color, _ text: String, _ button: String, id: String = "notice", _ act: @escaping () -> Void) -> some View {
-        NoticeLine(symbol: symbol, color: color, text: text, button: button, id: id, act: act)
+    private func line(_ symbol: String, _ color: Color, _ text: String, _ button: String, id: String = "notice", close: (() -> Void)? = nil, _ act: @escaping () -> Void) -> some View {
+        NoticeLine(symbol: symbol, color: color, text: text, button: button, id: id, close: close, act: act)
     }
 }
 
@@ -190,20 +192,36 @@ struct NoticeLine: View {
     var text: String
     var button: String
     var id: String
+    /// Puts it away. Without one there's no X.
+    var close: (() -> Void)?
     var act: () -> Void
 
     var body: some View {
         Button { Feel.tick(); act() } label: {
             HStack(spacing: 11) {
                 Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(color)
-                Text(text).font(.subheadline).foregroundStyle(Color.foam).lineLimit(3).multilineTextAlignment(.leading)
+                Text(text).font(.subheadline).foregroundStyle(Color.foam).lineLimit(close == nil ? 3 : 4).multilineTextAlignment(.leading)
                 Spacer(minLength: 4)
+                if close != nil { Color.clear.frame(width: 22, height: 1) }
                 Text(button).font(.subheadline.weight(.semibold)).foregroundStyle(Color.lamp)
             }
             .padding(.horizontal, 16).padding(.vertical, 11).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 20))
+        .buttonStyle(.plain).accessibilityIdentifier(id)
+        .overlay(alignment: .trailing) {
+            if let close {
+                HStack(spacing: 0) {
+                    Button { Feel.tick(); close() } label: {
+                        Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.haze).frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).accessibilityLabel("Not now").accessibilityIdentifier("\(id)-close")
+                    // As wide as the word underneath, so the X stands just before it.
+                    Text(button).font(.subheadline.weight(.semibold)).hidden()
+                }
+                .padding(.trailing, 16)
+            }
+        }
+        .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 20))
         .transition(.scale(scale: 0.95).combined(with: .opacity))
-        .accessibilityIdentifier(id)
     }
 }

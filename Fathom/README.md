@@ -45,7 +45,7 @@ is sent. That means look now:
    brings it up as well.
 
 6. A request with the wish `plan_revision` asks for all its chapters to be planned, due yet or not. `inbox` lists them with how hard
-   each was, when it's due, how long it needs and its id. Give each a time on its due day or soon after with `plan_revision`, and
+   each was, when it's due, how long it needs and its id. If the message says when they'd like to do it, go by that. Otherwise give each a time on its due day or soon after with `plan_revision`, and
    answer with the days and times.
 
 7. `select * from fathom.leftovers;` is every chapter from an earlier day that wasn't done and has no new time. Give each its own time from
@@ -229,7 +229,8 @@ A chapter you don't know (`dont_know`) comes before everything else and never co
 of the count, on the reef it stays a bud, and the widget leaves it out of `chapters_done`. Any other answer starts its steps from the beginning.
 
 The steps are 2, 4, 7, 12, 20, 35 and 60 days (`Core/Revision.swift`). What's due shows on the first screen and under
-Chapters, and there's one notification a day at most, at a free time after 16:00, for three days. A chapter Claude has
+Chapters. The X there puts it away until tomorrow, and the chapters are under **Possibly revise today** on Plan → Today, to plan with Claude. It changes no dates.
+There's also one notification a day at most, at a free time after 16:00, for three days. A chapter Claude has
 planned is left to its block.
 
 Plan → Chapters shows one subject or **All** of them, and **Don't know**, **Hard**, **Medium** and **Easy** leave only the chapters that are that hard. Plan → Today is

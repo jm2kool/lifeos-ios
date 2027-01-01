@@ -9,7 +9,7 @@ extension Ship {
 }
 
 /// The calendar button. A tap opens the plan. Held, or tapped twice, the glass it's made of rises and opens into the plan's pages,
-/// to go straight to one. On a dive a tap does that too, and the clock runs on.
+/// to go straight to one. The finger that held it can slide up onto a page and let go there. On a dive a tap does that too, and the clock runs on.
 struct CalendarKey: View {
     @Environment(Ship.self) private var ship
     @Environment(Captain.self) private var captain
@@ -30,6 +30,9 @@ struct CalendarKey: View {
     @State private var holding: Task<Void, Never>?
     @State private var held = false
     @State private var lastTap = Date.distantPast
+    /// Where the button is on the screen, and the page the finger has slid onto.
+    @State private var home = CGRect.zero
+    @State private var over: PlanScreen.Page?
 
     private var diving: Bool { captain.dive.map { $0.phase != .resting } ?? false }
 
@@ -45,9 +48,10 @@ struct CalendarKey: View {
             }
         }
         .frame(width: Self.side, height: Self.side)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { home = $0 }
         .overlay(alignment: .bottomLeading) {
             ZStack(alignment: .bottomLeading) {
-                key(choosing).opacity(open ? 0 : 1).allowsHitTesting(!open).accessibilityHidden(open)
+                key(choosing).opacity(open ? 0 : 1).allowsHitTesting(!open || held).accessibilityHidden(open)
                 if open {
                     VStack(spacing: 0) { ForEach(pages) { row($0) } }
                         .padding(.vertical, 8).frame(width: 200)
@@ -90,16 +94,21 @@ struct CalendarKey: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 20).frame(height: Self.row).contentShape(Rectangle())
+            .background { Capsule().fill(Color.white.opacity(over == p ? 0.16 : 0)).padding(.horizontal, 8).animation(.easeOut(duration: 0.12), value: over) }
         }
         .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("leaf-\(p.rawValue.lowercased())")
     }
 
     /// Goes by when the finger really came and went. A tap and a hold as two gestures can mistake one for the other when the phone is busy.
     private var press: some Gesture {
-        DragGesture(minimumDistance: 0)
+        DragGesture(minimumDistance: 0, coordinateSpace: .global)
             .updating($pressed) { _, s, _ in s = true }
             .onChanged { v in
-                guard since == nil else { return }
+                guard since == nil else {
+                    let p = held ? page(at: v.location) : nil
+                    if p != over { over = p; if p != nil { Feel.tick() } }
+                    return
+                }
                 since = v.time
                 guard ship.choice == nil else { return }
                 holding = Task {
@@ -112,6 +121,8 @@ struct CalendarKey: View {
             .onEnded { v in
                 let down = since.map { v.time.timeIntervalSince($0) } ?? 0, done = held
                 letGo()
+                // Let go on a page, and that's the one. Anywhere else, they stay open to tap.
+                if done, ship.leafing, let p = page(at: v.location) { Feel.tick(); return ship.leaf(to: p) }
                 guard !done, hypot(v.translation.width, v.translation.height) < 40 else { return }
                 if down >= Self.long, ship.choice == nil { opened() } else { tapped(at: v.time) }
             }
@@ -119,7 +130,14 @@ struct CalendarKey: View {
 
     private func letGo() {
         holding?.cancel()
-        (holding, since, held) = (nil, nil, false)
+        (holding, since, held, over) = (nil, nil, false, nil)
+    }
+
+    /// Worked out from where the button is, so it's right while the pages are still growing out of it. A finger may stray a little to the sides.
+    private func page(at p: CGPoint) -> PlanScreen.Page? {
+        let all = PlanScreen.Page.allCases, up = home.maxY - (Self.side + 18) - 8 - p.y
+        guard up >= 0, up < CGFloat(all.count) * Self.row, p.x > home.minX - 30, p.x < home.minX + 240 else { return nil }
+        return all[all.count - 1 - Int(up / Self.row)]
     }
 
     private func opened() {

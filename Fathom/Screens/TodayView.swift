@@ -5,16 +5,18 @@ struct TodayView: View {
     @Environment(Ship.self) private var ship
     @Environment(Store.self) private var store
     var open: (Block) -> Void
+    /// Set by the X on the first screen.
+    @AppStorage("againHidden") private var againHidden = ""
 
     var body: some View {
-        let todo = store.todo, missed = store.leftovers
+        let todo = store.todo, missed = store.leftovers, maybe = againHidden == store.schedule.key(store.now) ? store.due : []
         ScrollView {
             if todo.isEmpty {
                 VStack(spacing: 8) {
                     Text("Nothing on today.").font(.story(24)).foregroundStyle(Color.foam)
                     Text("Add a block with the plus, or ask Claude for one.").font(.subheadline).foregroundStyle(Color.haze)
                 }
-                .multilineTextAlignment(.center).padding(.horizontal, 40).padding(.top, missed.isEmpty ? 120 : 40).padding(.bottom, 20)
+                .multilineTextAlignment(.center).padding(.horizontal, 40).padding(.top, missed.isEmpty && maybe.isEmpty ? 120 : 40).padding(.bottom, 20)
             }
             let left = LightDay.left(store.blocks(on: store.now), now: store.now, calendar: .current).count
             if left >= LightDay.from {
@@ -32,6 +34,7 @@ struct TodayView: View {
                         NoticeLine(symbol: "calendar.badge.clock", color: .lamp, text: "\(ask.count == 1 ? "This one needs" : "These need") a new time.", button: "Replan", id: "replan") { withAnimation(.snappy) { ship.replan(ask) } }
                     }
                 }
+                if !maybe.isEmpty { again(maybe) }
             }
             .padding(.horizontal, 18).padding(.top, 6).padding(.bottom, 40)
         }
@@ -39,21 +42,52 @@ struct TodayView: View {
         .holdsSwipes()
     }
 
+    /// What's due again with no time of its own. A line plans that one with Claude, and the button all of them.
+    @ViewBuilder private func again(_ due: [Chapter]) -> some View {
+        let asked = Set(store.waiting.filter { $0.wish == .planRevision }.flatMap(\.itemIds)), left = due.filter { !asked.contains($0.id) }
+        card("Possibly revise today", nil) {
+            ForEach(due) { c in
+                let sent = asked.contains(c.id)
+                Rectangle().fill(Color.white.opacity(0.07)).frame(height: 0.7)
+                Button { Feel.tick(); ship.asking = .init(revise: [c]) } label: {
+                    HStack(spacing: 11) {
+                        Circle().fill(store.color(c.subjectId)).frame(width: 7, height: 7)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(c.name).font(.system(size: 17, weight: .medium)).foregroundStyle(Color.foam).multilineTextAlignment(.leading)
+                            Text([store.subject(c.subjectId)?.name, sent ? "Claude is finding a time" : "\(c.minutes) min"].compactMap { $0 }.joined(separator: " · ")).font(.caption.weight(.medium)).foregroundStyle(Color.haze)
+                        }
+                        Spacer(minLength: 8)
+                        Image(systemName: sent ? "hourglass" : "calendar.badge.plus").font(.system(size: 16, weight: .medium)).foregroundStyle(sent ? Color.haze : .lamp)
+                    }
+                    .padding(.vertical, 8).frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).disabled(sent).accessibilityHint(sent ? "" : "Plans it with Claude").accessibilityIdentifier("maybe-\(c.name)")
+            }
+        }
+        if !left.isEmpty {
+            NoticeLine(symbol: "calendar.badge.clock", color: .lamp, text: "Tell Claude when you'd like to go over \(left.count == 1 ? "it" : "them").", button: "Plan", id: "plan-maybe") { ship.asking = .init(revise: left) }
+        }
+    }
+
     @ViewBuilder private func list(_ title: String, _ count: String?, _ items: [Todo.Item], moves: Bool = false) -> some View {
+        let card = self.card(title, count) { if moves { movable(items) } else { rows(items) } }
+        if moves { reorder(card) } else { card }
+    }
+
+    private func card(_ title: String, _ count: String?, @ViewBuilder _ content: () -> some View) -> some View {
         let shape = RoundedRectangle(cornerRadius: 22)
-        let card = VStack(alignment: .leading, spacing: 0) {
+        return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
                 Text(title).font(.story(21, .medium)).foregroundStyle(Color.foam).accessibilityAddTraits(.isHeader)
                 Spacer()
                 if let count { Text(count).font(.caption.weight(.medium)).foregroundStyle(Color.haze).contentTransition(.numericText()).accessibilityIdentifier("todo-count") }
             }
             .padding(.bottom, 6)
-            if moves { movable(items) } else { rows(items) }
+            content()
         }
         .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 4)
         .background(Color.black.opacity(0.5), in: shape)
         .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 0.7))
-        if moves { reorder(card) } else { card }
     }
 
     private func rows(_ items: [Todo.Item]) -> some DynamicViewContent {

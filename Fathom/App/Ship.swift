@@ -7,7 +7,7 @@ final class Ship {
     static let shared: Ship = {
         #if DEBUG
         if Demo.on {
-            for k in ["dive", "lull", "dayScale", "clashesTold", "untold"] { UserDefaults.standard.removeObject(forKey: k) }
+            for k in ["dive", "lull", "dayScale", "clashesTold", "untold", "againHidden"] { UserDefaults.standard.removeObject(forKey: k) }
             let store = Store(file: nil)
             Demo.fill(store)
             let ship = Ship(store: store), open = ProcessInfo.processInfo.environment["FATHOM_OPEN"]

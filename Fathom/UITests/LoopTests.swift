@@ -440,6 +440,30 @@ final class LoopTests: XCTestCase {
     }
 
     /// What's on today, one chapter to a line: rate them, tick one and take it back, and ask for a new time for yesterday's. Other days can't be completed.
+    func testWavingAwayGoingOverItAgain() {
+        let app = launch(["FATHOM_AGAIN": "1"])
+        let card = app.buttons["again"], force = app.buttons["maybe-Force"]
+        XCTAssertTrue(card.waitForExistence(timeout: 20), "it's due")
+        allowAlerts()
+        sleep(1); snap("46-with-an-x")
+        app.buttons["again-close"].tap()
+        XCTAssertTrue(card.waitForNonExistence(timeout: 5), "the X puts it away")
+        XCTAssertTrue(app.buttons["dive"].exists, "and nothing else happens")
+        app.buttons["Plan"].tap()
+        XCTAssertTrue(app.buttons["Today"].waitForExistence(timeout: 6))
+        app.buttons["Today"].tap()
+        for _ in 0..<4 where !force.isHittable { app.swipeUp() }
+        XCTAssertTrue(force.waitForExistence(timeout: 5), "it's on Today instead")
+        sleep(1); snap("47-possibly")
+        force.tap()
+        XCTAssertTrue(app.staticTexts["Plan my revision"].waitForExistence(timeout: 5))
+        sleep(1); snap("48-when")
+        app.buttons["save"].tap()
+        XCTAssertTrue(app.buttons["plan-maybe"].waitForNonExistence(timeout: 5), "Claude has it now")
+        XCTAssertFalse(force.isEnabled)
+        sleep(1); snap("49-sent")
+    }
+
     func testCompletingToday() {
         let app = launch(["FATHOM_TODAY": "1"])
         XCTAssertTrue(app.buttons["Plan"].waitForExistence(timeout: 20))
@@ -765,6 +789,17 @@ final class LoopTests: XCTestCase {
         sleep(1)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.4)).tap()
         XCTAssertTrue(today.waitForNonExistence(timeout: 5), "a tap beside it closes it")
+
+        plan.press(forDuration: 0.8)
+        XCTAssertTrue(today.waitForExistence(timeout: 5)); sleep(1)
+        let to = today.frame, whole = app.frame
+        app.buttons["leaf-close"].tap()
+        XCTAssertTrue(today.waitForNonExistence(timeout: 5)); sleep(1)
+        plan.press(forDuration: 0.5, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: to.midX / whole.width, dy: to.midY / whole.height)))
+        XCTAssertTrue(app.buttons["complete-Machines"].waitForExistence(timeout: 5), "held, slid up and let go on Today, all in one")
+        XCTAssertFalse(today.exists, "and it closes")
+        plan.tap()
+        XCTAssertTrue(app.buttons["dive"].waitForExistence(timeout: 5))
 
         dive(app)
         allowAlerts()
