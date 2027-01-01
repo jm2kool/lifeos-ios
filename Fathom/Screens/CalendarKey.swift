@@ -29,7 +29,8 @@ struct CalendarKey: View {
     @State private var since: Date?
     @State private var holding: Task<Void, Never>?
     @State private var held = false
-    @State private var lastTap = Date.distantPast
+    /// It came down before the tap before it had done anything.
+    @State private var second = false
     /// Where the button is on the screen, and the page the finger has slid onto.
     @State private var home = CGRect.zero
     @State private var over: PlanScreen.Page?
@@ -76,7 +77,7 @@ struct CalendarKey: View {
             .contentTransition(.symbolEffect(.replace))
             .frame(width: Self.side, height: Self.side).contentShape(Circle())
             .gesture(press)
-            .onChange(of: pressed) { _, now in if !now { Task { letGo() } } }
+            .onChange(of: pressed) { _, now in if !now { Task { if !pressed { letGo() } } } }
             .accessibilityElement()
             .accessibilityLabel(choosing ? "Back" : "Plan")
             .accessibilityHint(choosing ? "" : "Hold or tap twice for its pages")
@@ -110,6 +111,7 @@ struct CalendarKey: View {
                     return
                 }
                 since = v.time
+                if soon != nil { second = true; soon?.cancel(); soon = nil }
                 guard ship.choice == nil else { return }
                 holding = Task {
                     try? await Task.sleep(for: .seconds(Self.long))
@@ -119,18 +121,18 @@ struct CalendarKey: View {
                 }
             }
             .onEnded { v in
-                let down = since.map { v.time.timeIntervalSince($0) } ?? 0, done = held
+                let down = since.map { v.time.timeIntervalSince($0) } ?? 0, done = held, twice = second
                 letGo()
                 // Let go on a page, and that's the one. Anywhere else, they stay open to tap.
                 if done, ship.leafing, let p = page(at: v.location) { Feel.tick(); return ship.leaf(to: p) }
                 guard !done, hypot(v.translation.width, v.translation.height) < 40 else { return }
-                if down >= Self.long, ship.choice == nil { opened() } else { tapped(at: v.time) }
+                if down >= Self.long, ship.choice == nil { opened() } else { tapped(again: twice) }
             }
     }
 
     private func letGo() {
         holding?.cancel()
-        (holding, since, held, over) = (nil, nil, false, nil)
+        (holding, since, held, over, second) = (nil, nil, false, nil, false)
     }
 
     /// Worked out from where the button is, so it's right while the pages are still growing out of it. A finger may stray a little to the sides.
@@ -142,19 +144,18 @@ struct CalendarKey: View {
 
     private func opened() {
         soon?.cancel()
+        soon = nil
         open()
     }
 
     /// One tap waits a moment for a second one. Nothing else is worth waiting for: Back goes straight back.
-    private func tapped(at time: Date) {
+    private func tapped(again: Bool) {
         guard ship.choice == nil, !diving else { return act() }
-        let again = time.timeIntervalSince(lastTap) < Self.twice + 0.1
-        lastTap = again ? .distantPast : time
         if again { return opened() }
-        soon?.cancel()
         soon = Task {
             try? await Task.sleep(for: .seconds(Self.twice))
             guard !Task.isCancelled else { return }
+            soon = nil
             act()
         }
     }
