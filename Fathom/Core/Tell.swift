@@ -8,6 +8,9 @@ enum Tell {
 
     static func ticked(_ name: String, _ s: Span, at now: Date) -> String { "Ticked off: \(name), planned for \(words(s)). Done at \(clock(now))." }
     static func unticked(_ name: String, _ s: Span) -> String { "Not done after all: \(name), \(words(s)). It's planned again." }
+    /// Gone over in a dive, without a block for it.
+    static func ticked(_ name: String, at now: Date) -> String { "Ticked off: \(name), which wasn't planned. Done on \(format("EEE d MMM", now)) at \(clock(now))." }
+    static func unticked(_ name: String) -> String { "Not done after all: \(name), which wasn't planned." }
     static func moved(_ name: String, from: Span, to: Span) -> String { "Moved: \(name), from \(words(from)) to \(words(to))." }
     /// One that had to make room.
     static func shifted(_ name: String, from: Span, to: Span) -> String { "Moved to fit: \(name), from \(words(from)) to \(words(to))." }
