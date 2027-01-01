@@ -9,3 +9,4 @@ Config/Secrets.xcconfig
 supabase/.temp/
 supabase/.branches/
 node_modules/
+graphify-out/
