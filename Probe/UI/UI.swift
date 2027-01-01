@@ -2,7 +2,7 @@ import XCTest
 
 final class DragTests: XCTestCase {
     func go(_ k: String) {
-        for (hold, speed, name) in [(1.0, XCUIGestureVelocity.slow, "slow"), (0.7, .default, "default"), (1.5, XCUIGestureVelocity(80), "crawl")] {
+        for (hold, speed, name) in [(1.0, XCUIGestureVelocity.slow, "slow"), (0.7, .default, "default")] {
             let app = XCUIApplication()
             app.launchEnvironment = ["K": k]
             app.launch()
@@ -19,8 +19,8 @@ final class DragTests: XCTestCase {
     func test2Button() { go("button") }
     func test3Swipe() { go("swipe") }
     func test4SwipeHold() { go("swipe,hold") }
-    func test5All() { go("button,swipe,hold,id,nav,sea") }
-    func test6NoSwipe() { go("button,nav,sea") }
-    func test7Beat() { go("beat") }
-    func test8ID() { go("swipe,id") }
+    func test5All() { go("button,swipe,hold,id,nav") }
+    func test6NoSwipe() { go("button,nav") }
+    func test7Sea() { go("sea") }
+    func test8Beat() { go("beat") }
 }

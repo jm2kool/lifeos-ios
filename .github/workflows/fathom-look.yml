@@ -28,22 +28,32 @@ defaults:
 jobs:
   look:
     runs-on: ${{ inputs.mac || 'macos-26' }}
-    timeout-minutes: 60
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - name: Probe
+      - name: Compile
+        timeout-minutes: 8
         working-directory: Probe
         run: |
-          brew install xcodegen >/dev/null; xcodegen generate
-          xcrun simctl list runtimes; xcodebuild -version
-          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | test("iOS-27")) | .key as $k | .value[] | select(.name | test("^iPhone")) | {k: $k, n: .name, u: .udid}] | sort_by(.k) | (map(select(.n | test("Pro|Air|e$") | not)) + .) | .[0] | "\(.u) \(.n) \(.k)"')
-          echo "$UDID"; UDID=${UDID%% *}
+          brew install xcodegen >/dev/null; xcodegen generate >/dev/null; xcodebuild -version
           xcodebuild build-for-testing -project Probe.xcodeproj -scheme Probe -destination "generic/platform=iOS Simulator" ARCHS=arm64 -derivedDataPath dd CODE_SIGNING_ALLOWED=NO > c.log 2>&1 || { grep error: c.log | sort -u; exit 1; }
+      - name: Simulator
+        timeout-minutes: 8
+        working-directory: Probe
+        run: |
+          xcrun simctl list runtimes
+          for V in $(xcrun simctl list runtimes -j | jq -r '[.runtimes[] | select(.isAvailable and .platform == "iOS" and (.version | startswith("27")))] | sort_by(.version | split(".") | map(tonumber)) | reverse | .[].identifier'); do
+            for M in "iPhone 16" "iPhone 17"; do UDID=$(xcrun simctl create P "$M" "$V" 2>/dev/null) && break 2 || UDID=""; done; done
+          echo "$M $V $UDID"; echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b | tail -1
+      - name: Drag
+        timeout-minutes: 20
+        working-directory: Probe
+        run: |
           (nohup xcrun simctl io "$UDID" recordVideo --codec h264 --force loop.mp4 >/dev/null 2>&1 & echo $! > rec.pid)
-          xcodebuild test-without-building -project Probe.xcodeproj -scheme Probe -derivedDataPath dd -destination "id=$UDID" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO > test.log 2>&1 || true
-          kill -INT "$(cat rec.pid)"; sleep 4
-          grep -E "PROBE|error:|Test Case.*(started|passed|failed)" test.log
+          perl -e 'alarm shift; exec @ARGV' 1020 xcodebuild test-without-building -project Probe.xcodeproj -scheme Probe -derivedDataPath dd -destination "id=$UDID" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO > test.log 2>&1 || true
+          kill -INT "$(cat rec.pid)" || true; sleep 4
+          grep -E "PROBE|error:|Test Case.*(started|passed|failed)" test.log | cut -c1-220
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: fathom-look, path: "Probe/*.log\nProbe/loop.mp4"}
