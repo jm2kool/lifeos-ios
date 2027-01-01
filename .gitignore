@@ -17,3 +17,5 @@ __pycache__/
 Wrapped/Wrapped.xcodeproj/
 Wrapped/Wrapped-Info.plist
 Wrapped/simbuild/
+graphify-out/
+.claude/settings.local.json
