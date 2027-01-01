@@ -129,6 +129,7 @@ final class TellTests: XCTestCase {
         let a = Span(start: at(16), end: at(16, 45)), b = Span(start: at(18, 5), end: at(18, 50))
         XCTAssertEqual(Tell.moved("Force (Physics)", from: a, to: b), "Moved: Force (Physics), from Tue 5 Jan 16:00-16:45 to Tue 5 Jan 18:05-18:50.")
         XCTAssertEqual(Tell.ticked("Force (Physics)", a, at: at(16, 20)), "Ticked off: Force (Physics), planned for Tue 5 Jan 16:00-16:45. Done at 16:20.")
+        XCTAssertEqual(Tell.ticked("Force", at: at(16, 20)), "Ticked off: Force, which wasn't planned. Done on Tue 5 Jan at 16:20.")
         let ask = Ask(message: Tell.request([Tell.unticked("Force", a)]))
         XCTAssertTrue(ask.isTelling)
         XCTAssertTrue(ask.message.contains("\n- Not done after all: Force, Tue 5 Jan 16:00-16:45."))

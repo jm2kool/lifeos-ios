@@ -21,8 +21,12 @@ extension Ship {
                 return tickOff(Todo.Item(block: b, chapter: c, span: b.span))
             }
             guard let c = store.chapter(p.chapter ?? captain.dive?.chapterId) else { return nil }
-            store.goneOver([c], at: Date())
-            store.toast = .init(text: "") { [weak self] in self?.store.put(c) }
+            let now = Date(), told = tell([Tell.ticked(c.name, at: now)], about: [])
+            store.goneOver([c], at: now)
+            store.toast = .init(text: "") { [weak self] in
+                self?.store.put(c)
+                self?.untell(told, saying: [Tell.unticked(c.name)], about: [])
+            }
             Feel.arrive()
             return nil
         }
