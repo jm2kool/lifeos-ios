@@ -27,13 +27,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Use the newest Xcode
+      - name: Use the Mac's own Xcode
         run: |
-          # The newest 27 that's really out. Release candidates have more in their name.
-          XC=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | grep -E 'Xcode_27(\.[0-9]+)*\.app$' | sort -V | tail -1)
-          [ -z "$XC" ] && XC=/Applications/Xcode.app
-          sudo xcode-select -s "$XC"
+          # The same one the play-through on xcode-27 uses, so what's published is what was tried. Newer ones are there too, and can be picky.
+          sudo xcode-select -s /Applications/Xcode.app
           xcodebuild -version
+          xcodebuild -version | head -1 | grep -q "Xcode 27" || { echo "::error::This needs Xcode 27"; exit 1; }
           swift --version
 
       - name: Test the rules

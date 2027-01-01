@@ -229,22 +229,30 @@ struct SeaStrip: View {
         }
     }
 
-    private func berth(_ s: UUID?, on: Bool) -> some View {
-        let depth = store.sea.depth(in: s), n = store.sea.strays(in: s).count, name = store.seaName(s), color = s == nil ? Color.deep : store.color(s)
-        return Button { ship.sail(to: s) } label: {
-            HStack(spacing: 6) {
-                Circle().fill(color).frame(width: 7, height: 7)
-                Text(name).font(.caption.weight(.semibold)).foregroundStyle(on ? Color.foam : .haze)
-                Text("\(depth.formatted()) m").font(.caption.weight(.medium)).monospacedDigit().foregroundStyle(on ? Color.foam : .haze).contentTransition(.numericText(value: Double(depth)))
-                if n > 0 { Text("\(n)").font(.system(size: 10, weight: .bold)).foregroundStyle(Color.black.opacity(0.8)).frame(minWidth: 15, minHeight: 15).background(Color.coral, in: Capsule()) }
-            }
-            .padding(.horizontal, 11).frame(height: 30)
-            .background(on ? color.opacity(0.34) : Color.black.opacity(0.2), in: Capsule())
-            .background(Color.black.opacity(0.4), in: Capsule())
-            .overlay(Capsule().strokeBorder(on ? color : Color.white.opacity(0.1), lineWidth: on ? 1.2 : 0.7))
-            // Small to look at, easy to hit.
-            .frame(height: 44).contentShape(Rectangle())
+    /// Apart from its button, and in small steps, because the newest compiler gives up on all of it at once.
+    private func berthLabel(_ name: String, depth: Int, strays n: Int, color: Color, on: Bool) -> some View {
+        let ink: Color = on ? Color.foam : Color.haze
+        let fill: Color = on ? color.opacity(0.34) : Color.black.opacity(0.2)
+        let edge: Color = on ? color : Color.white.opacity(0.1)
+        let wide: CGFloat = on ? 1.2 : 0.7
+        return HStack(spacing: 6) {
+            Circle().fill(color).frame(width: 7, height: 7)
+            Text(name).font(.caption.weight(.semibold)).foregroundStyle(ink)
+            Text("\(depth.formatted()) m").font(.caption.weight(.medium)).monospacedDigit().foregroundStyle(ink).contentTransition(.numericText(value: Double(depth)))
+            if n > 0 { Text("\(n)").font(.system(size: 10, weight: .bold)).foregroundStyle(Color.black.opacity(0.8)).frame(minWidth: 15, minHeight: 15).background(Color.coral, in: Capsule()) }
         }
+        .padding(.horizontal, 11).frame(height: 30)
+        .background(fill, in: Capsule())
+        .background(Color.black.opacity(0.4), in: Capsule())
+        .overlay(Capsule().strokeBorder(edge, lineWidth: wide))
+        // Small to look at, easy to hit.
+        .frame(height: 44).contentShape(Rectangle())
+    }
+
+    private func berth(_ s: UUID?, on: Bool) -> some View {
+        let depth = store.sea.depth(in: s), n = store.sea.strays(in: s).count, name = store.seaName(s)
+        let color: Color = s == nil ? Color.deep : store.color(s)
+        return Button { ship.sail(to: s) } label: { berthLabel(name, depth: depth, strays: n, color: color, on: on) }
         .buttonStyle(.plain)
         .accessibilityLabel("\(name), \(depth) metres\(n > 0 ? ", \(n) stray\(n == 1 ? "" : "s")" : "")")
         .accessibilityHint(on ? "" : "Goes to this sea").accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("sea-\(name)")
