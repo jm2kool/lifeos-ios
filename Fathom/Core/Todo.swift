@@ -1,5 +1,7 @@
 import Foundation
 
+let FX = Set((ProcessInfo.processInfo.environment["FX"] ?? "").split(separator: ",").map(String.init))
+
 /// Today as a to-do list: one line for each chapter, even when a block was planned with several. What's still open when its day is
 /// over is pulled out, to be given a new time. `fathom.leftovers` in the database picks them the same way.
 enum Todo {

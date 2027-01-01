@@ -7,10 +7,11 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var calm
 
-    var body: some View {
+    var body: some View { if FX.contains("alone") { PlanScreen().background(Color.black) } else { whole } }
+    @ViewBuilder var whole: some View {
         @Bindable var ship = ship
         ZStack {
-            OceanView(world: ship.world, paused: covered || (ship.still && ship.place == .plan), tips: phase == .active && ship.place == .now && ship.rating == nil && captain.dive == nil && !ship.aboard, slow: captain.dive?.isUnderway == true || ship.place != .now, hatch: inside ? ship.hatch : Hatch())
+            if !FX.contains("sea") { OceanView(world: ship.world, paused: covered || (ship.still && ship.place == .plan), tips: phase == .active && ship.place == .now && ship.rating == nil && captain.dive == nil && !ship.aboard, slow: captain.dive?.isUnderway == true || ship.place != .now, hatch: inside ? ship.hatch : Hatch()) }
             Group {
                 switch captain.dive?.phase {
                 // The plan, mid-dive. The sea and the sub are still there behind it.
@@ -30,13 +31,13 @@ struct RootView: View {
             .transition(.opacity)
             // Nothing written on the water while the water comes closer.
             .opacity(inside ? 0 : 1).allowsHitTesting(!inside).accessibilityHidden(inside)
-            HatchDoor()
+            if !FX.contains("door") { HatchDoor() }
             if ship.leafing {
                 Color.clear.contentShape(Rectangle()).ignoresSafeArea().onTapGesture { ship.leafing = false }.accessibilityHidden(true)
             }
             if inside { CabinScreen().transition(.asymmetric(insertion: .identity, removal: .opacity)).zIndex(1) }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { if !inside && !ship.writing { Dock().padding(.horizontal, 16).padding(.bottom, 6) } }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if !inside && !ship.writing && !(FX.contains("dock") && ship.place == .plan) { Dock().padding(.horizontal, 16).padding(.bottom, 6) } }
         .overlay(alignment: .top) { ToastView() }
         // Never on a dive, nor over a landing.
         .overlay(alignment: .top) { if let u = ship.update, captain.dive == nil, !ship.aboard { UpdateCard(update: u) } }

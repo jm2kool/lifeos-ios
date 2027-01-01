@@ -34,7 +34,7 @@ struct PlanScreen: View {
     /// The page names, a "..." for what's used less, and the plus, which never moves. The system's own bar from iOS 27.
     @ViewBuilder private var framed: some View {
         #if compiler(>=6.4)
-        if #available(iOS 27, *) {
+        if #available(iOS 27, *), !FX.contains("nav") {
             GeometryReader { g in
                 NavigationStack {
                     content

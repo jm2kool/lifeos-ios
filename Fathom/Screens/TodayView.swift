@@ -7,6 +7,9 @@ struct TodayView: View {
     var open: (Block) -> Void
 
     var body: some View {
+        if FX.contains("probe") { ProbeList() } else { real }
+    }
+    @ViewBuilder var real: some View {
         let todo = store.todo, missed = store.leftovers
         ScrollView {
             if todo.isEmpty {
@@ -59,7 +62,7 @@ struct TodayView: View {
         ForEach(items) { i in
             VStack(spacing: 0) {
                 Rectangle().fill(Color.white.opacity(0.07)).frame(height: 0.7)
-                row(i).swipes("\(i.id)\(i.done)", right: [i.done ? .notDone { flip(i) } : .done { flip(i) }], left: [.delete { store.fresh(i).map(ship.remove) }, .change { store.fresh(i).map { open($0.block) } }])
+                if FX.contains("text") { Text(store.name(i)).frame(maxWidth: .infinity, minHeight: 90) } else if FX.contains("swipes") { row(i) } else { row(i).swipes("\(i.id)\(i.done)", right: [i.done ? .notDone { flip(i) } : .done { flip(i) }], left: [.delete { store.fresh(i).map(ship.remove) }, .change { store.fresh(i).map { open($0.block) } }]) }
             }
         }
     }
@@ -114,7 +117,7 @@ struct TodayView: View {
                     Text(left).font(.caption).foregroundStyle(store.left(i.block)?.moves == 0 ? Color.coral : .haze).padding(.bottom, 2).accessibilityIdentifier("allowance")
                 }
                 if let c = store.chapter(i.chapter) {
-                    EffortKeys(chapter: c).padding(.leading, -4)
+                    if !FX.contains("keys") { EffortKeys(chapter: c).padding(.leading, -4) }
                 } else {
                     Button { Feel.tick(); open(i.block) } label: {
                         Label("Say which chapters", systemImage: "text.badge.plus").font(.subheadline.weight(.medium)).foregroundStyle(Color.lamp).frame(minHeight: 44).contentShape(Rectangle())
@@ -124,5 +127,24 @@ struct TodayView: View {
             }
         }
         .padding(.vertical, 6)
+    }
+}
+
+struct ProbeItem: Identifiable { var id: String }
+struct ProbeList: View {
+    @State var items = ["Refraction", "The Revolt of 1857", "Quadratics"].map { ProbeItem(id: $0) }
+    var body: some View {
+        ScrollView {
+            #if compiler(>=6.4)
+            if #available(iOS 27, *) {
+                VStack(spacing: 0) { ForEach(items) { i in Text(i.id).frame(maxWidth: .infinity, minHeight: 90) }.reorderable() }
+                    .reorderContainer(for: ProbeItem.self) { d in
+                        guard let id = d.sources.first, let at = items.firstIndex(where: { $0.id == id }) else { return }
+                        let it = items.remove(at: at)
+                        if case .before(let n) = d.destination.position, let j = items.firstIndex(where: { $0.id == n }) { items.insert(it, at: j) } else { items.append(it) }
+                    }
+            }
+            #endif
+        }
     }
 }
