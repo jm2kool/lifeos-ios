@@ -98,8 +98,9 @@ final class LoopTests: XCTestCase {
             print("PROBE [\(fx)] \(a.frame.minY < b.frame.minY ? "MOVED" : "stuck")")
         }
     }
-    func testProbeA() { probe(["bare", "barenav", "alone,probe", "alone,probe,nav"]) }
-    func testProbeB() { probe(["probe,nav", "probe,dock", "probe,door", "probe,sea,door,dock,nav"]) }
+    func testProbeA() { probe(["probe", "probe,sea", "probe,sea,nav", "probe,sea,dock"]) }
+    func testProbeB() { probe(["probe,dock,nav", "probe,pause", "probe,pause,nav", "pause,nav"]) }
+    func testProbeC() { probe(["sea,dock,nav", "sea,dock", "sea,nav", "bare"]) }
 
     /// Hold a line on Today, drag it up, and the times change to match. The meeting in between stays free.
     func testRearrangingToday() throws {

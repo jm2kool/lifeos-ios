@@ -11,7 +11,7 @@ struct RootView: View {
     @ViewBuilder var whole: some View {
         @Bindable var ship = ship
         ZStack {
-            if !FX.contains("sea") { OceanView(world: ship.world, paused: covered || (ship.still && ship.place == .plan), tips: phase == .active && ship.place == .now && ship.rating == nil && captain.dive == nil && !ship.aboard, slow: captain.dive?.isUnderway == true || ship.place != .now, hatch: inside ? ship.hatch : Hatch()) }
+            if !FX.contains("sea") { OceanView(world: ship.world, paused: covered || ((ship.still || FX.contains("pause")) && ship.place == .plan), tips: phase == .active && ship.place == .now && ship.rating == nil && captain.dive == nil && !ship.aboard, slow: captain.dive?.isUnderway == true || ship.place != .now, hatch: inside ? ship.hatch : Hatch()) }
             Group {
                 switch captain.dive?.phase {
                 // The plan, mid-dive. The sea and the sub are still there behind it.
