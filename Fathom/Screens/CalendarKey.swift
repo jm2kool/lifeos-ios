@@ -82,10 +82,10 @@ struct CalendarKey: View {
             .frame(width: Self.side, height: Self.side).contentShape(Circle())
             .gesture(press)
             .simultaneousGesture(TapGesture(count: 2).onEnded { note("T2") }, isEnabled: Self.t2)
-            .accessibilityValue(trace)
             .onChange(of: pressed) { _, now in note(now ? "P" : "p"); if !now { Task { if !pressed { letGo() } } } }
             .accessibilityElement()
             .accessibilityLabel(choosing ? "Back" : "Plan")
+            .accessibilityValue(trace)
             .accessibilityHint(choosing ? "" : "Hold or tap twice for its pages")
             .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { act() }
