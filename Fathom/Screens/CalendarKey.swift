@@ -29,15 +29,9 @@ struct CalendarKey: View {
     @State private var since: Date?
     @State private var holding: Task<Void, Never>?
     @State private var held = false
-    /// It came down before the tap before it had done anything.
-    @State private var second = false
     /// Where the button is on the screen, and the page the finger has slid onto.
     @State private var home = CGRect.zero
     @State private var over: PlanScreen.Page?
-
-    @State private var trace = ""
-    private func note(_ w: String) { trace += "\(w)@\(Int(Date().timeIntervalSinceReferenceDate * 1000) % 1_000_000) " }
-    private static let t2 = ProcessInfo.processInfo.environment["FATHOM_T2"] != nil
 
     private var diving: Bool { captain.dive.map { $0.phase != .resting } ?? false }
 
@@ -81,11 +75,11 @@ struct CalendarKey: View {
             .contentTransition(.symbolEffect(.replace))
             .frame(width: Self.side, height: Self.side).contentShape(Circle())
             .gesture(press)
-            .simultaneousGesture(TapGesture(count: 2).onEnded { note("T2") }, isEnabled: Self.t2)
-            .onChange(of: pressed) { _, now in note(now ? "P" : "p"); if !now { Task { if !pressed { letGo() } } } }
+            // Left to the system: on iOS 27 the gesture above hears two quick taps as one.
+            .simultaneousGesture(TapGesture(count: 2).onEnded { if ship.choice == nil { opened() } })
+            .onChange(of: pressed) { _, now in if !now { Task { letGo() } } }
             .accessibilityElement()
             .accessibilityLabel(choosing ? "Back" : "Plan")
-            .accessibilityValue(trace)
             .accessibilityHint(choosing ? "" : "Hold or tap twice for its pages")
             .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { act() }
@@ -117,8 +111,6 @@ struct CalendarKey: View {
                     return
                 }
                 since = v.time
-                note("down(\(Int(v.time.timeIntervalSinceReferenceDate * 1000) % 1_000_000))")
-                if soon != nil { second = true; soon?.cancel(); soon = nil }
                 guard ship.choice == nil else { return }
                 holding = Task {
                     try? await Task.sleep(for: .seconds(Self.long))
@@ -128,19 +120,18 @@ struct CalendarKey: View {
                 }
             }
             .onEnded { v in
-                note("up(\(Int(v.time.timeIntervalSinceReferenceDate * 1000) % 1_000_000))")
-                let down = since.map { v.time.timeIntervalSince($0) } ?? 0, done = held, twice = second
+                let down = since.map { v.time.timeIntervalSince($0) } ?? 0, done = held
                 letGo()
                 // Let go on a page, and that's the one. Anywhere else, they stay open to tap.
                 if done, ship.leafing, let p = page(at: v.location) { Feel.tick(); return ship.leaf(to: p) }
                 guard !done, hypot(v.translation.width, v.translation.height) < 40 else { return }
-                if down >= Self.long, ship.choice == nil { opened() } else { tapped(again: twice) }
+                if down >= Self.long, ship.choice == nil { opened() } else { tapped() }
             }
     }
 
     private func letGo() {
         holding?.cancel()
-        (holding, since, held, over, second) = (nil, nil, false, nil, false)
+        (holding, since, held, over) = (nil, nil, false, nil)
     }
 
     /// Worked out from where the button is, so it's right while the pages are still growing out of it. A finger may stray a little to the sides.
@@ -152,30 +143,28 @@ struct CalendarKey: View {
 
     private func opened() {
         soon?.cancel()
-        soon = nil
         open()
     }
 
     /// One tap waits a moment for a second one. Nothing else is worth waiting for: Back goes straight back.
-    private func tapped(again: Bool) {
+    private func tapped() {
+        // The second of two, which has just opened it.
+        guard !ship.leafing else { return }
         guard ship.choice == nil, !diving else { return act() }
-        if again { return opened() }
+        soon?.cancel()
         soon = Task {
             try? await Task.sleep(for: .seconds(Self.twice))
             guard !Task.isCancelled else { return }
-            soon = nil
             act()
         }
     }
 
     private func act() {
-        note("act")
         Feel.tick()
         if ship.choice != nil { ship.stopChoosing() } else if diving { open() } else { ship.toggle(.plan) }
     }
 
     private func open() {
-        note("open")
         guard !ship.leafing else { return }
         Feel.latch()
         openedAt = Date()
