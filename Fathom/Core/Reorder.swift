@@ -75,6 +75,21 @@ enum Reorder {
         return nil
     }
 
+    /// The planned block that's on at `time`, for dropping `id` onto. Not one that's over, and not for one that slipped by: it has no time to swap.
+    static func under(_ id: UUID, at time: Date, blocks: [Block], now: Date) -> Block? {
+        let live = blocks.filter { $0.deletedAt == nil && $0.status == .planned && $0.endAt > now }
+        guard live.contains(where: { $0.id == id }) else { return nil }
+        return live.first { $0.id != id && $0.startAt <= time && time < $0.endAt }
+    }
+
+    /// What has to move for `id` to take the place of `other`, which is next to it or further along the same day.
+    static func moves(_ id: UUID, onto other: UUID, blocks: [Block], events: [Span], schedule: DaySchedule, now: Date) -> [Move]? {
+        var order = blocks.sorted { ($0.startAt, $0.id.uuidString) < ($1.startAt, $1.id.uuidString) }.map(\.id)
+        guard let i = order.firstIndex(of: id), let j = order.firstIndex(of: other) else { return nil }
+        order.insert(order.remove(at: i), at: j)
+        return moves(id, order: order, blocks: blocks, events: events, schedule: schedule, now: now)
+    }
+
     /// What has to move along so nothing overlaps `block`, which is where it's going to be. Only what's in the way moves, and only as far as it must:
     /// what follows that is pushed in turn, and nothing lands on a meal or the calendar.
     static func room(for block: Block, among blocks: [Block], events: [Span], schedule: DaySchedule, now: Date) -> [Move] {

@@ -313,6 +313,23 @@ final class LoopTests: XCTestCase {
         app.buttons["Undo"].firstMatch.tap(); sleep(1); snap("332-undone")
     }
 
+    /// In Days, a held block dropped onto another takes its place, on any iOS.
+    func testSwappingInDays() {
+        let app = launch(["FATHOM_ORDER": "1"])
+        openPlan(app, "Days"); sleep(1)
+        func tile(_ n: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label CONTAINS %@", n)).firstMatch }
+        let a = tile("The Revolt of 1857"), b = tile("Quadratics")
+        XCTAssertTrue(a.waitForExistence(timeout: 5) && b.exists)
+        XCTAssertLessThan(a.frame.minY, b.frame.minY)
+        snap("340-before")
+        let from = b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        from.press(forDuration: 0.8, thenDragTo: a.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 0.5)
+        sleep(1); snap("341-swapped")
+        XCTAssertLessThan(b.frame.minY, a.frame.minY, "they swapped")
+        app.buttons["Undo"].firstMatch.tap(); sleep(1)
+        XCTAssertLessThan(a.frame.minY, b.frame.minY, "Undo puts them back")
+    }
+
     /// The names have to be there on every page, and the glass has to slide from one to the next.
     func testThePageSlider() {
         let app = launch()

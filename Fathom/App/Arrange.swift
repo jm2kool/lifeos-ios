@@ -26,6 +26,31 @@ extension Ship {
         }
     }
 
+    /// Dropped onto another block in Days: it takes that one's place, and the times change to match.
+    func swap(_ block: Block, moves: [Reorder.Move]) {
+        let now = Date()
+        var prices: [(Block, Delay.Price)] = []
+        let new = settle(moves, for: block.id, at: now, &prices)
+        new.forEach { store.put($0) }
+        let pairs = zip(moves.map(\.block), new).sorted { $0.0.id == block.id && $1.0.id != block.id }
+        let lines = pairs.map { old, b in old.id == block.id ? Tell.moved(store.title(b), from: old.span, to: b.span) : Tell.shifted(store.title(b), from: old.span, to: b.span) }
+        let back = pairs.map { old, b in Tell.back(store.title(b), from: b.span, to: old.span) }
+        let ids = new.map(\.id), told = tell(lines, about: ids)
+        store.toast = .init(text: said(pairs.map { ($0.0.id == block.id, store.title($0.1), $0.1.startAt) }, prices)) { [weak self] in
+            moves.forEach { self?.store.put($0.block) }
+            self?.untell(told, saying: back, about: ids)
+        }
+    }
+
+    /// The blocks at their new times. Only the one that was dragged can count as put off: the rest just make room.
+    private func settle(_ moves: [Reorder.Move], for id: UUID, at now: Date, _ prices: inout [(Block, Delay.Price)]) -> [Block] {
+        moves.map { m in
+            var b = m.block
+            if b.id == id { prices.append((b, b.move(to: m.to, finished: store.finished, now: now))) } else { b.shift(to: m.to) }
+            return b
+        }
+    }
+
     /// A row on today's list was dropped in front of another, or at the end. The times change to match.
     func rearrange(_ row: String, before next: String?) {
         guard row != next else { return }
@@ -56,13 +81,8 @@ extension Ship {
                 Feel.tap(0.4)
                 return store.toast = .init(text: "There's no room for that order today, so nothing moved.")
             }
-            for m in moves {
-                var b = m.block
-                // Whatever this makes later is put off, the same as if it had been dragged there.
-                prices.append((b, b.move(to: m.to, finished: store.finished, now: now)))
-                old.append(m.block)
-                new.append(b)
-            }
+            old = moves.map(\.block)
+            new = settle(moves, for: item.block.id, at: now, &prices)
         }
         guard !new.isEmpty else { return }
         withAnimation(.snappy) { new.forEach { store.put($0) } }

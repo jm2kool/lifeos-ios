@@ -2,6 +2,17 @@ import XCTest
 @testable import FathomCore
 
 final class DelayTests: XCTestCase {
+    func testMakingRoomIsNeverCounted() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var b = Block(title: "B", startAt: start, endAt: start.addingTimeInterval(2700))
+        let was = b
+        b.shift(to: start.addingTimeInterval(7200))
+        XCTAssertEqual(b.startAt, start.addingTimeInterval(7200))
+        XCTAssertEqual(b.duration, 2700)
+        XCTAssertEqual([b.pushCount, b.nudges ?? 0, b.moves ?? 0, b.fineM ?? 0], [was.pushCount, 0, 0, 0])
+        XCTAssertEqual(b.pushedAt, was.pushedAt)
+    }
+
     let cal: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Asia/Kolkata")!; return c }()
     func on(_ d: Int, _ h: Int, _ m: Int = 0) -> Date { cal.date(from: DateComponents(year: 2027, month: 1, day: d, hour: h, minute: m))! }
     func block(_ d: Int = 5, _ h: Int = 16) -> Block { Block(title: "Force", startAt: on(d, h), endAt: on(d, h, 45)) }

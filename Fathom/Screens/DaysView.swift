@@ -21,6 +21,8 @@ struct DaysView: View {
         var block: Block
         var start: Date
         var fits = true
+        /// It's over another block: what has to move for it to take that one's place.
+        var swap: [Reorder.Move]?
         /// Where the day had been scrolled to when you picked it up.
         var from: CGFloat
         var finger = CGPoint.zero
@@ -296,7 +298,7 @@ struct DaysView: View {
             guard done else { return withAnimation(.snappy) { drag = nil } }
             let later = store.price(d.block, to: d.start).counts
             withAnimation(.snappy) {
-                ship.move(d.block, to: d.start)
+                if let moves = d.swap { ship.swap(d.block, moves: moves) } else { ship.move(d.block, to: d.start) }
                 drag = nil
             }
             if later { Feel.plunge(1) } else { Feel.tap() }
@@ -316,8 +318,16 @@ struct DaysView: View {
         let old = d.start
         let base = cal.startOfDay(for: day).addingTimeInterval(b.startAt.timeIntervalSince(cal.startOfDay(for: b.startAt)))
         let wanted = base.addingTimeInterval(Double((d.moved.height + view.y - d.from) / scale(plan)) * 3600)
-        // It slides around meals and other blocks by itself, and never lands on one.
-        if let s = store.schedule.nearestStart(to: wanted, length: b.duration, busy: store.busy(except: b.id), from: store.now) {
+        // Over another block it takes that one's place. Otherwise it slides around meals and blocks by itself, and never lands on one.
+        d.swap = nil
+        let here = store.blocks(on: day)
+        if let other = Reorder.under(b.id, at: wanted.addingTimeInterval(b.duration / 2), blocks: here, now: store.now),
+           let moves = Reorder.moves(b.id, onto: other.id, blocks: here, events: events.map(\.span), schedule: store.schedule, now: store.now),
+           let own = moves.first(where: { $0.block.id == b.id }) {
+            d.start = own.to
+            d.fits = true
+            d.swap = moves
+        } else if let s = store.schedule.nearestStart(to: wanted, length: b.duration, busy: store.busy(except: b.id), from: store.now) {
             d.start = s
             d.fits = abs(s.timeIntervalSince(wanted)) < 1200
         }

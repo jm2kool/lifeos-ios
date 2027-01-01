@@ -2,6 +2,10 @@
 
 Several chats work on Fathom and all push to `main`. Pull, read this, and add an entry before editing. Newest first. Say when you're done.
 
+## 2027-01-01 · Only the block you move counts, and swapping blocks in Days · done
+
+- Files: `Core/DaySchedule.swift` (`Block.shift`), `Core/Reorder.swift` (`under`, `moves(onto:)`), `App/Store.swift` (`move`), `App/Arrange.swift`, `Screens/DaysView.swift` (`follow`, `lift`), tests, README, `WHATSNEW.txt`. No database change.
+
 ## 2027-01-01 · Plan's page names on a Liquid Glass slider, off the system's bar, and a nudge pushes the next blocks along · done
 
 - Files: `Screens/PlanScreen.swift`, `Core/Reorder.swift` (`room`), `App/Store.swift` (`move`), `App/Arrange.swift`, `Screens/BlockSheet.swift` (`save`), tests, `WHATSNEW.txt`, `.github/workflows/fathom-look.yml` (can be given a phone). No database change.

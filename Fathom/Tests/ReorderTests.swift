@@ -122,6 +122,21 @@ final class ReorderTests: XCTestCase {
         XCTAssertEqual(put(0, at: at(9, 10), [block("A", 9), block("Done", 9, 45, 45, .done), block("B", 10, 30)]), [], "what's done doesn't count")
     }
 
+    /// Dropped onto another block in Days, with no gap anywhere to slide into.
+    func testDroppedOntoAnotherTakesItsPlace() {
+        let d = [block("A", 9), block("B", 9, 45), block("C", 10, 30)], now = at(8)
+        func drop(_ i: Int, at time: Date, now: Date) -> [Date]? {
+            Reorder.under(d[i].id, at: time, blocks: d, now: now).flatMap { Reorder.moves(d[i].id, onto: $0.id, blocks: d.reversed(), events: [], schedule: schedule, now: now) }?
+                .sorted { $0.block.startAt < $1.block.startAt }.map(\.to)
+        }
+        XCTAssertEqual(drop(0, at: at(10), now: now), [at(9, 45), at(9)], "down onto the next one")
+        XCTAssertEqual(drop(1, at: at(9, 10), now: now), [at(9, 45), at(9)], "and up onto the one before")
+        XCTAssertEqual(drop(2, at: at(9, 10), now: now), [at(9, 45), at(10, 30), at(9)])
+        XCTAssertNil(drop(0, at: at(9, 20), now: now), "its own time")
+        XCTAssertNil(drop(0, at: at(12), now: now), "nothing's there")
+        XCTAssertNil(drop(2, at: at(9, 10), now: at(9, 50)), "that one's over")
+    }
+
     /// Any day at all, dragged any way: nothing clashes, and it ends up in the order it was put in.
     func testAnyDay() {
         var g = Seed(20_300_107)

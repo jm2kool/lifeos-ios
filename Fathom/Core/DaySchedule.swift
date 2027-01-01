@@ -116,9 +116,8 @@ extension Block {
     /// remembers; past the limit it costs metres as well. Earlier never counts. `finished` is how many chapters are done today.
     @discardableResult
     mutating func move(to start: Date, finished: Int = 0, now: Date) -> Delay.Price {
-        let length = duration, price = Delay.price(self, to: start, finished: finished, now: now)
-        startAt = start
-        endAt = start.addingTimeInterval(length)
+        let price = Delay.price(self, to: start, finished: finished, now: now)
+        shift(to: start)
         switch price {
         case .nothing: break
         case .nudge: nudges = (nudges ?? 0) + 1
@@ -130,5 +129,11 @@ extension Block {
             pushedAt = now
         }
         return price
+    }
+
+    /// Moved along to make room for another one. That was never its own doing, so it doesn't count.
+    mutating func shift(to start: Date) {
+        endAt = start.addingTimeInterval(duration)
+        startAt = start
     }
 }
