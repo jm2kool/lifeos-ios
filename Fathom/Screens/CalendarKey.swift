@@ -21,7 +21,8 @@ struct CalendarKey: View {
     private static let side: CGFloat = 60, row: CGFloat = 50
     /// How long a tap waits to see whether there's another.
     private static let twice = 0.25
-    private static let long = 0.35
+    /// Most taps are over in 0.15, so this is as soon as it can be told from one.
+    private static let long = 0.2
 
     /// A finger on it, since when, and whether that has opened it already.
     @GestureState private var pressed = false
@@ -60,7 +61,7 @@ struct CalendarKey: View {
             .glassEffectID("left", in: glass)
             .offset(y: open ? -(Self.side + 18) : 0)
         }
-        .animation(calm ? .easeInOut(duration: 0.2) : .bouncy(duration: 0.45, extraBounce: 0.08), value: open)
+        .animation(calm ? .easeInOut(duration: 0.2) : .bouncy(duration: 0.3, extraBounce: 0.08), value: open)
         .zIndex(1)
         .onDisappear { soon?.cancel(); letGo() }
     }

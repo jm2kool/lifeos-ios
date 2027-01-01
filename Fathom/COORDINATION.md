@@ -2,6 +2,10 @@
 
 Several chats work on Fathom and all push to `main`. Pull, read this, and add an entry before editing. Newest first. Say when you're done.
 
+## 2027-01-01 · Holding the calendar button opens its pages sooner · done
+
+- File: `Screens/CalendarKey.swift` (only how long a hold is, and how fast it opens). No database change.
+
 ## 2027-01-01 · A calendar pop-up, the plan mid-dive, and Done → next without stopping the dive · done, in `cf29398`
 
 - New files: `Screens/CalendarKey.swift`, `App/Onward.swift`, `Core/Leg.swift`, `Tests/LegTests.swift`.
