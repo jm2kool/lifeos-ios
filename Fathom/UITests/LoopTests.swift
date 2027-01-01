@@ -297,6 +297,26 @@ final class LoopTests: XCTestCase {
     }
 
     /// A finger that lands on a block and moves is scrolling, however often. Only a held one picks it up.
+    /// The names have to be there on every page, and the glass has to slide from one to the next.
+    func testThePageSlider() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["Plan"].waitForExistence(timeout: 20))
+        allowAlerts()
+        app.buttons["Plan"].tap()
+        XCTAssertTrue(app.buttons["Days"].waitForExistence(timeout: 6))
+        let names = ["Days", "Today", "Tests", "Chapters"], whole = app.frame
+        for (i, n) in names.enumerated() {
+            if i > 0 { app.buttons[n].tap() }
+            sleep(1); snap("32\(i)-slider-\(n)")
+            XCTAssertTrue(app.buttons[n].isSelected, n)
+            for m in names + ["more", "add"] { XCTAssertTrue(app.buttons[m].isHittable && whole.contains(app.buttons[m].frame), "\(m) is there on \(n)") }
+        }
+        func middle(_ n: String) -> XCUICoordinate { app.buttons[n].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)) }
+        middle("Chapters").press(forDuration: 0.3, thenDragTo: middle("Today"), withVelocity: .slow, thenHoldForDuration: 0.3)
+        sleep(1); snap("324-slid")
+        XCTAssertTrue(app.buttons["Today"].isSelected, "the glass slides along")
+    }
+
     func testScrollingOverBlocks() {
         let app = launch()
         XCTAssertTrue(app.buttons["Plan"].waitForExistence(timeout: 20))

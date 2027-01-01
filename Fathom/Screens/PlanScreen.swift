@@ -16,8 +16,6 @@ struct PlanScreen: View {
     private var page: Page { get { ship.page } nonmutating set { ship.page = newValue } }
     @State private var day = Calendar.current.startOfDay(for: Date())
     @State private var sheet: Sheet?
-    /// The room the system keeps free at the bottom of the bar's page by itself.
-    @State private var own: CGFloat = 0
 
     var body: some View {
         framed
@@ -31,42 +29,12 @@ struct PlanScreen: View {
         }
     }
 
-    /// The page names, a "..." for what's used less, and the plus, which never moves. The system's own bar from iOS 27.
-    @ViewBuilder private var framed: some View {
-        #if compiler(>=6.4)
-        if #available(iOS 27, *) {
-            GeometryReader { g in
-                NavigationStack {
-                    content
-                        // A navigation stack doesn't hear about the dock, so what it takes is left free here.
-                        .safeAreaPadding(.bottom, max(0, g.safeAreaInsets.bottom - own))
-                        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { own = $0 }
-                        .toolbar {
-                            ToolbarItem(placement: .topBarLeading) { pages(size: 15) }.visibilityPriority(.high)
-                            ToolbarOverflowMenu { more }
-                            ToolbarItem(placement: .topBarPinnedTrailing) {
-                                Button(addName, systemImage: "plus", action: add).tint(.lamp).accessibilityIdentifier("add")
-                            }
-                        }
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
-                        // The sea is behind it.
-                        .containerBackground(.clear, for: .navigation)
-                }
-            }
-        } else {
-            plain
-        }
-        #else
-        plain
-        #endif
-    }
-
-    /// The same on iOS 26.
-    private var plain: some View {
+    /// The page names, a "..." for what's used less, and the plus, which never moves. Not the system's bar: that one hides the names when it finds
+    /// itself short of room, and on a real iPhone it did.
+    private var framed: some View {
         VStack(spacing: 0) {
             HStack {
-                pages(size: 14).glassEffect(.regular, in: Capsule())
+                PageSlider(page: Binding { page } set: { page = $0 }).frame(height: 44).glassEffect(.regular, in: Capsule())
                 Menu { more } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.foam).frame(width: 44, height: 44).contentShape(Circle()) }
                     .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Circle())
                     .accessibilityLabel("More").accessibilityIdentifier("more")
@@ -99,21 +67,6 @@ struct PlanScreen: View {
 
     private var addName: String { page == .chapters ? "Add a chapter" : page == .tests ? "Add a test" : "Add a block" }
 
-    /// Four don't fit a segmented control next to the two buttons, so each is only as wide as its word.
-    private func pages(size: CGFloat) -> some View {
-        HStack(spacing: 0) {
-            ForEach(Page.allCases) { p in
-                Button { Feel.tick(); page = p } label: {
-                    Text(p.rawValue).font(.system(size: size, weight: page == p ? .semibold : .medium)).foregroundStyle(page == p ? Color.foam : .haze).fixedSize()
-                        .padding(.horizontal, 7).frame(maxWidth: .infinity, minHeight: 44)
-                        .background { if page == p { Capsule().fill(Color.white.opacity(0.16)).padding(4) } }
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).accessibilityAddTraits(page == p ? .isSelected : [])
-            }
-        }
-    }
-
     private func add() {
         Feel.tick()
         switch page {
@@ -132,5 +85,45 @@ struct PlanScreen: View {
         let start = store.schedule.free(on: day, length: long, busy: busy, from: now).first?.start
             ?? store.schedule.firstOpening(after: from, length: long, busy: busy) ?? store.schedule.roundUp(from)
         sheet = .block(Block(subjectId: subject, chapterId: chapter, startAt: start, endAt: start.addingTimeInterval(long)), new: true)
+    }
+}
+
+/// The system's own Liquid Glass slider: tap a name, or slide the glass along to it. SwiftUI's makes all four equally wide, and then Chapters doesn't fit.
+private struct PageSlider: UIViewRepresentable {
+    @Binding var page: PlanScreen.Page
+
+    func makeUIView(context: Context) -> UISegmentedControl {
+        let c = UISegmentedControl(items: PlanScreen.Page.allCases.map(\.rawValue))
+        c.apportionsSegmentWidthsByContent = true
+        c.backgroundColor = .clear
+        c.selectedSegmentTintColor = UIColor.white.withAlphaComponent(0.18)
+        c.setTitleTextAttributes([.font: UIFont.systemFont(ofSize: 14, weight: .medium), .foregroundColor: UIColor(Color.haze)], for: .normal)
+        c.setTitleTextAttributes([.font: UIFont.systemFont(ofSize: 14, weight: .semibold), .foregroundColor: UIColor(Color.foam)], for: .selected)
+        c.addTarget(context.coordinator, action: #selector(Coordinator.slid), for: .valueChanged)
+        return c
+    }
+
+    func updateUIView(_ c: UISegmentedControl, context: Context) {
+        context.coordinator.page = $page
+        let i = PlanScreen.Page.allCases.firstIndex(of: page) ?? 0
+        if c.selectedSegmentIndex != i { c.selectedSegmentIndex = i }
+    }
+
+    func sizeThatFits(_ size: ProposedViewSize, uiView c: UISegmentedControl, context: Context) -> CGSize? {
+        CGSize(width: size.width ?? c.intrinsicContentSize.width, height: size.height ?? 44)
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(page: $page) }
+
+    @MainActor final class Coordinator: NSObject {
+        var page: Binding<PlanScreen.Page>
+        init(page: Binding<PlanScreen.Page>) { self.page = page }
+
+        @objc func slid(_ c: UISegmentedControl) {
+            let all = PlanScreen.Page.allCases
+            guard all.indices.contains(c.selectedSegmentIndex) else { return }
+            Feel.tick()
+            page.wrappedValue = all[c.selectedSegmentIndex]
+        }
     }
 }
