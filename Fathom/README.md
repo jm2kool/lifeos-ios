@@ -302,7 +302,13 @@ They asked for this: breaks should be rewarding and procrastinating shouldn't. W
 - **Something came up** gives a reason, stops the leak and puts back what went, twice a day. It doesn't end the row.
 
 What leaked is worked out again from the plan each time (`Store.leak`), so an event that turns up late in the calendar gives it back. A dive given up in the
-first half minute doesn't stop a leak. Saving a break doesn't start a lull; only having one does.
+first half minute doesn't stop a leak. Saving a break starts one too, with five minutes instead of two (`Lull.saved`). Then it asks
+**Are you still here?**, in a notification and on the first screen, and air leaks. **I'm here** gives five more minutes, once (`Lull.here`); what went stays gone.
+It never asks in a gap in the plan, however short (`Lull.gaps`). The rest of a block that was finished early isn't one.
+**Taking a break** has one from the tank. Diving in time earns nothing extra, since no break was had. They asked for this: they saved breaks and then took their own.
+
+A dive with a set length can get 10 minutes more at a time, up to four hours, from **+10** on the screen or from a notification 2 minutes before the end
+(`Dive.extend`). Holding +10 opens a slider, and **No limit** (`Dive.letGo`), which counts as if it had been from the start. Past papers can't.
 
 You spend a break in the aquarium, settled down in front of the big window. There are nine ways of sitting, lying or standing on your hands
 (`Core/Lounge.swift`), picked by the break's id and never the same one twice running. You can get up and walk about while the break

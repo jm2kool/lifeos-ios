@@ -4,7 +4,7 @@ import UserNotifications
 @MainActor
 enum Alerts {
     private static var center: UNUserNotificationCenter { .current() }
-    static let diveNow = "dive", dipNow = "dip", letClaude = "claude", itsFine = "fine", notToday = "later"
+    static let diveNow = "dive", dipNow = "dip", addTime = "extend", imHere = "here", takeBreak = "break", letClaude = "claude", itsFine = "fine", notToday = "later"
 
     static var wanted: Bool {
         get { !UserDefaults.standard.bool(forKey: "alertsOff") }
@@ -24,6 +24,11 @@ enum Alerts {
             UNNotificationCategory(identifier: "block", actions: [
                 UNNotificationAction(identifier: diveNow, title: "Dive", options: [.foreground]),
                 UNNotificationAction(identifier: dipNow, title: "Just 5 minutes", options: [.foreground]),
+            ], intentIdentifiers: []),
+            UNNotificationCategory(identifier: "ending", actions: [UNNotificationAction(identifier: addTime, title: "Add \(Rules.extra / 60) min")], intentIdentifiers: []),
+            UNNotificationCategory(identifier: "here", actions: [
+                UNNotificationAction(identifier: imHere, title: "I'm here"),
+                UNNotificationAction(identifier: takeBreak, title: "Taking a break"),
             ], intentIdentifiers: []),
             UNNotificationCategory(identifier: "clash", actions: [
                 UNNotificationAction(identifier: letClaude, title: "Let Claude sort it"),
@@ -114,16 +119,17 @@ enum Alerts {
         add("eve-bed", "Lights out", "\(next.test.title) is at \(Words.time(next.test.heldAt)). What you know now you'll know better after sleep.", at: next.at, now: now)
     }
 
-    /// A break that has gone on too long: once, when air starts to leak.
-    static func leak(at date: Date?) {
+    /// A break that has gone on too long, or one that was saved and then nothing: once, when air starts to leak.
+    static func leak(at date: Date?, asks: Bool) {
         center.removePendingNotificationRequests(withIdentifiers: ["air-leak"])
         guard wanted, let date else { return }
+        if asks { return add("air-leak", "Are you still here?", "You saved your break, and air is starting to leak. Dive, or say what you're up to.", at: date, now: Date(), category: "here") }
         add("air-leak", "Air's leaking", "A minute goes for every minute you stay up. Dive to stop it, or say what came up.", at: date, now: Date())
     }
 
     static func dive(_ d: Dive?, now: Date, meal: MealSpan?, next: String?, leaks: Date?) {
         let marks = stride(from: 30, through: Rules.freeLimit / 60, by: 30).map { "dive-mark-\($0)" }
-        center.removePendingNotificationRequests(withIdentifiers: ["dive-end", "dive-meal", "dive-drift", "dive-drift-2", "dive-rest"] + marks)
+        center.removePendingNotificationRequests(withIdentifiers: ["dive-end", "dive-soon", "dive-meal", "dive-drift", "dive-drift-2", "dive-rest"] + marks)
         guard wanted, let d else { return }
         for m in d.marks(every: every, from: now) { add("dive-mark-\(m.minutes)", "\(Words.minutes(m.minutes)) down", "\(d.title). \(Voice.mark(d, m.minutes))", at: m.at, now: now) }
         switch d.phase {
@@ -132,6 +138,7 @@ enum Alerts {
             if let meal { add("dive-meal", "\(meal.name) time", "Come up when you're ready. Everything so far counts.", at: meal.span.start, now: now) }
         case .down:
             add("dive-end", "You're there", there(d), at: d.endsAt(from: now), now: now)
+            if d.canExtend { add("dive-soon", "\(Words.minutes(Rules.endsSoon / 60)) left", "Not done with \(d.title)? Add some time and carry on.", at: d.endsAt(from: now).addingTimeInterval(-Double(Rules.endsSoon)), now: now, category: "ending") }
         case .adrift:
             add("dive-drift", "You're drifting up", Voice.drift(d), at: now, now: now)
             add("dive-drift-2", "The lamp's still on", "\(d.title) is right where you left it.", at: now.addingTimeInterval(300), now: now)
@@ -167,13 +174,14 @@ enum Alerts {
         return UNNotificationRequest(identifier: id, content: c, trigger: UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false))
     }
 
-    private static func add(_ id: String, _ title: String, _ body: String, at date: Date, now: Date, block: Block? = nil, clash: Clash? = nil, chapter: Chapter? = nil) {
+    private static func add(_ id: String, _ title: String, _ body: String, at date: Date, now: Date, block: Block? = nil, clash: Clash? = nil, chapter: Chapter? = nil, category: String? = nil) {
         let wait = date.timeIntervalSince(now)
         guard wait > -1 else { return }
         let c = UNMutableNotificationContent()
         c.title = title
         c.body = body
         c.sound = .default
+        if let category { c.categoryIdentifier = category }
         if let block {
             c.categoryIdentifier = "block"
             c.userInfo = ["block": block.id.uuidString]

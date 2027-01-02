@@ -989,6 +989,50 @@ final class LoopTests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'minutes so far'")).firstMatch.exists, "with no limit")
     }
 
+    /// More time without stopping, and a saved break that turned into one anyway.
+    func testAddingTimeAndStillHere() {
+        func left(_ app: XCUIApplication, _ n: Int) -> XCUIElement { app.staticTexts.matching(NSPredicate(format: "label == %@", "\(n) minutes left")).firstMatch }
+        var app = launch()
+        XCTAssertTrue(app.buttons["dive"].waitForExistence(timeout: 20))
+        allowAlerts()
+        dive(app)
+        XCTAssertTrue(app.buttons["extend"].waitForExistence(timeout: 8))
+        XCTAssertTrue(left(app, 45).waitForExistence(timeout: 5))
+        app.buttons["extend"].tap()
+        XCTAssertTrue(left(app, 55).waitForExistence(timeout: 5))
+        sleep(1); snap("126-more-time")
+        app.buttons["extend"].press(forDuration: 1)
+        XCTAssertTrue(app.sliders["longer"].waitForExistence(timeout: 5))
+        sleep(1); snap("126-how-much")
+        app.buttons["save"].tap()
+        XCTAssertTrue(left(app, 65).waitForExistence(timeout: 5))
+        sleep(1)
+        app.buttons["extend"].press(forDuration: 1)
+        XCTAssertTrue(app.buttons["let-go"].waitForExistence(timeout: 5))
+        app.buttons["let-go"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'minutes so far'")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["extend"].exists)
+        sleep(1); snap("126-let-go")
+        app.terminate()
+
+        let late = ["FATHOM_AIR": "10", "FATHOM_LATE": "7.02", "FATHOM_SAVED": "1"]
+        app = launch(late)
+        XCTAssertTrue(app.buttons["still-here"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["air"].label.contains("8 min"), app.buttons["air"].label)
+        sleep(1); snap("127-still-here")
+        app.buttons["still-here"].tap()
+        XCTAssertTrue(app.buttons["still-here"].waitForNonExistence(timeout: 5), "only once")
+        XCTAssertTrue(app.buttons["air"].label.contains("8 min"), "what went stays gone")
+        sleep(1); snap("128-five-more")
+        app.terminate()
+
+        app = launch(late)
+        XCTAssertTrue(app.buttons["taking-break"].waitForExistence(timeout: 20))
+        app.buttons["taking-break"].tap()
+        XCTAssertTrue(app.buttons["endbreak"].waitForExistence(timeout: 5))
+        sleep(1); snap("129-a-break-after-all")
+    }
+
     /// Any number of minutes, from the tank and after a dive. Fourteen minutes late has cost twelve; back down, the dive is slow and its
     /// break pays some back.
     func testBreaksToTheMinuteAndComingBackLate() {

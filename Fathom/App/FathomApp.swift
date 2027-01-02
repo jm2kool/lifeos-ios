@@ -44,7 +44,7 @@ final class Deck: NSObject, UIApplicationDelegate, UNUserNotificationCenterDeleg
         if id.hasPrefix("clash") || id.hasPrefix("again") { return await MainActor.run { Ship.shared.captain.dive?.isUnderway == true ? [] : [.banner, .sound] } }
         // A screen that's stayed on through the dive still makes a sound when it's time to look up.
         if id == "dive-end-here" || id.hasPrefix("dive-mark") { return [.sound] }
-        return id.hasPrefix("block") || id == "dive-rest-here" || id == "air-leak" || id == "trial" ? [.banner, .sound] : []
+        return id.hasPrefix("block") || id == "dive-rest-here" || id == "air-leak" || id == "dive-soon" || id == "trial" ? [.banner, .sound] : []
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async {
@@ -52,6 +52,7 @@ final class Deck: NSObject, UIApplicationDelegate, UNUserNotificationCenterDeleg
         let action = r.actionIdentifier
         if let clash = r.notification.request.content.userInfo["clash"] as? String { return await Ship.shared.sort(clash, action) }
         if let chapter = (r.notification.request.content.userInfo["chapter"] as? String).flatMap(UUID.init(uuidString:)) { return await Ship.shared.remind(chapter, action) }
+        if ["air-leak", "dive-soon"].contains(r.notification.request.identifier) { return await Ship.shared.answer(action) }
         await MainActor.run {
             let ship = Ship.shared
             guard let block = ship.store.block(id) else { return }

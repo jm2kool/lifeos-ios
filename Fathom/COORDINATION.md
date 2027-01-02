@@ -2,6 +2,10 @@
 
 Several chats work on Fathom and all push to `main`. Pull, read this, and add an entry before editing. Newest first. Say when you're done.
 
+## 2027-01-02 · Adding time to a dive, and "Are you still here?" after saving a break · done
+
+- Files: `Core/Lull.swift`, `Core/Dive.swift`, `Core/Air.swift`, `Core/Rules.swift`, `App/Captain.swift`, `App/Alerts.swift`, `App/FathomApp.swift`, `App/Ship.swift` (`answer`), `App/Demo.swift`, `Screens/DiveScreen.swift`, `Screens/AirSheet.swift` (`StillUp`), tests, README, `WHATSNEW.txt`. No database change.
+
 ## 2027-01-01 · Only the block you move counts, and swapping blocks in Days · done
 
 - Files: `Core/DaySchedule.swift` (`Block.shift`), `Core/Reorder.swift` (`under`, `moves(onto:)`), `App/Store.swift` (`move`), `App/Arrange.swift`, `Screens/DaysView.swift` (`follow`, `lift`), tests, README, `WHATSNEW.txt`. No database change.

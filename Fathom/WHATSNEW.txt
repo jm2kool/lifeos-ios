@@ -1,4 +1,3 @@
-Nudging a chapter counts for that chapter only. The ones that move along to make room don't lose a nudge or a move.
-Swap chapters in Days: hold one, drag it onto another and let go.
-Days, Today, Tests and Chapters are back at the top of Plan, on a Liquid Glass slider. Tap a name, or slide the glass along.
-An X puts away "Go over it again?" for the day. It's under Possibly revise today on Plan, Today, to plan with Claude.
+Not done when the time's nearly up? Tap +10 on the dive, or hold it for a slider and No limit. A notification offers 10 more 2 minutes before the end.
+Save a break and then don't dive for 5 minutes, and Fathom asks if you're still here. Air leaks until you dive. Never in a gap in your plan.
+"I'm here" gives you 5 more minutes, once. "Taking a break" takes it from your air tank.

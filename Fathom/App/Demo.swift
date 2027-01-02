@@ -123,8 +123,8 @@ enum Demo {
                 b.settingsRows[0].look = Look(bought.map(\.key)).saved
             }
             if let n = Int(env["FATHOM_AIR"] ?? "") { b.air = [Breath(id: id(33), minutes: n, at: now)] }
-            // A break that was over so many minutes ago.
-            if let m = Double(env["FATHOM_LATE"] ?? ""), let data = try? JSONEncoder().encode(Lull(id: id(34), since: now.addingTimeInterval(-m * 60))) {
+            // A break that was over so many minutes ago, or saved then.
+            if let m = Double(env["FATHOM_LATE"] ?? ""), let data = try? JSONEncoder().encode(Lull(id: id(34), since: now.addingTimeInterval(-m * 60), saved: env["FATHOM_SAVED"] == nil ? nil : true)) {
                 b.events = []
                 UserDefaults.standard.set(data, forKey: "lull")
             }

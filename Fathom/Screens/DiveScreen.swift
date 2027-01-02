@@ -10,6 +10,7 @@ struct DiveScreen: View {
     @State private var bottle: Note?
     @State private var parked: Note?
     @State private var picking = false
+    @State private var extending = false
     /// Where this sea began. When it changes you're in another one, and nothing was passed on the way.
     @State private var from: Int?
     @AppStorage("parkHint") private var hinted = false
@@ -41,6 +42,7 @@ struct DiveScreen: View {
                 .padding(.horizontal, 24).padding(.top, 6)
                 .shadow(color: .black.opacity(0.6), radius: 8)
                 afloat
+                if d.canExtend, !ship.writing { longer }
                 parking
             }
             .animation(.smooth(duration: 0.8), value: line(d))
@@ -73,6 +75,7 @@ struct DiveScreen: View {
             .sheet(isPresented: $picking) {
                 PickSheet(current: Pick(block: d.blockId, chapter: d.chapterId, subject: d.subjectId), done: ship.onNow == nil ? nil : { ship.doneAndOn() }) { captain.aim(at: $0) }
             }
+            .sheet(isPresented: $extending) { LongerSheet() }
             .onChange(of: captain.welcomeBack) { _, away in if let away { back(away) } }
         }
     }
@@ -97,7 +100,31 @@ struct DiveScreen: View {
         .ignoresSafeArea()
     }
 
-    /// The one small button down here, or the line it opens.
+    /// Not finished yet: a bit more time, without stopping. Holding it asks how much.
+    private var longer: some View {
+        VStack(spacing: -1) {
+            Text("+\(Rules.extra / 60)").font(.system(size: 15, weight: .semibold))
+            Text("min").font(.system(size: 9, weight: .medium))
+        }
+        .foregroundStyle(Color.haze).frame(width: 44, height: 44).contentShape(Circle())
+        .glassEffect(.regular.interactive(), in: Circle()).opacity(0.8)
+        .onTapGesture { add() }
+        .onLongPressGesture(minimumDuration: 0.4) { Feel.tick(); extending = true }
+        .accessibilityElement().accessibilityAddTraits(.isButton)
+        .accessibilityLabel("Add \(Rules.extra / 60) minutes").accessibilityIdentifier("extend")
+        .accessibilityAction { add() }
+        .accessibilityAction(named: "Choose how much") { extending = true }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        .padding(.leading, 16).padding(.bottom, 14)
+        .transition(.opacity)
+    }
+
+    private func add() {
+        captain.extend()
+        say("\(Words.minutes(Rules.extra / 60)) more. Hold it to choose, or for no limit.")
+    }
+
+    /// The small button for a thought, or the line it opens.
     @ViewBuilder private var parking: some View {
         if ship.writing {
             VStack {
@@ -162,6 +189,36 @@ struct DiveScreen: View {
                 lines.removeFirst()
             }
         }
+    }
+}
+
+/// How much longer, or no limit from here on.
+private struct LongerSheet: View {
+    @Environment(Ship.self) private var ship
+    @Environment(Captain.self) private var captain
+    @Environment(\.dismiss) private var dismiss
+    @State private var minutes = Double(Rules.extra / 60)
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text("Stay longer").label(.lamp)
+            Text("+\(Words.minutes(Int(minutes)))").font(.dial(34, .regular)).foregroundStyle(Color.foam).contentTransition(.numericText(value: minutes))
+            Slider(value: $minutes, in: 5...120, step: 5).tint(.lamp)
+                .accessibilityLabel("How much longer").accessibilityValue(Words.minutes(Int(minutes))).accessibilityIdentifier("longer")
+            Button {
+                captain.letGo()
+                ship.world.unleash()
+                ship.updateSea()
+                dismiss()
+            } label: {
+                Label("No limit", systemImage: "infinity").font(.subheadline.weight(.semibold)).foregroundStyle(Color.foam).padding(.horizontal, 20).frame(height: 44).contentShape(Capsule())
+            }
+            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule()).accessibilityIdentifier("let-go")
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 26).padding(.top, 30)
+        .safeAreaInset(edge: .bottom) { SheetButton(title: "Add \(Words.minutes(Int(minutes)))") { captain.extend(by: Int(minutes) * 60); dismiss() } }
+        .presentationDetents([.height(340)]).presentationDragIndicator(.visible)
     }
 }
 

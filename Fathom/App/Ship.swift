@@ -358,6 +358,20 @@ final class Ship {
         }
     }
 
+    /// What you did with "Are you still here?", or with a dive that's nearly over.
+    func answer(_ action: String) async {
+        store.refresh()
+        switch action {
+        case Alerts.addTime: captain.extend()
+        case Alerts.imHere: captain.stillHere()
+        case Alerts.takeBreak: captain.takeBreak()
+        default: return place = .now
+        }
+        updateSea()
+        store.saveNow()
+        await courier.sync()
+    }
+
     // MARK: Playing. Nice for a moment, then they send you to work.
 
     func touch(_ id: UUID) {

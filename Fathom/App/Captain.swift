@@ -99,6 +99,23 @@ final class Captain {
         store.toast = .init(text: n > 0 ? "Fair enough. \(Words.minutes(n)) of air is back in your tank." : "Fair enough. No air lost.")
     }
 
+    /// Still there, and about to go down: a little longer, once.
+    func stillHere() {
+        mind()
+        let date = Date()
+        guard dive == nil, var l = lull, l.asks(at: date, store.today) else { return }
+        l.here = date
+        hold(l)
+        Feel.tap()
+    }
+
+    /// It's a break after all, out of the tank. With nothing in there, air goes on leaking.
+    func takeBreak() {
+        guard lull?.saved == true else { return }
+        mind()
+        breathe(store.air)
+    }
+
     private func hold(_ l: Lull?) {
         guard l != lull else { return }
         lull = l
@@ -112,7 +129,7 @@ final class Captain {
         guard store.air > Air.floor, let at = l?.leaks(store.today), at > Date() else { return nil }
         return at
     }
-    func leakAlert() { Alerts.leak(at: leaksAt) }
+    func leakAlert() { Alerts.leak(at: leaksAt, asks: dive == nil && lull?.saved == true && lull?.here == nil) }
 
     // MARK: Going down
 
@@ -186,6 +203,17 @@ final class Captain {
         guard let d = dive, d.isUnderway, d.id == was.id else { return }
         if (d.leg?.number ?? 0) > (was.leg?.number ?? 0), let s = store.book.sessions.first(where: { $0.id == was.id(ofLeg: was.leg?.number ?? 0) }) { store.delete(s) }
         edit { $0.goBack(to: was) }
+    }
+
+    func extend(by seconds: Int = Rules.extra) {
+        guard dive?.canExtend == true else { return }
+        edit { $0.extend(by: seconds) }
+        Feel.tug()
+    }
+    func letGo() {
+        guard dive?.canExtend == true else { return }
+        edit { $0.letGo() }
+        Feel.letGo()
     }
 
     func pause() { edit { $0.pause(at: Date()) }; Feel.tap() }
@@ -318,6 +346,7 @@ final class Captain {
         let next = wrapUp(d, from: date), said = store.saving(n)
         store.air(d.id, minutes: n)
         close()
+        hold(Lull(id: d.id, since: date, saved: true))
         store.toast = .init(text: [said, next].compactMap { $0 }.joined(separator: " "))
         Feel.tug()
     }

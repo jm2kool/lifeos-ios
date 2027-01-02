@@ -19,6 +19,61 @@ final class LullTests: XCTestCase {
         XCTAssertEqual(l.back(at: at(15, 5), d), .late)
     }
 
+    func testASavedBreakAsksAfterFive() {
+        var l = lull(14), d = day([block(13, 50)])
+        l.saved = true
+        XCTAssertEqual(l.leaks(d), at(14, 5))
+        XCTAssertFalse(l.asks(at: at(14, 4.9), d))
+        XCTAssertTrue(l.asks(at: at(14, 5), d))
+        XCTAssertEqual([5, 6, 15].map { l.late(at: at(14, $0), d) }, [0, 1, 10])
+        XCTAssertEqual(l.back(at: at(14, 1), d), .neither, "no break was had, so no bonus")
+        // Said at seven minutes: the two that went stay gone, and there are five more.
+        l.here = at(14, 7)
+        XCTAssertFalse(l.asks(at: at(14, 8), d))
+        XCTAssertEqual([7, 12, 14].map { l.late(at: at(14, $0), d) }, [2, 2, 3])
+        XCTAssertEqual(l.leaks(d), at(14, 12).addingTimeInterval(1))
+        XCTAssertFalse(l.asks(at: at(14, 20), d), "only once")
+        // Time off is still time off.
+        l.here = nil
+        d = day([block(17)])
+        XCTAssertFalse(l.asks(at: at(14, 30), d))
+        XCTAssertFalse(l.asks(at: at(14, 30), day([])))
+        // A short gap in the plan is a gap, even with one from this morning still waiting.
+        d = day([block(9), block(14, 10)])
+        XCTAssertEqual(l.leaks(d), at(14, 15))
+        // Finished early: the rest of that block isn't a gap, but what comes after it is.
+        d = day([block(13, 30, status: .done), block(14, 40)])
+        XCTAssertEqual(l.leaks(d), at(14, 5))
+        XCTAssertTrue(l.isFree(at: at(14, 20), d))
+        XCTAssertEqual(l.late(at: at(14, 40), d), 10)
+        XCTAssertNil(try JSONDecoder().decode(Lull.self, from: JSONEncoder().encode(lull(14))).saved)
+    }
+
+    func testAddingTime() {
+        var d = Dive(title: "x", startedAt: at(14), plannedMinutes: 45)
+        d.extend()
+        XCTAssertFalse(d.arriveIfDone(at: at(14, 46)))
+        XCTAssertEqual(d.remaining(at: at(14, 46)), 540)
+        XCTAssertTrue(d.arriveIfDone(at: at(14, 55)))
+        XCTAssertEqual(d.session(outcome: nil, block: nil).plannedMinutes, 55)
+        XCTAssertFalse(d.canExtend, "landed")
+        var long = Dive(title: "x", startedAt: at(14), plannedMinutes: 238)
+        long.extend()
+        XCTAssertEqual(long.plannedSeconds, Rules.freeLimit)
+        XCTAssertFalse(long.canExtend)
+        var loose = Dive(title: "x", startedAt: at(14), plannedMinutes: 45)
+        loose.letGo()
+        XCTAssertTrue(loose.free)
+        XCTAssertFalse(loose.arriveIfDone(at: at(15)))
+        XCTAssertEqual(loose.focused(at: at(15)), 3600)
+        var free = Dive(title: "x", startedAt: at(14), plannedMinutes: 0)
+        free.extend()
+        XCTAssertTrue(free.free)
+        var paper = Dive(title: "x", startedAt: at(14), plannedMinutes: 120)
+        paper.testId = UUID()
+        XCTAssertFalse(paper.canExtend)
+    }
+
     func testTimeOffNeverCosts() {
         XCTAssertNil(lull(14, 55).leaks(day([])), "nothing planned")
         XCTAssertNil(lull(14, 55).leaks(day([block(9, status: .done)])), "all done")

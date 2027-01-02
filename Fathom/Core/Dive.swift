@@ -125,6 +125,18 @@ struct Dive: Codable, Equatable, Sendable {
             - drag(s) + drag(before) - fine(here)
     }
 
+    /// Longer, if it has an end and isn't a past paper.
+    var canExtend: Bool { isUnderway && !free && testId == nil && plannedSeconds < Rules.freeLimit }
+    mutating func extend(by seconds: Int = Rules.extra) {
+        guard canExtend else { return }
+        plannedSeconds = min(Rules.freeLimit, plannedSeconds + seconds)
+    }
+    /// No limit after all, as if it had been from the start.
+    mutating func letGo() {
+        guard canExtend else { return }
+        plannedSeconds = 0
+    }
+
     mutating func pause(at now: Date) {
         guard phase == .down else { return }
         bank(now)

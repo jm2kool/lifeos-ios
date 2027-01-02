@@ -25,6 +25,8 @@ enum Air {
     static let floor = -15
     /// How long after a break before air leaks. From then on it's a minute for a minute.
     static let grace: TimeInterval = 2 * 60
+    /// How long after a break is saved before it asks whether you're still there, and air leaks. Saying so gets you this long again, once.
+    static let checkIn: TimeInterval = 5 * 60
     /// While you owe air, dives sink this much slower, in per cent.
     static let heavier = 25
     /// For coming back on time and staying down five minutes.

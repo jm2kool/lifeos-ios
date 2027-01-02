@@ -113,7 +113,7 @@ struct AirSheet: View {
     }
 }
 
-/// The break's over and you're still up: when air starts to leak, or how much has gone, and a way to say something came up.
+/// The break's over, or saved, and you're still up: when air starts to leak, or how much has gone, and a way to say something came up.
 struct StillUp: View {
     @Environment(Store.self) private var store
     @Environment(Captain.self) private var captain
@@ -121,11 +121,19 @@ struct StillUp: View {
 
     var body: some View {
         if let l = captain.lull, let text = words(l) {
-            let left = store.excusesLeft, lost = store.lost(l) > 0
+            let left = store.excusesLeft, lost = store.lost(l) > 0, asks = l.asks(at: store.now, store.today)
             VStack(spacing: 8) {
                 Label(text, systemImage: lost ? "bubbles.and.sparkles.fill" : "timer").font(.subheadline.weight(.medium)).foregroundStyle(lost ? Color.coral : .foam)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("still-up")
-                if left > 0 {
+                if asks {
+                    HStack(spacing: 10) {
+                        pill("I'm here", "still-here") { captain.stillHere() }
+                        if store.air > 0 { pill("Taking a break", "taking-break") { captain.takeBreak() } }
+                    }
+                }
+                if l.saved == true, l.here == nil, !asks {
+                    // Just saved: nothing to explain yet.
+                } else if left > 0 {
                     Button { Feel.tick(); asking = true } label: {
                         Text("Something came up").font(.subheadline.weight(.semibold)).foregroundStyle(Color.lamp).padding(.horizontal, 16).frame(height: 44).contentShape(Capsule())
                     }
@@ -141,12 +149,23 @@ struct StillUp: View {
         }
     }
 
+    private func pill(_ name: String, _ id: String, _ act: @escaping () -> Void) -> some View {
+        Button { withAnimation(.snappy) { act() } } label: {
+            Text(name).font(.subheadline.weight(.semibold)).foregroundStyle(Color.lamp).padding(.horizontal, 16).frame(height: 44).contentShape(Capsule())
+        }
+        .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Capsule()).accessibilityIdentifier(id)
+    }
+
     private func words(_ l: Lull) -> String? {
         let day = store.today, lost = store.lost(l), free = l.isFree(at: store.now, day)
+        let lead = l.asks(at: store.now, day) ? "Are you still here?" : l.saved == true ? "Break saved." : "Break's over."
+        if l.here != nil, !free, let at = l.leaks(day), at > store.now { return "Down by \(Words.time(at)), or air leaks." }
+        if l.saved == true, lost > 0, !free { return "\(lead) \(Words.minutes(lost)) of air gone. Dive to stop the leak." }
         if lost > 0 { return free ? "\(Words.minutes(lost)) of air leaked. It's stopped for now." : "\(Words.minutes(lost)) of air gone since your break. Dive to stop the leak." }
         guard !free else { return nil }
-        if store.air <= Air.floor { return "Break's over. Your next dive starts paying back what you owe." }
-        guard let at = l.leaks(day), at > store.now else { return "Break's over. Air's starting to leak." }
+        if store.air <= Air.floor { return "\(lead) Your next dive starts paying back what you owe." }
+        guard let at = l.leaks(day), at > store.now else { return "\(lead) Air's starting to leak." }
+        if l.saved == true { return "\(lead) Down by \(Words.time(at)), or air leaks." }
         return "Break's over. Down by \(Words.time(at)) and you're on time."
     }
 
